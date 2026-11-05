@@ -1,0 +1,57 @@
+# Yueyun-ng (月韵)
+
+Perimenopause cycle tracker for the phone (Android) first, from one code
+base that also runs in a browser and on the desktop.  Successor of the
+desktop app `~/Projects/yueyun` (Python + pywebview + compiled React),
+limited to three screens: **Today**, **Records**, **Yearly forecast**.
+
+## Architecture
+
+- `src/` — Rust backend (axum).
+  - `cycles.rs` — the cycle model (start date, optional end date) and
+    the user's record file; every change is applied to a copy,
+    validated whole, written atomically.
+  - `stats.rs` / `forecast.rs` / `phase.rs` — cycle statistics,
+    next-period and yearly predictions, current phase.  PORTED UNCHANGED
+    from the desktop app's `app_compiled.js` (`calculateStats`,
+    `predictNextPeriod`, `predictYearlyPeriods`, `calculateCurrentPhase`).
+    "Today" always comes from the client (`?today=YYYY-MM-DD`).
+  - `desktop.rs` — import/export of the desktop app's `data.json`.
+  - `server/` — JSON API under `api/` + the embedded frontend
+    (`rust-embed` of `frontend/dist`, SPA fallback); `cli/` — clap + kal-log.
+- `data/phases.yaml` — general knowledge about the four cycle phases
+  (hormones, symptoms, precautions, relief), zh + en.  Embedded in the
+  binary.  Knowledge, not user data.
+- `frontend/` — Vite + Vue 3 + TypeScript, mobile-first.
+- User records live in the data directory given by `--data-dir`
+  (`dev-data/` in development, gitignored: health data).
+
+## BLOCKING Rules
+
+- **Parity with the desktop app.**  The algorithms must give exactly the
+  desktop results for the same records and the same "today".  Any
+  intended deviation is a decision recorded in `doc/admin.md` first.
+- **The user's records are never in git** and never in test fixtures:
+  tests use synthetic records.
+- **No display text in code.**  Every interface string goes through
+  `frontend/src/i18n.ts` (zh + en).  Text inside data carries
+  `{zh, en}`.
+- **Relative URLs only in the frontend** (`fetch('api/cycles')`).
+- **Mobile-first.**  Base CSS targets a phone (touch targets ≥ 2.75rem,
+  safe-area insets); wider screens are `min-width` media queries.
+- Data files: YAML, dash-cased keys, `deny_unknown_fields`.
+- Unknown `api/*` paths answer 404, never the SPA page.
+
+## Build / Test
+
+```sh
+source ~/.cargo/env
+cargo fmt && cargo clippy --all-targets --all-features && cargo test
+(cd frontend && source ~/.nvm/nvm.sh && nvm use && npm test && npm run typecheck && npm run build)
+cargo build --release
+```
+
+## Platforms
+
+Web first; Android (and desktop) by wrapping this same server + frontend
+with Tauri 2 behind an optional cargo feature, never a second code base.

@@ -1,0 +1,111 @@
+// Application state: what the server sent, and the one way to change
+// the records (every change answers the whole record list, which
+// replaces ours, then the computed views are fetched again for today).
+// Created once by App.vue and handed to components by inject.
+
+import { inject, reactive, type InjectionKey } from 'vue';
+import * as api from './api';
+import { todayLocal } from './dates';
+import type { ForecastInfo, Mutation, NewCycle, Phases, Records, TodayInfo } from './types';
+
+/** One request's outcome: its value, whether it is running, its failure. */
+export interface Loaded<T> {
+  value: T | null;
+  loading: boolean;
+  error: unknown;
+}
+
+const loaded = <T>(): Loaded<T> => ({ value: null, loading: false, error: null });
+
+export interface AppData {
+  /** The phone's local day, `YYYY-MM-DD`, sent to every dated request. */
+  today: string;
+  records: Loaded<Records>;
+  phases: Loaded<Phases>;
+  todayInfo: Loaded<TodayInfo>;
+  forecast: Loaded<ForecastInfo>;
+}
+
+async function fill<T>(slot: Loaded<T>, get: () => Promise<T>): Promise<void> {
+  slot.loading = true;
+  try {
+    slot.value = await get();
+    slot.error = null;
+  } catch (e) {
+    slot.error = e;
+  } finally {
+    slot.loading = false;
+  }
+}
+
+export function createStore(now: () => Date = () => new Date()) {
+  const data = reactive<AppData>({
+    today: todayLocal(now()),
+    records: loaded(),
+    phases: loaded(),
+    todayInfo: loaded(),
+    forecast: loaded(),
+  });
+
+  /** The views that depend on today and on the records. */
+  const loadComputed = (): Promise<unknown> =>
+    Promise.all([
+      fill(data.todayInfo, () => api.fetchToday(data.today)),
+      fill(data.forecast, () => api.fetchForecast(data.today)),
+    ]);
+
+  async function load(): Promise<void> {
+    data.today = todayLocal(now());
+    await Promise.all([
+      fill(data.records, api.fetchRecords),
+      fill(data.phases, api.fetchPhases),
+      loadComputed(),
+    ]);
+  }
+
+  /** Back on screen: a new day changes the phase and the forecast. */
+  async function refreshDay(): Promise<void> {
+    const today = todayLocal(now());
+    if (today === data.today) return;
+    data.today = today;
+    await loadComputed();
+  }
+
+  function setRecords(records: Records): Promise<unknown> {
+    data.records.value = records;
+    data.records.error = null;
+    return loadComputed();
+  }
+
+  /** Run a change of the records; throws the server's refusal for the caller to show. */
+  async function change(action: () => Promise<Mutation>): Promise<number> {
+    const mutation = await action();
+    await setRecords(mutation.records);
+    return mutation.id;
+  }
+
+  const add = (cycle: NewCycle) => change(() => api.addCycle(cycle));
+  const update = (id: number, cycle: NewCycle) => change(() => api.updateCycle(id, cycle));
+  const remove = (id: number) => change(() => api.deleteCycle(id));
+
+  /** Replace every record with a desktop file's; answers how many came in. */
+  async function importFile(text: string): Promise<number> {
+    const result = await api.importDesktop(text);
+    await setRecords(result.records);
+    return result.imported;
+  }
+
+  const exportFile = () => api.exportDesktop(data.today);
+
+  return { data, load, refreshDay, add, update, remove, importFile, exportFile };
+}
+
+export type Store = ReturnType<typeof createStore>;
+
+export const STORE: InjectionKey<Store> = Symbol('yueyun-store');
+
+export function useStore(): Store {
+  const store = inject(STORE);
+  if (!store) throw new Error('yueyun store not provided');
+  return store;
+}

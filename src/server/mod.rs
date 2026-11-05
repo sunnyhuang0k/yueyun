@@ -1,0 +1,384 @@
+//! HTTP API and embedded frontend.
+//!
+//! All JSON API field names are kebab-case. Errors are plain text: invalid
+//! input is 400, missing cycle ids and unknown `api/*` endpoints are 404.
+//!
+//! | Method | Path | Request JSON | Response JSON (example) |
+//! |---|---|---|---|
+//! | GET | `api/records` | – | `{"age":44,"cycles":[{"id":1,"start":"2026-11-05","end":"2026-11-10","length":6}]}` |
+//! | POST | `api/cycles` | `{"start":"2026-11-05","end":null}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
+//! | PUT | `api/cycles/{id}` | `{"start":"2026-11-05","end":"2026-11-10"}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
+//! | DELETE | `api/cycles/{id}` | – | `{"id":1,"records":{"age":44,"cycles":[]}}` |
+//! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null}` |
+//! | GET | `api/forecast?today=YYYY-MM-DD` | – | `{"stats":null,"predictions":null}` |
+//! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation"},…},…}` |
+//! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
+//! | GET | `api/export?today=YYYY-MM-DD` | – | desktop JSON attachment `{"cycles":[…],"userAge":44,…}` |
+
+mod static_files;
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{any, get, post, put};
+use axum::{Json, Router};
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+
+use crate::cycles::{Cycle, Mutation, NewCycle, Records, Store, StoreError};
+use crate::desktop::DesktopData;
+
+pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone)]
+struct AppState {
+    store: Arc<Store>,
+    phases: Arc<Phases>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Localized {
+    zh: String,
+    en: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct LocalizedList {
+    zh: Vec<String>,
+    en: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct PhaseKnowledge {
+    emoji: String,
+    name: Localized,
+    description: Localized,
+    hormone_info: Localized,
+    symptoms: LocalizedList,
+    precautions: LocalizedList,
+    relief: LocalizedList,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Phases {
+    menstruation: PhaseKnowledge,
+    follicular: PhaseKnowledge,
+    ovulation: PhaseKnowledge,
+    luteal: PhaseKnowledge,
+}
+
+impl Phases {
+    fn load() -> Result<Self, String> {
+        let phases: Self = serde_yaml::from_str(include_str!("../../data/phases.yaml"))
+            .map_err(|error| format!("data/phases.yaml: {error}"))?;
+        for (id, phase) in [
+            ("menstruation", &phases.menstruation),
+            ("follicular", &phases.follicular),
+            ("ovulation", &phases.ovulation),
+            ("luteal", &phases.luteal),
+        ] {
+            validate_phase(id, phase)?;
+        }
+        Ok(phases)
+    }
+}
+
+fn validate_phase(id: &str, phase: &PhaseKnowledge) -> Result<(), String> {
+    let text = [
+        phase.emoji.as_str(),
+        phase.name.zh.as_str(),
+        phase.name.en.as_str(),
+        phase.description.zh.as_str(),
+        phase.description.en.as_str(),
+        phase.hormone_info.zh.as_str(),
+        phase.hormone_info.en.as_str(),
+    ];
+    if text.iter().any(|value| value.trim().is_empty()) {
+        return Err(format!("phase {id}: text must not be empty"));
+    }
+    for (name, list) in [
+        ("symptoms", &phase.symptoms),
+        ("precautions", &phase.precautions),
+        ("relief", &phase.relief),
+    ] {
+        if list.zh.len() != list.en.len() {
+            return Err(format!("phase {id}: {name} zh/en lengths differ"));
+        }
+        if list.zh.is_empty()
+            || list
+                .zh
+                .iter()
+                .chain(&list.en)
+                .any(|value| value.trim().is_empty())
+        {
+            return Err(format!("phase {id}: {name} contains empty text"));
+        }
+    }
+    Ok(())
+}
+
+pub fn router(store: Arc<Store>) -> Result<Router, String> {
+    let state = AppState {
+        store,
+        phases: Arc::new(Phases::load()?),
+    };
+    Ok(Router::new()
+        .route("/api/records", get(get_records))
+        .route("/api/cycles", post(add_cycle))
+        .route("/api/cycles/{id}", put(update_cycle).delete(delete_cycle))
+        .route("/api/today", get(get_today))
+        .route("/api/forecast", get(get_forecast))
+        .route("/api/phases", get(get_phases))
+        .route(
+            "/api/import",
+            post(import_desktop).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)),
+        )
+        .route("/api/export", get(export_desktop))
+        .route("/api/{*rest}", any(api_not_found))
+        .fallback(static_files::handler)
+        .with_state(state))
+}
+
+struct ApiError(StoreError);
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = match &self.0 {
+            StoreError::NotFound(_) => StatusCode::NOT_FOUND,
+            StoreError::Invalid(_) => StatusCode::BAD_REQUEST,
+            StoreError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        if status == StatusCode::INTERNAL_SERVER_ERROR {
+            log::error!("{}", self.0);
+        }
+        (status, self.0.to_string()).into_response()
+    }
+}
+
+type ApiResult<T> = Result<T, ApiError>;
+
+fn invalid(message: impl Into<String>) -> ApiError {
+    ApiError(StoreError::Invalid(message.into()))
+}
+
+fn json_body<T>(body: Result<Json<T>, JsonRejection>) -> ApiResult<T> {
+    body.map(|Json(value)| value)
+        .map_err(|error| invalid(error.body_text()))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiCycle {
+    id: u64,
+    start: NaiveDate,
+    end: Option<NaiveDate>,
+    length: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiRecords {
+    age: u8,
+    cycles: Vec<ApiCycle>,
+}
+
+impl From<&Records> for ApiRecords {
+    fn from(records: &Records) -> Self {
+        Self {
+            age: records.age,
+            cycles: records.cycles.iter().map(ApiCycle::from).collect(),
+        }
+    }
+}
+
+impl From<&Cycle> for ApiCycle {
+    fn from(cycle: &Cycle) -> Self {
+        Self {
+            id: cycle.id,
+            start: cycle.start,
+            end: cycle.end,
+            length: cycle.length(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiMutation {
+    id: u64,
+    records: ApiRecords,
+}
+
+impl From<Mutation> for ApiMutation {
+    fn from(value: Mutation) -> Self {
+        Self {
+            id: value.id,
+            records: ApiRecords::from(&value.records),
+        }
+    }
+}
+
+async fn get_records(State(state): State<AppState>) -> Json<ApiRecords> {
+    Json(ApiRecords::from(&state.store.records()))
+}
+
+async fn add_cycle(
+    State(state): State<AppState>,
+    body: Result<Json<NewCycle>, JsonRejection>,
+) -> ApiResult<Json<ApiMutation>> {
+    let mutation = state.store.add(json_body(body)?).map_err(ApiError)?;
+    Ok(Json(mutation.into()))
+}
+
+async fn update_cycle(
+    State(state): State<AppState>,
+    Path(id): Path<u64>,
+    body: Result<Json<NewCycle>, JsonRejection>,
+) -> ApiResult<Json<ApiMutation>> {
+    let mutation = state.store.update(id, json_body(body)?).map_err(ApiError)?;
+    Ok(Json(mutation.into()))
+}
+
+async fn delete_cycle(
+    State(state): State<AppState>,
+    Path(id): Path<u64>,
+) -> ApiResult<Json<ApiMutation>> {
+    let mutation = state.store.delete(id).map_err(ApiError)?;
+    Ok(Json(mutation.into()))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TodayQuery {
+    today: String,
+}
+
+fn today(query: TodayQuery) -> ApiResult<NaiveDate> {
+    NaiveDate::parse_from_str(&query.today, "%Y-%m-%d").map_err(|_| {
+        invalid(format!(
+            "invalid today {:?}: expected YYYY-MM-DD",
+            query.today
+        ))
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct TodayResponse {
+    stats: Option<crate::stats::Stats>,
+    prediction: Option<crate::forecast::Prediction>,
+    phase: Option<crate::phase::CurrentPhase>,
+}
+
+async fn get_today(
+    State(state): State<AppState>,
+    Query(query): Query<TodayQuery>,
+) -> ApiResult<Json<TodayResponse>> {
+    let today = today(query)?;
+    let records = state.store.records();
+    Ok(Json(TodayResponse {
+        stats: crate::stats::calculate(&records.cycles),
+        prediction: crate::forecast::predict_next(&records.cycles),
+        phase: crate::phase::calculate(&records.cycles, today),
+    }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ForecastResponse {
+    stats: Option<crate::stats::Stats>,
+    predictions: Option<Vec<crate::forecast::YearlyPrediction>>,
+}
+
+async fn get_forecast(
+    State(state): State<AppState>,
+    Query(query): Query<TodayQuery>,
+) -> ApiResult<Json<ForecastResponse>> {
+    let today = today(query)?;
+    let records = state.store.records();
+    Ok(Json(ForecastResponse {
+        stats: crate::stats::calculate(&records.cycles),
+        predictions: crate::forecast::predict_year(&records.cycles, today),
+    }))
+}
+
+async fn get_phases(State(state): State<AppState>) -> Json<Phases> {
+    Json((*state.phases).clone())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ImportResponse {
+    imported: usize,
+    records: ApiRecords,
+}
+
+async fn import_desktop(
+    State(state): State<AppState>,
+    body: Result<Json<DesktopData>, JsonRejection>,
+) -> ApiResult<Json<ImportResponse>> {
+    let records = crate::desktop::import(json_body(body)?).map_err(invalid)?;
+    let imported = records.cycles.len();
+    let records = state.store.replace(records).map_err(ApiError)?;
+    Ok(Json(ImportResponse {
+        imported,
+        records: ApiRecords::from(&records),
+    }))
+}
+
+async fn export_desktop(
+    State(state): State<AppState>,
+    Query(query): Query<TodayQuery>,
+) -> ApiResult<Response> {
+    let today = today(query)?;
+    let value = crate::desktop::export(&state.store.records()).map_err(invalid)?;
+    let body = serde_json::to_vec(&value)
+        .map_err(|error| invalid(format!("cannot serialize export: {error}")))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/json".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"yueyun-{today}.json\""),
+            ),
+        ],
+        body,
+    )
+        .into_response())
+}
+
+async fn api_not_found() -> (StatusCode, &'static str) {
+    (StatusCode::NOT_FOUND, "unknown API endpoint")
+}
+
+pub async fn serve(addr: SocketAddr, store: Arc<Store>) -> Result<(), String> {
+    let app = router(store)?;
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .map_err(|error| format!("cannot listen on {addr}: {error}"))?;
+    let bound = listener
+        .local_addr()
+        .map_err(|error| format!("cannot read bound address: {error}"))?;
+    log::info!("listening on http://{bound}/");
+    axum::serve(listener, app)
+        .await
+        .map_err(|error| format!("server error: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shipped_phases_are_complete_and_balanced() {
+        Phases::load().expect("valid embedded phases");
+    }
+}

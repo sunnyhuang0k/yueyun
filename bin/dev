@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+#
+# Development server: Rust backend + Vite dev server (live reload).
+#
+#   bin/dev            # from a terminal: open http://127.0.0.1:7600/
+#
+# vigil-watch also runs this script (see serve/yueyun.yml) to show the
+# app in a tab of the Yueyun-ng project page in vigil-ui.  In that case the
+# browser reaches the app under /serve/~<entity-id>/yueyun/, and Vite
+# must know that prefix: it is looked up in vigil-watch's entity file
+# (the entity registered with this project as its root).
+#
+# Environment: YUEYUN_DEV_PORT (7600), YUEYUN_BACKEND_PORT (7601),
+# VIGIL_ENTITIES_FILE (~/.config/vigil/entities.json).
+
+set -euo pipefail
+
+die()  { echo "Error: $*" >&2; exit 1; }
+info() { echo "$*" >&2; }
+
+LABEL=yueyun
+ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+DEV_PORT=${YUEYUN_DEV_PORT:-7600}
+BACKEND_PORT=${YUEYUN_BACKEND_PORT:-7601}
+VIGIL_ENTITIES_FILE=${VIGIL_ENTITIES_FILE:-$HOME/.config/vigil/entities.json}
+
+# Toolchains are user-level installs, not on a non-interactive PATH.
+[ -f "$HOME/.cargo/env" ] || die "Rust not installed (expected ~/.cargo/env)"
+# shellcheck source=/dev/null
+. "$HOME/.cargo/env"
+[ -f "$HOME/.nvm/nvm.sh" ] || die "nvm not installed (expected ~/.nvm/nvm.sh)"
+# shellcheck source=/dev/null
+. "$HOME/.nvm/nvm.sh"
+nvm use --silent "$(cat "$ROOT/frontend/.nvmrc")" >&2 || die "nvm cannot activate node $(cat "$ROOT/frontend/.nvmrc")"
+
+[ -d "$ROOT/frontend/node_modules" ] ||
+    die "frontend dependencies missing: run 'npm install' in $ROOT/frontend"
+
+## Public URL prefix: the vigil serve mount if this project is an entity.
+## Read vigil-watch's persisted entity file rather than its REST API:
+## vigil-watch starts this script while it is itself booting.
+base=/
+entity_id=
+if [ -f "$VIGIL_ENTITIES_FILE" ]; then
+    entity_id=$(jq -r --arg root "$ROOT" '[.[] | select(.root == $root)] |
+                    if length == 1 then .[0].id elif length == 0 then empty
+                    else error("several entities rooted at \($root)") end' \
+                    "$VIGIL_ENTITIES_FILE") ||
+        die "cannot read $VIGIL_ENTITIES_FILE"
+fi
+if [ -n "$entity_id" ]; then
+    base="/serve/~$entity_id/$LABEL/"
+fi
+info "public base: $base"
+
+cd "$ROOT"
+
+## Backend (compiles on first start; restart this script after Rust changes).
+## dev-data/ is the development copy of the records: health data,
+## gitignored and never synced.
+mkdir -p "$ROOT/dev-data"
+cargo run --quiet -- --addr "127.0.0.1:$BACKEND_PORT" --data-dir dev-data -v &
+backend_pid=$!
+trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+
+## Frontend dev server, the port vigil-watch probes.
+cd "$ROOT/frontend"
+YUEYUN_DEV_BASE=$base YUEYUN_DEV_PORT=$DEV_PORT \
+YUEYUN_BACKEND="http://127.0.0.1:$BACKEND_PORT" \
+    npx vite

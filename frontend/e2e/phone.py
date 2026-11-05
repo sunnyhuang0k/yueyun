@@ -1,0 +1,581 @@
+#!/usr/bin/env python3
+"""End-to-end check of the embedded app on a phone-sized screen.
+
+Starts the RELEASE binary (``cargo build --release`` first, after
+``npm run build``) on a free port with a temporary data directory,
+imports a SYNTHETIC desktop ``data.json`` through the interface, then
+checks the three screens against what the API computes for the same
+"today", the add / edit / delete flows, the language switch, export and
+import.  Never touches real records: everything lives in a temp dir.
+
+    python3 frontend/e2e/phone.py [--shots DIR] [--headed]
+
+Screenshots of each screen (zh and en) go to DIR
+(default /tmp/opencode/yy/shots).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import Page, expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+BINARY = ROOT / "target" / "release" / "yueyun-ng"
+TZ = "Europe/Paris"
+VIEWPORT = {"width": 390, "height": 844}
+
+# --- Expected texts (mirror of frontend/src/i18n.ts) ------------------------
+
+TEXT = {
+    "zh": {
+        "todayEmpty": "还没有周期记录",
+        "recordsEmpty": "还没有记录，点击上方按钮添加",
+        "forecastEmpty": "需要至少3条经期记录才能进行年度预测，请先在“记录”页添加更多数据",
+        "ongoing": "进行中",
+        "ongoingMeta": "等待经期结束 · 点右侧「补填结束日期」",
+        "period": "经期 {days}",
+        "cycle": "周期 {days}",
+        "days": lambda n: f"{n} 天",
+        "short": "较短",
+        "normal": "正常",
+        "long": "较长",
+        "late": "月经已推迟 {n} 天，如持续推迟建议关注",
+        "lateLabel": "已推迟(天)",
+        "untilLabel": "距下次月经(天)",
+        "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
+        "marker": "第{n}天",
+        "schedule": "共预测 {n} 个周期，越远的预测不确定性越大",
+        "about": "经期约 {days}，至 {date}",
+        "confidence": {"high": "高置信度", "medium": "中置信度", "low": "低置信度"},
+        "range": "可能范围：{a} - {b}",
+        "trend": "当前周期趋势：{t}，预测已纳入这一趋势",
+        "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
+        "importConfirm": "导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。",
+        "imported": "已导入 {n} 条记录",
+        "exported": "已导出 {name}",
+        "deleteConfirm": "确定要删除这条记录吗？",
+        "endFilled": "已填。",
+        "endEmpty": "进行中 ·",
+        "endBeforeStart": "结束日期不能早于开始日期",
+        "duplicateStart": "已有一条开始日期为 {date} 的记录",
+        "importFailed": "导入失败：{message}",
+        "close": "关闭",
+    },
+    "en": {
+        "todayEmpty": "No cycle records yet",
+        "recordsEmpty": "No records yet — tap the button above to add one",
+        "forecastEmpty": "A yearly forecast needs at least 3 period records. Add more on the Records screen first",
+        "ongoing": "ongoing",
+        "ongoingMeta": "Waiting for the period to end · tap “Add end date”",
+        "period": "Period {days}",
+        "cycle": "Cycle {days}",
+        "days": lambda n: "1 day" if n == 1 else f"{n} days",
+        "short": "Short",
+        "normal": "Normal",
+        "long": "Long",
+        "late": "Your period is {n} days late; keep an eye on it if the delay continues",
+        "lateLabel": "Days late",
+        "untilLabel": "Days to next period",
+        "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
+        "marker": "Day {n}",
+        "schedule": "{n} cycles predicted; the further ahead, the less certain",
+        "about": "Period about {days}, until {date}",
+        "confidence": {"high": "High confidence", "medium": "Medium confidence", "low": "Low confidence"},
+        "range": "Possible range: {a} – {b}",
+        "trend": "Current cycle trend: {t}; the forecast takes it into account",
+        "trends": {
+            "lengthening": "cycles are gradually getting longer",
+            "shortening": "cycles are gradually getting shorter",
+            "stable": "cycles are mostly stable",
+        },
+        "importConfirm": "Importing “{name}” replaces all {n} current records with the records in the file. This cannot be undone.",
+        "imported": "{n} records imported",
+        "exported": "Exported {name}",
+        "deleteConfirm": "Delete this record?",
+        "endFilled": "Filled in.",
+        "endEmpty": "Ongoing ·",
+        "endBeforeStart": "The end date cannot be before the start date",
+        "duplicateStart": "Another record already starts on {date}",
+        "importFailed": "Import failed: {message}",
+        "close": "Close",
+    },
+}
+
+EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+EN_MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July",
+                  "August", "September", "October", "November", "December"]
+EN_WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+ZH_WEEKDAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+
+
+def day(text: str) -> dt.date:
+    return dt.date.fromisoformat(text)
+
+
+def fmt(text: str, lang: str, style: str = "full") -> str:
+    """Python twin of formatDay() in frontend/src/dates.ts."""
+    d = day(text)
+    if lang == "zh":
+        if style == "short":
+            return f"{d.month}月{d.day}日"
+        if style == "full":
+            return f"{d.year}年{d.month}月{d.day}日"
+        return f"{d.year}年{d.month}月{d.day}日{ZH_WEEKDAYS[d.weekday()]}"
+    if style == "short":
+        return f"{EN_MONTHS[d.month - 1]} {d.day}"
+    if style == "full":
+        return f"{EN_MONTHS[d.month - 1]} {d.day}, {d.year}"
+    return f"{EN_WEEKDAYS[d.weekday()]}, {EN_MONTHS_LONG[d.month - 1]} {d.day}, {d.year}"
+
+
+def js_round(value: float) -> int:
+    """JavaScript Math.round (halves go up; Python's round goes to even)."""
+    return math.floor(value + 0.5)
+
+
+def norm(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def equal(actual: object, expected: object, what: str) -> None:
+    check(actual == expected, f"{what}: expected {expected!r}, got {actual!r}")
+
+
+# --- Server -----------------------------------------------------------------
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Server:
+    def __init__(self, data_dir: Path) -> None:
+        self.port = free_port()
+        self.base = f"http://127.0.0.1:{self.port}/"
+        self.process = subprocess.Popen(
+            [str(BINARY), "--addr", f"127.0.0.1:{self.port}", "--data-dir", str(data_dir), "--no-color"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                self.get("api/records")
+                return
+            except (urllib.error.URLError, ConnectionError):
+                if self.process.poll() is not None:
+                    raise RuntimeError(f"server exited: {self.process.stderr.read().decode() if self.process.stderr else ''}")
+                time.sleep(0.1)
+        raise RuntimeError("server did not start")
+
+    def get(self, path: str) -> object:
+        with urllib.request.urlopen(self.base + path, timeout=5) as response:
+            return json.loads(response.read())
+
+    def refusal(self, method: str, path: str, body: object) -> str:
+        """The plain-text message of a request the server must refuse."""
+        request = urllib.request.Request(
+            self.base + path, method=method, data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            urllib.request.urlopen(request, timeout=5)
+        except urllib.error.HTTPError as error:
+            equal(error.code, 400, f"{method} {path} status")
+            return error.read().decode().strip()
+        raise AssertionError(f"{method} {path} was accepted")
+
+    def stop(self) -> None:
+        self.process.terminate()
+        self.process.wait(timeout=5)
+
+
+# --- Synthetic records --------------------------------------------------------
+
+
+def synthetic(today: dt.date) -> dict:
+    """Five finished periods ending a month ago: the latest is now LATE."""
+    spans = [(33, 29), (63, 58), (92, 89), (124, 117), (152, 147)]
+    cycles = []
+    for index, (start_ago, end_ago) in enumerate(spans):
+        start = today - dt.timedelta(days=start_ago)
+        end = today - dt.timedelta(days=end_ago)
+        cycles.append({
+            "startDate": start.isoformat(),
+            "endDate": end.isoformat(),
+            "length": (end - start).days + 1,
+            "id": 1_700_000_000_000 + index,
+        })
+    return {"cycles": cycles, "userAge": 47, "lastSaved": "2026-01-01T00:00:00.000Z"}
+
+
+# --- Screen checks --------------------------------------------------------------
+
+
+def tab(page: Page, name: str) -> None:
+    page.click(f'[data-tab="{name}"]')
+    expect(page.locator(f'[data-tab="{name}"]')).to_have_attribute("aria-current", "page")
+
+
+def text_of(page: Page, selector: str) -> str:
+    return norm(page.locator(selector).first.text_content())
+
+
+def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
+    tx = TEXT[lang]
+    info = server.get(f"api/today?today={today}")
+    phases = server.get("api/phases")
+    tab(page, "today")
+    phase = info["phase"]
+    if phase is None:
+        expect(page.locator('[data-test="today-empty"]')).to_contain_text(tx["todayEmpty"])
+        return info
+    expect(page.locator('[data-test="phase-name"]')).to_be_visible()
+    k = phases[phase["phase"]]
+    equal(text_of(page, '[data-test="today-date"]'), fmt(today, lang, "weekday"), "today date")
+    equal(text_of(page, '[data-test="phase-name"]'), k["name"][lang], "phase name")
+    equal(text_of(page, '[data-test="phase-description"]'), k["description"][lang], "phase description")
+    equal(text_of(page, '[data-test="cycle-day"]'), str(phase["cycle-day"]), "cycle day")
+    late = phase["is-late"]
+    until = f"+{abs(phase['days-until-next'])}" if late else str(phase["days-until-next"])
+    equal(text_of(page, '[data-test="days-until-next"]'), until, "days until next")
+    check((tx["lateLabel"] if late else tx["untilLabel"]) in text_of(page, ".figures"), "late/until label")
+    equal(text_of(page, '[data-test="next-period"]'), fmt(phase["next-period-date"], lang, "short"), "next period")
+    hint = page.locator('[data-test="ongoing-hint"]')
+    if phase["show-ongoing-hint"]:
+        equal(norm(hint.text_content()), tx["hint"], "ongoing hint")
+    else:
+        expect(hint).to_have_count(0)
+    notice = page.locator('[data-test="late-notice"]')
+    if late:
+        equal(norm(notice.text_content()), tx["late"].format(n=abs(phase["days-until-next"])), "late notice")
+    else:
+        expect(notice).to_have_count(0)
+    equal(text_of(page, ".marker-label"), tx["marker"].format(n=phase["cycle-day"]), "marker")
+    # Bar: each phase takes its share of the average cycle, the marker sits on today.
+    avg = phase["avg-cycle-length"]
+    bar = page.locator(".bar").bounding_box()
+    assert bar is not None
+    bounds = {
+        "menstruation": (0, phase["menstruation-end"]),
+        "follicular": (phase["menstruation-end"], phase["follicular-end"]),
+        "ovulation": (phase["follicular-end"], phase["ovulation-end"]),
+        "luteal": (phase["ovulation-end"], avg),
+    }
+    for pid, (a, b) in bounds.items():
+        box = page.locator(f'[data-segment="{pid}"]').bounding_box()
+        assert box is not None
+        expected = max(0.0, (b - a) / avg) * bar["width"]
+        check(abs(box["width"] - expected) < 1.5, f"segment {pid}: width {box['width']} != {expected}")
+    current = page.locator('[aria-current="step"]')
+    equal(current.get_attribute("data-segment"), phase["phase"], "current segment")
+    tip = page.locator(".marker-tip").bounding_box()
+    assert tip is not None
+    at = bar["x"] + min((phase["cycle-day"] - 0.5) / avg, 1) * bar["width"]
+    check(abs(tip["x"] + tip["width"] / 2 - at) < 1.5, "marker position")
+    # Knowledge of the current phase.
+    equal(text_of(page, '[data-test="hormones"] .body-text'), k["hormone-info"][lang], "hormones")
+    equal([norm(t) for t in page.locator('[data-test="symptoms"] li').all_text_contents()], k["symptoms"][lang], "symptoms")
+    equal(
+        [norm(t) for t in page.locator('[data-test="precautions"] li span:last-child').all_text_contents()],
+        k["precautions"][lang], "precautions",
+    )
+    equal([norm(t) for t in page.locator('[data-test="relief"] li').all_text_contents()], k["relief"][lang], "relief")
+    return info
+
+
+def check_records(page: Page, server: Server, today: str, lang: str) -> list:
+    tx = TEXT[lang]
+    records = server.get("api/records")["cycles"]
+    stats = server.get(f"api/today?today={today}")["stats"]
+    tab(page, "records")
+    rows = page.locator('[data-test="record"]')
+    if not records:
+        expect(page.locator('[data-test="records-empty"]')).to_contain_text(tx["recordsEmpty"])
+        return records
+    expect(rows).to_have_count(len(records))
+    for i, c in enumerate(records):
+        row = rows.nth(i)
+        equal(row.get_attribute("data-id"), str(c["id"]), f"row {i} id")
+        ongoing = c["end"] is None or not c["length"]
+        end = tx["ongoing"] if ongoing else fmt(c["end"], lang)
+        equal(norm(row.locator('[data-test="record-range"]').text_content()), f"{fmt(c['start'], lang)} - {end}", f"row {i} range")
+        meta = norm(row.locator('[data-test="record-meta"]').text_content())
+        if ongoing:
+            equal(meta, tx["ongoingMeta"], f"row {i} meta")
+            expect(row.locator('[data-test="add-end"]')).to_be_visible()
+            continue
+        expected = tx["period"].format(days=tx["days"](c["length"]))
+        if i < len(records) - 1 and stats and i < len(stats["cycle-lengths"]):
+            expected += " · " + tx["cycle"].format(days=tx["days"](stats["cycle-lengths"][i]))
+        equal(meta, expected, f"row {i} meta")
+        label = tx["short"] if c["length"] <= 4 else tx["normal"] if c["length"] <= 6 else tx["long"]
+        equal(norm(row.locator('[data-test="length-class"]').text_content()), label, f"row {i} length class")
+    return records
+
+
+def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
+    tx = TEXT[lang]
+    forecast = server.get(f"api/forecast?today={today}")
+    tab(page, "forecast")
+    predictions = forecast["predictions"]
+    if predictions is None:
+        expect(page.locator('[data-test="forecast-empty"]')).to_contain_text(tx["forecastEmpty"])
+        return forecast
+    items = page.locator('[data-test="prediction"]')
+    expect(items).to_have_count(len(predictions))
+    equal(text_of(page, '[data-test="schedule-count"]'), tx["schedule"].format(n=len(predictions)), "schedule count")
+    for i, p in enumerate(predictions):
+        item = items.nth(i)
+        get = lambda name: norm(item.locator(f'[data-test="{name}"]').text_content())  # noqa: E731
+        equal(norm(item.locator(".item-number").text_content()), str(p["cycle-number"]), f"#{i} number")
+        equal(get("prediction-date"), fmt(p["date"], lang), f"#{i} date")
+        equal(get("prediction-period"),
+              tx["about"].format(days=tx["days"](p["predicted-duration"]), date=fmt(p["end-date"], lang, "short")),
+              f"#{i} period")
+        equal(get("prediction-confidence"), tx["confidence"][p["confidence"]], f"#{i} confidence")
+        equal(get("prediction-cycle"), tx["cycle"].format(days=tx["days"](p["predicted-cycle-length"])), f"#{i} cycle")
+        equal(get("prediction-range"),
+              tx["range"].format(a=fmt(p["range-min"], lang, "short"), b=fmt(p["range-max"], lang, "short")),
+              f"#{i} range")
+    equal(text_of(page, '[data-test="trend"]'), tx["trend"].format(t=tx["trends"][forecast["stats"]["trend"]]), "trend")
+    return forecast
+
+
+def shot(page: Page, path: Path) -> None:
+    """Whole page as the phone shows it: the viewport is stretched to the
+    page height so the fixed tab bar lands at the bottom, not mid-page."""
+    page.evaluate("document.documentElement.scrollTop = 0")
+    page.wait_for_timeout(500)  # let the entrance animations end
+    height = page.evaluate("document.documentElement.scrollHeight")
+    page.set_viewport_size({"width": VIEWPORT["width"], "height": max(height, VIEWPORT["height"])})
+    page.wait_for_timeout(100)
+    page.screenshot(path=str(path))
+    page.set_viewport_size(VIEWPORT)
+
+
+def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | None = None) -> None:
+    for name, run in (("today", check_today), ("records", check_records), ("forecast", check_forecast)):
+        run(page, server, today, lang)
+        if shots:
+            shot(page, shots / f"{name}-{lang}.png")
+
+
+# --- Scenario -------------------------------------------------------------------
+
+
+def run(shots: Path, headed: bool) -> None:
+    shots.mkdir(parents=True, exist_ok=True)
+    today_date = dt.datetime.now(ZoneInfo(TZ)).date()
+    today = today_date.isoformat()
+    with tempfile.TemporaryDirectory(prefix="yueyun-e2e-") as tmp:
+        tmp_path = Path(tmp)
+        data_file = tmp_path / "data.json"
+        desktop = synthetic(today_date)
+        data_file.write_text(json.dumps(desktop, ensure_ascii=False), encoding="utf-8")
+        bad_file = tmp_path / "broken.json"
+        bad_file.write_text(json.dumps({"cycles": [], "userAge": 47, "secret": True}), encoding="utf-8")
+        server = Server(tmp_path / "data")
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=not headed)
+                context = browser.new_context(
+                    viewport=VIEWPORT, device_scale_factor=2, is_mobile=True, has_touch=True,
+                    timezone_id=TZ, locale="zh-CN", accept_downloads=True,
+                )
+                page = context.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                # Every write to api/cycles the page sends (POST add, PUT edit).
+                writes: list[str] = []
+                page.on("request", lambda r: writes.append(f"{r.method} {r.url}")
+                        if "/api/cycles" in r.url and r.method in ("POST", "PUT") else None)
+
+                def refused_locally(message: str, what: str) -> None:
+                    """Save is refused in the page with `message`; nothing reaches the server."""
+                    sent = len(writes)
+                    page.click('[data-test="save"]')
+                    expect(page.locator('[data-test="form-error"]')).to_have_text(message)
+                    page.wait_for_timeout(300)  # a request, if any, would have left by now
+                    equal(writes[sent:], [], f"{what}: requests to api/cycles")
+                page.goto(server.base)
+
+                # 1. Empty app, default language zh, default tab Today.
+                expect(page.locator('[data-tab="today"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
+                check_all(page, server, today, "zh")
+                shot(page, shots / "empty-records-zh.png")
+
+                # 2. Import the synthetic desktop file through the interface.
+                tab(page, "records")
+                page.set_input_files('[data-test="import-file"]', str(bad_file))
+                expect(page.locator('[role="alertdialog"]')).to_be_visible()
+                page.click(".confirm-ok")
+                refusal = server.refusal("POST", "api/import", {"cycles": [], "userAge": 47, "secret": True})
+                expect(page.locator('[role="alertdialog"] [role="alert"]')).to_have_text(
+                    TEXT["zh"]["importFailed"].format(message=refusal))
+                page.click('[role="alertdialog"] button:has-text("取消")')
+                page.set_input_files('[data-test="import-file"]', str(data_file))
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(
+                    TEXT["zh"]["importConfirm"].format(name="data.json", n=0))
+                page.click(".confirm-ok")
+                expect(page.locator('[data-test="data-note"]')).to_have_text(
+                    TEXT["zh"]["imported"].format(n=len(desktop["cycles"])))
+                equal(len(server.get("api/records")["cycles"]), 5, "records after import")
+
+                # 3. The three screens, zh, against the API: the latest period is late.
+                check_all(page, server, today, "zh", shots)
+                check(server.get(f"api/today?today={today}")["phase"]["is-late"], "synthetic data should be late")
+
+                # 4. Language switch, persisted across a reload with the last tab.
+                page.click('[data-lang="en"]')
+                expect(page.locator(".title")).to_have_text("Yueyun")
+                check_all(page, server, today, "en", shots)
+                page.reload()
+                expect(page.locator('[data-tab="forecast"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator('[data-lang="en"]')).to_have_attribute("aria-pressed", "true")
+                equal(page.evaluate("document.documentElement.lang"), "en", "html lang")
+                page.click('[data-lang="zh"]')
+
+                # 5. Add: prefilled with today and the average period, saved as ongoing.
+                tab(page, "records")
+                stats = server.get(f"api/today?today={today}")["stats"]
+                page.click('[data-test="add"]')
+                expect(page.locator('[data-test="start"]')).to_have_value(today)
+                avg_end = (today_date + dt.timedelta(days=js_round(stats["avg-period-length"]) - 1)).isoformat()
+                expect(page.locator('[data-test="end"]')).to_have_value(avg_end)
+                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endFilled"])
+                # A start date another record already has is refused in the page.
+                taken = server.get("api/records")["cycles"][1]["start"]
+                page.fill('[data-test="start"]', taken)
+                page.click('[data-test="clear-end"]')
+                refused_locally(TEXT["zh"]["duplicateStart"].format(date=fmt(taken, "zh")), "duplicate start")
+                start = (today_date - dt.timedelta(days=2)).isoformat()
+                page.fill('[data-test="start"]', start)
+                expect(page.locator('[data-test="form-error"]')).to_have_count(0)
+                expect(page.locator('[data-test="end"]')).to_have_value("")
+                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endEmpty"])
+                sent = len(writes)
+                page.click('[data-test="save"]')
+                expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
+                equal(len(writes) - sent, 1, "add: requests to api/cycles")
+                records = check_records(page, server, today, "zh")
+                equal(len(records), 6, "records after add")
+                added = records[0]
+                equal((added["start"], added["end"]), (start, None), "added record")
+                check_today(page, server, today, "zh")
+                expect(page.locator('[data-test="ongoing-hint"]')).to_be_visible()
+                shot(page, shots / "today-ongoing-zh.png")
+
+                # 6. Edit: an end before the start is refused in the page, in the
+                #    reader's language and without a request; then a valid end.
+                tab(page, "records")
+                row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
+                before = (today_date - dt.timedelta(days=5)).isoformat()
+                for lang in ("en", "zh"):
+                    page.click(f'[data-lang="{lang}"]')
+                    row.locator('[data-test="add-end"]').click()
+                    expect(page.locator('[data-test="start"]')).to_have_value(start)
+                    page.fill('[data-test="end"]', before)
+                    refused_locally(TEXT[lang]["endBeforeStart"], f"end before start ({lang})")
+                    page.screenshot(path=str(shots / f"edit-error-{lang}.png"))
+                    if lang == "en":
+                        page.click(f'.sheet [aria-label="{TEXT[lang]["close"]}"]')
+                        expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
+                page.fill('[data-test="end"]', today)
+                expect(page.locator('[data-test="form-error"]')).to_have_count(0)
+                sent = len(writes)
+                page.click('[data-test="save"]')
+                expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
+                equal(writes[sent:], [f"PUT {server.base}api/cycles/{added['id']}"], "edit: requests to api/cycles")
+                records = check_records(page, server, today, "zh")
+                equal((records[0]["end"], records[0]["length"]), (today, 3), "edited record")
+                check_today(page, server, today, "zh")
+                check_forecast(page, server, today, "zh")
+
+                # 7. Delete through the in-app dialog (cancel first, then confirm).
+                tab(page, "records")
+                row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
+                row.locator('[data-test="delete"]').click()
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
+                page.click('[role="alertdialog"] button:has-text("取消")')
+                expect(page.locator('[role="alertdialog"]')).to_have_count(0)
+                equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
+                row.locator('[data-test="delete"]').click()
+                page.click(".confirm-ok")
+                expect(page.locator(f'[data-test="record"][data-id="{added["id"]}"]')).to_have_count(0)
+                equal(len(check_records(page, server, today, "zh")), 5, "records after delete")
+                check_today(page, server, today, "zh")
+
+                # 8. Export: a download named by the server, holding the records.
+                tab(page, "records")
+                with page.expect_download() as download_info:
+                    page.click('[data-test="export"]')
+                download = download_info.value
+                equal(download.suggested_filename, f"yueyun-{today}.json", "export file name")
+                exported = json.loads(Path(download.path()).read_text(encoding="utf-8"))
+                equal(exported["cycles"], desktop["cycles"], "exported cycles")
+                equal(exported["userAge"], desktop["userAge"], "exported age")
+                expect(page.locator('[data-test="data-note"]')).to_have_text(
+                    TEXT["zh"]["exported"].format(name=f"yueyun-{today}.json"))
+
+                # 9. Import the export again: replaces 5 records with 5.
+                again = tmp_path / download.suggested_filename
+                download.save_as(str(again))
+                page.set_input_files('[data-test="import-file"]', str(again))
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(
+                    TEXT["zh"]["importConfirm"].format(name=again.name, n=5))
+                page.click(".confirm-ok")
+                expect(page.locator('[data-test="data-note"]')).to_have_text(TEXT["zh"]["imported"].format(n=5))
+                check_all(page, server, today, "zh")
+
+                # 10. Phone layout: tab bar at the bottom, big enough targets, no sideways scroll.
+                box = page.locator(".tabs").bounding_box()
+                assert box is not None
+                check(abs(box["y"] + box["height"] - VIEWPORT["height"]) < 1, "tab bar at the bottom")
+                for target in page.locator(".tab, .langs button, .btn").all():
+                    b = target.bounding_box()
+                    if b:
+                        check(b["height"] >= 43.9, f"touch target too small: {norm(target.text_content())!r} {b}")
+                equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
+                check(not errors, f"page errors: {errors}")
+                browser.close()
+        finally:
+            server.stop()
+    print(f"e2e OK — screenshots in {shots}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--shots", type=Path, default=Path("/tmp/opencode/yy/shots"))
+    parser.add_argument("--headed", action="store_true")
+    args = parser.parse_args()
+    if not BINARY.exists():
+        print(f"missing {BINARY}: run npm run build then cargo build --release", file=sys.stderr)
+        return 2
+    run(args.shots, args.headed)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

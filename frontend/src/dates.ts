@@ -1,0 +1,55 @@
+// Calendar days as `YYYY-MM-DD` strings, the records' date format.
+// "Today" is the LOCAL day of the phone (toISOString would give the UTC
+// day, which is yesterday or tomorrow around midnight).  Days are turned
+// into Date objects only at local midnight built from their Y-M-D parts,
+// so no time zone ever shifts them.
+
+import type { Lang } from './types';
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+const ymd = (date: Date): string => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+export function todayLocal(now: Date = new Date()): string {
+  return ymd(now);
+}
+
+/** Local midnight of a day, or null when the text is not a real day. */
+export function localDate(day: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(y, mo - 1, d);
+  return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d ? date : null;
+}
+
+export const isValidDay = (day: string): boolean => localDate(day) !== null;
+
+/** The day `n` calendar days after `day` (before when negative). */
+export function addDays(day: string, n: number): string {
+  const date = localDate(day);
+  if (!date) return day;
+  date.setDate(date.getDate() + n);
+  return ymd(date);
+}
+
+const LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en-US' };
+
+export type DayStyle = 'short' | 'full' | 'weekday';
+
+const OPTIONS: Record<DayStyle, Intl.DateTimeFormatOptions> = {
+  short: { month: 'short', day: 'numeric' },
+  full: { year: 'numeric', month: 'short', day: 'numeric' },
+  weekday: { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' },
+};
+
+/**
+ * Day written for reading: short "11月5日" / "Nov 5", full
+ * "2026年11月5日" / "Nov 5, 2026", weekday
+ * "2026年11月5日星期四" / "Thursday, November 5, 2026".
+ */
+export function formatDay(day: string, lang: Lang, style: DayStyle = 'full'): string {
+  const date = localDate(day);
+  if (!date) return day;
+  return new Intl.DateTimeFormat(LOCALES[lang], OPTIONS[style]).format(date);
+}
