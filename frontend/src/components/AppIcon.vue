@@ -16,7 +16,8 @@ export type IconName =
   | 'info'
   | 'upload'
   | 'download'
-  | 'check';
+  | 'check'
+  | 'chevron';
 
 defineProps<{ name: IconName }>();
 
@@ -37,6 +38,7 @@ const PATHS: Record<IconName, string> = {
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  chevron: 'M6 9l6 6 6-6',
 };
 </script>
 

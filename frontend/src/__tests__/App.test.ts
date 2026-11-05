@@ -222,6 +222,19 @@ describe('Today', () => {
     expect(w.get('[data-test="hormones"]').text()).toContain('卵激素');
   });
 
+  it('folds the knowledge cards on every visit', async () => {
+    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    const folds = ['hormones', 'symptoms', 'precautions', 'relief'];
+    const isOpen = (w: VueWrapper, name: string) => (w.get(`[data-test="${name}"]`).element as HTMLDetailsElement).open;
+    const w = await mountApp();
+    expect(folds.map((name) => isOpen(w, name))).toEqual([false, false, false, false]);
+    await w.get('[data-test="symptoms"] summary').trigger('click');
+    expect(folds.map((name) => isOpen(w, name))).toEqual([false, true, false, false]);
+    w.unmount();
+    const again = await mountApp();
+    expect(folds.map((name) => isOpen(again, name))).toEqual([false, false, false, false]);
+  });
+
   it('shows the ongoing-period hint', async () => {
     const p = phase({ phase: 'menstruation', 'cycle-day': 2, 'is-ongoing-period': true, 'show-ongoing-hint': true });
     fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });

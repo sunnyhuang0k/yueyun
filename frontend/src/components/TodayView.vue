@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Today: the current cycle phase, where today sits in the cycle, and what
-// the phase means (hormones, symptoms, precautions, relief).
+// the phase means (hormones, symptoms, precautions, relief), the latter
+// folded by default so the page opens on the phase and the bar only.
 import { computed } from 'vue';
 import { formatDay } from '../dates';
 import { lang, localList, localText, phaseBarName, t } from '../i18n';
@@ -125,45 +126,50 @@ const retry = () => void store.load();
           </p>
         </article>
 
-        <article class="card rise" style="--i: 3" data-test="hormones">
-          <div class="card-head">
+        <!-- What the phase means: folded, opened on demand, never remembered -->
+        <details class="card fold rise" style="--i: 3" data-test="hormones">
+          <summary class="card-head">
             <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
             <h3>{{ t('hormones') }}</h3>
-          </div>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
           <p class="body-text">{{ localText(knowledge['hormone-info']) }}</p>
-        </article>
+        </details>
 
-        <article class="card rise" style="--i: 4" data-test="symptoms">
-          <div class="card-head">
+        <details class="card fold rise" style="--i: 4" data-test="symptoms">
+          <summary class="card-head">
             <span class="chip-icon phase-chip"><AppIcon :name="PHASE_ICONS[phase.phase]" /></span>
             <h3>{{ t('symptoms') }}</h3>
-          </div>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
           <ul class="badges">
             <li v-for="(s, i) in localList(knowledge.symptoms)" :key="i" class="badge">{{ s }}</li>
           </ul>
-        </article>
+        </details>
 
-        <article class="card rise" style="--i: 5" data-test="precautions">
-          <div class="card-head">
+        <details class="card fold rise" style="--i: 5" data-test="precautions">
+          <summary class="card-head">
             <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
             <h3>{{ t('precautions') }}</h3>
-          </div>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
           <ol class="numbered">
             <li v-for="(item, i) in localList(knowledge.precautions)" :key="i">
               <span class="num" aria-hidden="true">{{ i + 1 }}</span><span>{{ item }}</span>
             </li>
           </ol>
-        </article>
+        </details>
 
-        <article class="card rise" style="--i: 6" data-test="relief">
-          <div class="card-head">
+        <details class="card fold rise" style="--i: 6" data-test="relief">
+          <summary class="card-head">
             <span class="chip-icon tint-teal"><AppIcon name="heart" /></span>
             <h3>{{ t('relief') }}</h3>
-          </div>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
           <ul class="dotted">
             <li v-for="(item, i) in localList(knowledge.relief)" :key="i">{{ item }}</li>
           </ul>
-        </article>
+        </details>
       </div>
     </LoadState>
   </section>
@@ -276,6 +282,23 @@ const retry = () => void store.load();
 .segment[aria-current] { box-shadow: inset 0 -0.2rem 0 var(--phase-ink); }
 
 .late-notice { margin-top: var(--s-4); }
+
+/* Folded knowledge cards: the head is the toggle. */
+.fold > .card-head {
+  min-height: 2.75rem;
+  margin: 0;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fold > .card-head::-webkit-details-marker { display: none; }
+
+.fold[open] > .card-head { margin-bottom: var(--s-4); }
+
+.fold-arrow { margin-left: auto; color: var(--muted); transition: transform var(--slow) var(--ease); }
+
+.fold[open] .fold-arrow { transform: rotate(180deg); }
 
 .body-text { color: var(--ink); line-height: 1.75; }
 
