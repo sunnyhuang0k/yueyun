@@ -1,7 +1,9 @@
 //! HTTP API and embedded frontend.
 //!
 //! All JSON API field names are kebab-case. Errors are plain text: invalid
-//! input is 400, missing cycle ids and unknown `api/*` endpoints are 404.
+//! input is 400, missing cycle ids, devices and unknown `api/*` endpoints
+//! are 404, and sync or pairing requests while sync could not start are
+//! 503.
 //!
 //! | Method | Path | Request JSON | Response JSON (example) |
 //! |---|---|---|---|
@@ -14,7 +16,19 @@
 //! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation"},…},…}` |
 //! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
 //! | GET | `api/export?today=YYYY-MM-DD` | – | desktop JSON attachment `{"cycles":[…],"userAge":44,…}` |
+//! | GET | `api/settings` | – | `{"device":{"id":"9f…","name":"Redmi Note 7"},"relays":[],"sync":true,"relay-connected":true}` |
+//! | PUT | `api/settings` | `{"name":"Redmi Note 7","relays":["https://relay.example.org"]}` | as GET |
+//! | GET | `api/devices` | – | `[{"id":"9f…","name":"Laptop","last-seen":1794330000000,"error":null}]` |
+//! | DELETE | `api/devices/{id}` | – | the remaining devices, as GET |
+//! | POST | `api/devices/{id}/sync` | – | `{"outcome":"synced","changed":true}` or `{"outcome":"unreachable","detail":"…"}` |
+//! | GET | `api/pairing` | – | `{"invitation":{"code":"YUEYUN1…","expires-at":1794330600000,"request":{"id":"9f…","name":"Laptop"}}}` (or `null`) |
+//! | POST | `api/pairing` | – | a new invitation, as GET |
+//! | DELETE | `api/pairing` | – | `{"invitation":null}` |
+//! | GET | `api/pairing/qr.svg` | – | the invitation's code as a QR code (SVG) |
+//! | POST | `api/pairing/answer` | `{"accept":true}` | `{"device":{"id":"9f…","name":"Laptop"}}` (404: nobody asks) |
+//! | POST | `api/pairing/join` | `{"code":"YUEYUN1…"}` | `{"outcome":"paired","device":{…}}`, `{"outcome":"refused","refusal":"expired"}` (or `invalid`, `busy`, `refused`, `no-answer`), `{"outcome":"unreachable","detail":"…"}` |
 
+mod devices;
 mod static_files;
 
 use std::sync::Arc;
@@ -23,19 +37,20 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{any, get, post, put};
+use axum::routing::{any, delete, get, post, put};
 use axum::{Json, Router};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-use crate::cycles::{Cycle, Mutation, NewCycle, Records, Store, StoreError};
+use crate::app::App;
+use crate::cycles::{Cycle, Mutation, NewCycle, Records, StoreError};
 use crate::desktop::DesktopData;
 
 pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone)]
 struct AppState {
-    store: Arc<Store>,
+    app: Arc<App>,
     phases: Arc<Phases>,
 }
 
@@ -124,9 +139,9 @@ fn validate_phase(id: &str, phase: &PhaseKnowledge) -> Result<(), String> {
     Ok(())
 }
 
-pub fn router(store: Arc<Store>) -> Result<Router, String> {
+pub fn router(app: Arc<App>) -> Result<Router, String> {
     let state = AppState {
-        store,
+        app,
         phases: Arc::new(Phases::load()?),
     };
     Ok(Router::new()
@@ -141,6 +156,22 @@ pub fn router(store: Arc<Store>) -> Result<Router, String> {
             post(import_desktop).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)),
         )
         .route("/api/export", get(export_desktop))
+        .route(
+            "/api/settings",
+            get(devices::get_settings).put(devices::put_settings),
+        )
+        .route("/api/devices", get(devices::list))
+        .route("/api/devices/{id}", delete(devices::unpair))
+        .route("/api/devices/{id}/sync", post(devices::sync_now))
+        .route(
+            "/api/pairing",
+            get(devices::get_invitation)
+                .post(devices::invite)
+                .delete(devices::cancel_invitation),
+        )
+        .route("/api/pairing/qr.svg", get(devices::invitation_qr))
+        .route("/api/pairing/answer", post(devices::answer))
+        .route("/api/pairing/join", post(devices::join))
         .route("/api/{*rest}", any(api_not_found))
         .fallback(static_files::handler)
         .with_state(state))
@@ -226,14 +257,14 @@ impl From<Mutation> for ApiMutation {
 }
 
 async fn get_records(State(state): State<AppState>) -> Json<ApiRecords> {
-    Json(ApiRecords::from(&state.store.records()))
+    Json(ApiRecords::from(&state.app.store.records()))
 }
 
 async fn add_cycle(
     State(state): State<AppState>,
     body: Result<Json<NewCycle>, JsonRejection>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state.store.add(json_body(body)?).map_err(ApiError)?;
+    let mutation = state.app.store.add(json_body(body)?).map_err(ApiError)?;
     Ok(Json(mutation.into()))
 }
 
@@ -242,7 +273,11 @@ async fn update_cycle(
     Path(id): Path<u64>,
     body: Result<Json<NewCycle>, JsonRejection>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state.store.update(id, json_body(body)?).map_err(ApiError)?;
+    let mutation = state
+        .app
+        .store
+        .update(id, json_body(body)?)
+        .map_err(ApiError)?;
     Ok(Json(mutation.into()))
 }
 
@@ -250,7 +285,7 @@ async fn delete_cycle(
     State(state): State<AppState>,
     Path(id): Path<u64>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state.store.delete(id).map_err(ApiError)?;
+    let mutation = state.app.store.delete(id).map_err(ApiError)?;
     Ok(Json(mutation.into()))
 }
 
@@ -282,7 +317,7 @@ async fn get_today(
     Query(query): Query<TodayQuery>,
 ) -> ApiResult<Json<TodayResponse>> {
     let today = today(query)?;
-    let records = state.store.records();
+    let records = state.app.store.records();
     Ok(Json(TodayResponse {
         stats: crate::stats::calculate(&records.cycles),
         prediction: crate::forecast::predict_next(&records.cycles),
@@ -302,7 +337,7 @@ async fn get_forecast(
     Query(query): Query<TodayQuery>,
 ) -> ApiResult<Json<ForecastResponse>> {
     let today = today(query)?;
-    let records = state.store.records();
+    let records = state.app.store.records();
     Ok(Json(ForecastResponse {
         stats: crate::stats::calculate(&records.cycles),
         predictions: crate::forecast::predict_year(&records.cycles, today),
@@ -326,7 +361,7 @@ async fn import_desktop(
 ) -> ApiResult<Json<ImportResponse>> {
     let records = crate::desktop::import(json_body(body)?).map_err(invalid)?;
     let imported = records.cycles.len();
-    let records = state.store.replace(records).map_err(ApiError)?;
+    let records = state.app.store.replace(records).map_err(ApiError)?;
     Ok(Json(ImportResponse {
         imported,
         records: ApiRecords::from(&records),
@@ -338,7 +373,7 @@ async fn export_desktop(
     Query(query): Query<TodayQuery>,
 ) -> ApiResult<Response> {
     let today = today(query)?;
-    let value = crate::desktop::export(&state.store.records()).map_err(invalid)?;
+    let value = crate::desktop::export(&state.app.store.records()).map_err(invalid)?;
     let body = serde_json::to_vec(&value)
         .map_err(|error| invalid(format!("cannot serialize export: {error}")))?;
     Ok((
@@ -358,8 +393,8 @@ async fn api_not_found() -> (StatusCode, &'static str) {
     (StatusCode::NOT_FOUND, "unknown API endpoint")
 }
 
-pub async fn serve(listener: tokio::net::TcpListener, store: Arc<Store>) -> Result<(), String> {
-    let app = router(store)?;
+pub async fn serve(listener: tokio::net::TcpListener, app: Arc<App>) -> Result<(), String> {
+    let app = router(app)?;
     let bound = listener
         .local_addr()
         .map_err(|error| format!("cannot read bound address: {error}"))?;

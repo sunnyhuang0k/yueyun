@@ -52,6 +52,7 @@
   --danger-soft: #fee2e2;
   --scrim: rgb(76 5 25 / 0.32);
   --bar-glass: rgb(255 248 248 / 0.86);
+  --qr-paper: #ffffff; /* QR codes scan best black on white */
 
   /* The four phases (ids of api/phases) */
   --menstruation: #fb7185;
@@ -85,6 +86,7 @@
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC',
     'Source Han Sans SC', 'Microsoft YaHei', sans-serif;
   --font-display: 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Noto Sans Mono', 'DejaVu Sans Mono', Menlo, monospace;
   --fs-xs: 0.75rem;
   --fs-s: 0.875rem;
   --fs-m: 1rem;
@@ -134,7 +136,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 p { margin: 0; }
 
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 
 button { cursor: pointer; }
 
@@ -272,6 +274,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .btn-block { width: 100%; }
 
+.btn-small { padding: 0 var(--s-4); font-size: var(--fs-s); }
+
 .btn-pulse { animation: pulse-soft 3s ease-in-out infinite; }
 
 @keyframes pulse-soft {
@@ -303,6 +307,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 
 .input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Multi-line field for codes and URLs, typed or pasted. */
+.input-mono { min-height: 5.5rem; font-family: var(--font-mono); line-height: 1.4; resize: vertical; overflow-wrap: anywhere; }
 
 /* --- Messages ------------------------------------------------------ */
 

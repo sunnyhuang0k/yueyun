@@ -6,12 +6,17 @@ import { setLang } from '../i18n';
 import type {
   CurrentPhase,
   Cycle,
+  DeviceInfo,
   ForecastInfo,
+  Invitation,
   Mutation,
   NewCycle,
+  PairedDevice,
   PhaseKnowledge,
   Phases,
   Records,
+  Settings,
+  SettingsUpdate,
   Stats,
   TodayInfo,
   YearlyPrediction,
@@ -90,12 +95,21 @@ interface Backend {
   records: Records;
   today: TodayInfo;
   forecast: ForecastInfo;
+  settings?: Settings;
+  devices?: PairedDevice[];
+  invitation?: Invitation | null;
 }
 
+const THIS_DEVICE: DeviceInfo = { id: 'a'.repeat(64), name: 'Test phone' };
+const LAPTOP: DeviceInfo = { id: 'b'.repeat(64), name: 'Laptop' };
+const TABLET: DeviceInfo = { id: 'c'.repeat(64), name: 'Tablet' };
+const SETTINGS: Settings = { device: THIS_DEVICE, relays: [], sync: true, 'relay-connected': true };
+const CODE = 'YUEYUN1TESTCODE0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
 /** A fake backend: answers by method + URL, records every request. */
-function fakeServer(initial: Backend, overrides: Record<string, () => Response> = {}) {
+function fakeServer(initial: Backend, overrides: Record<string, () => Response | Promise<Response>> = {}) {
   const calls: Call[] = [];
-  const state = { ...initial };
+  const state = { settings: SETTINGS, devices: [] as PairedDevice[], invitation: null as Invitation | null, ...initial };
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
   const today = todayLocal();
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
@@ -119,6 +133,35 @@ function fakeServer(initial: Backend, overrides: Record<string, () => Response> 
         state.records = { ...state.records, cycles: [cycle, ...state.records.cycles] };
         return json({ id: 9, records: state.records } satisfies Mutation);
       }
+      case 'GET api/settings':
+        return json(state.settings);
+      case 'PUT api/settings': {
+        const b = body as SettingsUpdate;
+        state.settings = { ...state.settings, device: { ...state.settings.device, name: b.name }, relays: b.relays };
+        return json(state.settings);
+      }
+      case 'GET api/devices':
+        return json(state.devices);
+      case 'GET api/pairing':
+        return json({ invitation: state.invitation });
+      case 'POST api/pairing':
+        state.invitation = { code: CODE, 'expires-at': Date.now() + 600_000, request: null };
+        return json({ invitation: state.invitation });
+      case 'DELETE api/pairing':
+        state.invitation = null;
+        return json({ invitation: null });
+      case 'POST api/pairing/answer': {
+        const asking = state.invitation?.request;
+        if (!asking) return new Response('no device is asking to pair', { status: 404 });
+        state.invitation = null;
+        if ((body as { accept: boolean }).accept) state.devices = [...state.devices, { ...asking, 'last-seen': null, error: null }];
+        return json({ device: asking });
+      }
+    }
+    const unpair = /^DELETE api\/devices\/(\w+)$/.exec(key);
+    if (unpair) {
+      state.devices = state.devices.filter((d) => d.id !== unpair[1]);
+      return json(state.devices);
     }
     const put = /^PUT api\/cycles\/(\d+)$/.exec(key);
     if (put) {
@@ -154,6 +197,17 @@ const tabTo = async (w: VueWrapper, tab: string) => {
   await flushPromises();
 };
 
+/** The menu button toggles Settings. */
+const toggleSettings = async (w: VueWrapper) => {
+  await w.get('[data-test="menu"]').trigger('click');
+  await flushPromises();
+};
+
+const click = async (w: VueWrapper, test: string) => {
+  await w.get(`[data-test="${test}"]`).trigger('click');
+  await flushPromises();
+};
+
 beforeEach(() => {
   localStorage.clear();
   setLang('zh');
@@ -162,6 +216,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount();
   wrapper = null;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
@@ -409,11 +464,398 @@ describe('Forecast', () => {
     expect(items[0].get('[data-test="prediction-cycle"]').text()).toBe('周期 31 天');
     expect(items[0].get('[data-test="prediction-range"]').text()).toBe('可能范围：10月29日 - 11月3日');
     expect(w.get('[data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长，预测已纳入这一趋势');
+    await toggleSettings(w);
     await w.get('[data-lang="en"]').trigger('click');
-    expect(items[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31, 2026');
+    await toggleSettings(w);
+    expect(w.get('[data-tab="forecast"]').attributes('aria-current')).toBe('page');
+    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31, 2026');
     expect(w.get('[data-test="trend"]').text()).toBe(
       'Current cycle trend: cycles are gradually getting longer; the forecast takes it into account',
     );
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
+  });
+});
+
+describe('Settings', () => {
+  const base = (extra: Partial<Backend> = {}): Backend => ({
+    records: { age: 44, cycles: CYCLES },
+    today: { stats: STATS, prediction: null, phase: phase() },
+    forecast: EMPTY_FORECAST,
+    ...extra,
+  });
+  const recordLoads = (calls: Call[]) => calls.filter((c) => c.method === 'GET' && c.url === 'api/records').length;
+  /** Timers the tests drive; promises (flushPromises) keep running for real. */
+  const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+
+  it('opens from the menu in place of the tab, and a tab leaves it', async () => {
+    fakeServer(base());
+    localStorage.setItem('yueyun.tab', 'records');
+    const w = await mountApp();
+    const menu = w.get('[data-test="menu"]');
+    expect(menu.attributes('aria-label')).toBe('设置');
+    expect(menu.attributes('aria-pressed')).toBe('false');
+    expect(w.find('.top [data-lang]').exists()).toBe(false);
+
+    await toggleSettings(w);
+    expect(w.get('[data-test="menu"]').attributes('aria-pressed')).toBe('true');
+    expect(w.find('[data-test="settings"]').exists()).toBe(true);
+    expect(w.find('[data-test="records"]').exists()).toBe(false);
+    expect(w.findAll('[aria-current="page"]')).toHaveLength(0);
+    expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('Test phone');
+    expect(w.get('[data-test="sync-status"]').text()).toBe('同步已开启 · 已连接中继服务器');
+    expect(w.get('[data-test="devices-empty"]').text()).toBe('还没有配对的设备');
+    expect(w.get('[data-test="pairing-hint"]').text()).toContain('两台设备都需要打开应用');
+    expect(w.find('[data-test="pairing-code"]').exists()).toBe(false);
+
+    // The menu again: back to the tab that was open.
+    await toggleSettings(w);
+    expect(w.find('[data-test="settings"]').exists()).toBe(false);
+    expect(w.get('[data-tab="records"]').attributes('aria-current')).toBe('page');
+
+    // A tab, even another one, leaves Settings.
+    await toggleSettings(w);
+    await tabTo(w, 'today');
+    expect(w.find('[data-test="settings"]').exists()).toBe(false);
+    expect(w.get('[data-tab="today"]').attributes('aria-current')).toBe('page');
+    expect(w.find('[data-test="phase-name"]').exists()).toBe(true);
+    expect(localStorage.getItem('yueyun.tab')).toBe('today');
+  });
+
+  it('switches the language from Settings and remembers it', async () => {
+    fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-lang="zh"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('.screen-title').text()).toBe('设置');
+    await w.get('[data-lang="en"]').trigger('click');
+    expect(w.get('[data-lang="en"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get('.screen-title').text()).toBe('Settings');
+    expect(w.get('.title').text()).toBe('Yueyun');
+    expect(w.get('[data-test="menu"]').attributes('aria-label')).toBe('Settings');
+    expect(w.get('[data-test="devices-empty"]').text()).toBe('No paired device yet');
+    expect(localStorage.getItem('yueyun.lang')).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('saves the device name and shows the server refusal', async () => {
+    let refuse = false;
+    const { calls } = fakeServer(base(), {
+      'PUT api/settings': () =>
+        refuse ? new Response('invalid name: too long', { status: 400 }) : new Response(JSON.stringify({ ...SETTINGS, device: { ...THIS_DEVICE, name: 'My phone' } })),
+    });
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-test="save-name"]').attributes('disabled')).toBeDefined();
+    await w.get('[data-test="device-name"]').setValue('  My phone ');
+    await click(w, 'save-name');
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', url: 'api/settings', body: { name: 'My phone', relays: [] } }]);
+    expect(w.get('[data-test="name-note"]').text()).toBe('已保存');
+
+    refuse = true;
+    await w.get('[data-test="device-name"]').setValue('x'.repeat(100));
+    await click(w, 'save-name');
+    expect(w.get('[data-test="name-note"]').attributes('role')).toBe('alert');
+    expect(w.get('[data-test="name-note"]').text()).toBe('invalid name: too long');
+  });
+
+  it('says when sync did not start or no relay is connected', async () => {
+    fakeServer(base({ settings: { ...SETTINGS, 'relay-connected': false } }));
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-test="sync-status"]').text()).toBe('同步已开启 · 尚未连接中继服务器');
+    w.unmount();
+    fakeServer(base({ settings: { ...SETTINGS, sync: false, 'relay-connected': false } }));
+    const again = await mountApp();
+    await toggleSettings(again);
+    expect(again.get('[data-test="sync-status"]').text()).toBe('本机的同步未能启动');
+  });
+
+  it('saves the relay servers: custom list, then the default', async () => {
+    const { calls, state } = fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect((w.get('[data-test="relays-default"]').element as HTMLInputElement).checked).toBe(true);
+    expect(w.find('[data-test="relays-list"]').exists()).toBe(false);
+
+    await w.get('[data-test="relays-custom"]').setValue(true);
+    // A custom choice needs at least one URL; nothing is sent.
+    await click(w, 'save-relays');
+    expect(w.get('[data-test="relays-note"]').text()).toBe('请至少填写一个中继服务器地址');
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([]);
+
+    await w.get('[data-test="relays-list"]').setValue(' https://relay.example.org \n\nhttps://relay2.example.org\n');
+    await click(w, 'save-relays');
+    const puts = () => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
+    expect(puts()).toEqual([{ name: 'Test phone', relays: ['https://relay.example.org', 'https://relay2.example.org'] }]);
+    expect(state.settings.relays).toEqual(['https://relay.example.org', 'https://relay2.example.org']);
+    expect(w.get('[data-test="relays-note"]').text()).toBe('已保存');
+
+    await w.get('[data-test="relays-default"]').setValue(true);
+    await click(w, 'save-relays');
+    expect(puts()[1]).toEqual({ name: 'Test phone', relays: [] });
+  });
+
+  it('shows the server refusal of the relay servers', async () => {
+    fakeServer(base(), { 'PUT api/settings': () => new Response('invalid relay URL "ftp://x"', { status: 400 }) });
+    const w = await mountApp();
+    await toggleSettings(w);
+    await w.get('[data-test="relays-custom"]').setValue(true);
+    await w.get('[data-test="relays-list"]').setValue('ftp://x');
+    await click(w, 'save-relays');
+    expect(w.get('[data-test="relays-note"]').text()).toBe('invalid relay URL "ftp://x"');
+  });
+
+  it('lists the paired devices with when they last synced', async () => {
+    fakeTimers();
+    const devices: PairedDevice[] = [
+      { ...LAPTOP, 'last-seen': null, error: null },
+      { ...TABLET, 'last-seen': Date.now() - 3 * 60_000, error: 'connection timed out' },
+    ];
+    fakeServer(base({ devices }));
+    const w = await mountApp();
+    await toggleSettings(w);
+    const rows = w.findAll('[data-test="device"]');
+    expect(rows.map((r) => r.get('[data-test="device-label"]').text())).toEqual(['Laptop', 'Tablet']);
+    expect(rows[0].get('[data-test="device-seen"]').text()).toBe('尚未同步');
+    expect(rows[1].get('[data-test="device-seen"]').text()).toBe('上次同步：3分钟前');
+    expect(rows[1].get('[data-test="device-error"]').text()).toBe('connection timed out');
+    expect(rows[0].find('[data-test="device-error"]').exists()).toBe(false);
+    // The time moves on while the screen stays open.
+    await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+    expect(rows[1].get('[data-test="device-seen"]').text()).toBe('上次同步：2小时前');
+    setLang('en');
+    await flushPromises();
+    expect(rows[0].get('[data-test="device-seen"]').text()).toBe('Never synced');
+    expect(rows[1].get('[data-test="device-seen"]').text()).toBe('Last synced 2 hours ago');
+  });
+
+  it('syncs now: reloads the records when synced, shows why when unreachable', async () => {
+    let answer: unknown = { outcome: 'synced', changed: true };
+    const { calls } = fakeServer(base({ devices: [{ ...LAPTOP, 'last-seen': null, error: null }] }), {
+      [`POST api/devices/${LAPTOP.id}/sync`]: () => new Response(JSON.stringify(answer)),
+    });
+    const w = await mountApp();
+    await toggleSettings(w);
+    const loadsBefore = recordLoads(calls);
+    await click(w, 'device-sync');
+    expect(calls.some((c) => c.method === 'POST' && c.url === `api/devices/${LAPTOP.id}/sync`)).toBe(true);
+    expect(w.get('[data-test="device-note"]').text()).toBe('已与「Laptop」同步');
+    expect(recordLoads(calls)).toBe(loadsBefore + 1);
+    expect(calls.filter((c) => c.url === 'api/devices').length).toBe(2);
+
+    answer = { outcome: 'unreachable', detail: 'no route to the device' };
+    await click(w, 'device-sync');
+    expect(w.get('[data-test="device-note"]').text()).toBe('无法连接「Laptop」no route to the device');
+    expect(w.get('[data-test="device-note"] .detail').text()).toBe('no route to the device');
+    expect(recordLoads(calls)).toBe(loadsBefore + 1);
+  });
+
+  it('unpairs a device after confirmation', async () => {
+    const { calls } = fakeServer(base({ devices: [{ ...LAPTOP, 'last-seen': null, error: null }] }));
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'device-unpair');
+    expect(w.get('[role="alertdialog"]').text()).toContain('取消与「Laptop」的配对？');
+    await w.get('[role="alertdialog"] .btn:not(.confirm-ok)').trigger('click');
+    expect(w.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+
+    await click(w, 'device-unpair');
+    await w.get('.confirm-ok').trigger('click');
+    await flushPromises();
+    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: `api/devices/${LAPTOP.id}`, body: undefined }]);
+    expect(w.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="device"]')).toHaveLength(0);
+    expect(w.find('[data-test="devices-empty"]').exists()).toBe(true);
+  });
+
+  it('shows a pairing code, accepts the device asking, and stops polling', async () => {
+    fakeTimers();
+    const { calls, state } = fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'show-code');
+    expect(calls.some((c) => c.method === 'POST' && c.url === 'api/pairing')).toBe(true);
+    expect(w.get('[data-test="pairing-code"]').text()).toBe(CODE);
+    const src = w.get('[data-test="pairing-qr"]').attributes('src') ?? '';
+    expect(src).toBe(`api/pairing/qr.svg?v=${state.invitation?.['expires-at']}`);
+    expect(w.get('[data-test="pairing-countdown"]').text()).toBe('还可使用 10 分钟');
+
+    // Polled every 1.5 s.
+    const polls = () => calls.filter((c) => c.method === 'GET' && c.url === 'api/pairing').length;
+    const before = polls();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(polls()).toBe(before + 1);
+    expect(w.find('[data-test="pairing-request"]').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(w.get('[data-test="pairing-countdown"]').text()).toBe('还可使用 7 分钟');
+
+    // A device asks: the question replaces the code.
+    if (state.invitation) state.invitation = { ...state.invitation, request: LAPTOP };
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(w.get('[data-test="pairing-request"]').text()).toContain('要与「Laptop」配对吗？');
+    expect(w.find('[data-test="pairing-code"]').exists()).toBe(false);
+
+    const loadsBefore = recordLoads(calls);
+    await click(w, 'accept-pairing');
+    expect(calls.filter((c) => c.url === 'api/pairing/answer')).toEqual([
+      { method: 'POST', url: 'api/pairing/answer', body: { accept: true } },
+    ]);
+    expect(w.get('[data-test="pairing-outcome"]').text()).toBe('已与「Laptop」配对');
+    expect(w.find('[data-test="pairing-request"]').exists()).toBe(false);
+    expect(w.find('[data-test="pairing-code"]').exists()).toBe(false);
+    expect(w.get('[data-test="device-label"]').text()).toBe('Laptop');
+    expect(recordLoads(calls)).toBe(loadsBefore + 1);
+
+    const after = polls();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(polls()).toBe(after);
+  });
+
+  it('refuses the device asking', async () => {
+    fakeTimers();
+    const { calls, state } = fakeServer(base({ invitation: { code: CODE, 'expires-at': Date.now() + 600_000, request: TABLET } }));
+    const w = await mountApp();
+    await toggleSettings(w);
+    // A code still valid from before is shown again, with its request.
+    expect(w.get('[data-test="pairing-request"]').text()).toContain('Tablet');
+    await click(w, 'refuse-pairing');
+    expect(calls.filter((c) => c.url === 'api/pairing/answer').map((c) => c.body)).toEqual([{ accept: false }]);
+    expect(w.get('[data-test="pairing-outcome"]').text()).toBe('已拒绝「Tablet」的配对请求');
+    expect(w.get('[data-test="pairing-outcome"]').classes()).toContain('notice-rose');
+    expect(state.devices).toEqual([]);
+    expect(w.find('[data-test="show-code"]').exists()).toBe(true);
+  });
+
+  it('notices an expired code and cancels a code', async () => {
+    fakeTimers();
+    const { calls, state } = fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'show-code');
+    state.invitation = null; // expired on the server
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(w.get('[data-test="pairing-expired"]').text()).toBe('配对码已过期');
+    expect(w.find('[data-test="pairing-code"]').exists()).toBe(false);
+    expect(w.get('[data-test="show-code"]').text()).toBe('显示新的配对码');
+
+    await click(w, 'show-code');
+    expect(w.find('[data-test="pairing-expired"]').exists()).toBe(false);
+    await click(w, 'cancel-code');
+    expect(calls.some((c) => c.method === 'DELETE' && c.url === 'api/pairing')).toBe(true);
+    expect(w.find('[data-test="pairing-code"]').exists()).toBe(false);
+    expect(w.get('[data-test="show-code"]').text()).toBe('显示配对码');
+  });
+
+  it('copies the code, or selects it when there is no clipboard', async () => {
+    fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'show-code');
+    await click(w, 'copy-code');
+    expect(w.get('[data-test="copy-feedback"]').text()).toBe('已选中配对码，请手动复制');
+    expect(window.getSelection()?.toString()).toBe(CODE);
+
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      await click(w, 'copy-code');
+      expect(writeText).toHaveBeenCalledWith(CODE);
+      expect(w.get('[data-test="copy-feedback"]').text()).toBe('已复制');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('follows background sync while open', async () => {
+    fakeTimers();
+    const { state } = fakeServer(base({ devices: [{ ...LAPTOP, 'last-seen': null, error: null }] }));
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-test="device"]').text()).toContain('尚未同步');
+    state.devices = [{ ...LAPTOP, 'last-seen': Date.now(), error: null }];
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(w.get('[data-test="device"]').text()).not.toContain('尚未同步');
+  });
+
+  it('leaves no timer behind when Settings close', async () => {
+    fakeTimers();
+    fakeServer(base({ devices: [{ ...LAPTOP, 'last-seen': null, error: null }] }));
+    // A clipboard: the fallback's text selection makes jsdom queue its own timers.
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true });
+    try {
+      const w = await mountApp();
+      expect(vi.getTimerCount()).toBe(0);
+      await toggleSettings(w);
+      await click(w, 'show-code');
+      await click(w, 'copy-code');
+      expect(w.get('[data-test="copy-feedback"]').text()).toBe('已复制');
+      // The refresh of the lists, the clock of "last synced", the poll, the "copied" feedback.
+      expect(vi.getTimerCount()).toBe(4);
+      await toggleSettings(w);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('enters a code and tells each outcome', async () => {
+    let answer: () => Response | Promise<Response> = () => new Response('');
+    const { calls } = fakeServer(base(), { 'POST api/pairing/join': () => answer() });
+    const w = await mountApp();
+    await toggleSettings(w);
+    const joinWith = async (result: () => Response | Promise<Response>) => {
+      answer = result;
+      await w.get('[data-test="join-code"]').setValue(` ${CODE}\n`);
+      await click(w, 'join');
+    };
+    const ok = (v: unknown) => () => new Response(JSON.stringify(v));
+    expect(w.get('[data-test="join"]').attributes('disabled')).toBeDefined();
+
+    // Waiting for the other user: busy, inputs locked.
+    let release: (r: Response) => void = () => undefined;
+    await joinWith(() => new Promise<Response>((resolve) => (release = resolve)));
+    expect(w.get('[data-test="join-waiting"]').text()).toBe('正在等待另一台设备确认…');
+    expect(w.get('[data-test="join-code"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-test="join"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-test="show-code"]').attributes('disabled')).toBeDefined();
+    release(new Response(JSON.stringify({ outcome: 'refused', refusal: 'expired' })));
+    await flushPromises();
+    expect(w.find('[data-test="join-waiting"]').exists()).toBe(false);
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('配对码已过期或已取消，请在另一台设备上重新显示配对码');
+    expect(calls.filter((c) => c.url === 'api/pairing/join')[0].body).toEqual({ code: CODE });
+
+    const refusals: [string, string][] = [
+      ['invalid', '配对码不正确，请检查后重试'],
+      ['busy', '另一台设备正在处理其他配对请求，请稍后再试'],
+      ['refused', '另一台设备拒绝了配对'],
+      ['no-answer', '另一台设备没有及时回应'],
+    ];
+    for (const [refusal, text] of refusals) {
+      await joinWith(ok({ outcome: 'refused', refusal }));
+      expect(w.get('[data-test="join-outcome"]').text()).toBe(text);
+    }
+
+    await joinWith(ok({ outcome: 'unreachable', detail: 'timed out after 30 s' }));
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('无法连接另一台设备timed out after 30 s');
+    expect(w.get('[data-test="join-outcome"] .detail').text()).toBe('timed out after 30 s');
+
+    await joinWith(() => new Response('this is the code of this device', { status: 400 }));
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('this is the code of this device');
+    await joinWith(() => new Response('sync could not start on this device', { status: 503 }));
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('sync could not start on this device');
+
+    const loadsBefore = recordLoads(calls);
+    const devicesBefore = calls.filter((c) => c.url === 'api/devices').length;
+    await joinWith(ok({ outcome: 'paired', device: LAPTOP }));
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('已与「Laptop」配对');
+    expect((w.get('[data-test="join-code"]').element as HTMLTextAreaElement).value).toBe('');
+    expect(recordLoads(calls)).toBe(loadsBefore + 1);
+    expect(calls.filter((c) => c.url === 'api/devices').length).toBe(devicesBefore + 1);
+
+    setLang('en');
+    await flushPromises();
+    expect(w.get('[data-test="join-outcome"]').text()).toBe('Paired with “Laptop”');
   });
 });

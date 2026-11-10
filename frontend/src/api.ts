@@ -1,4 +1,19 @@
-import type { ForecastInfo, ImportResult, Mutation, NewCycle, Phases, Records, TodayInfo } from './types';
+import type {
+  DeviceInfo,
+  ForecastInfo,
+  ImportResult,
+  JoinOutcome,
+  Mutation,
+  NewCycle,
+  PairedDevice,
+  PairingState,
+  Phases,
+  Records,
+  Settings,
+  SettingsUpdate,
+  SyncOutcome,
+  TodayInfo,
+} from './types';
 import { dispositionFilename } from './download';
 
 // Every URL is RELATIVE (no leading `/`): it resolves against the page,
@@ -66,3 +81,28 @@ export async function exportDesktop(today: string): Promise<ExportFile> {
   const filename = dispositionFilename(response.headers.get('Content-Disposition')) ?? `yueyun-${today}.json`;
   return { blob: await response.blob(), filename };
 }
+
+// --- This device, paired devices, pairing ---------------------------------
+
+export const fetchSettings = (): Promise<Settings> => request('GET', 'api/settings');
+export const saveSettings = (settings: SettingsUpdate): Promise<Settings> => request('PUT', 'api/settings', settings);
+
+const devicePath = (id: string): string => `api/devices/${encodeURIComponent(id)}`;
+
+export const fetchDevices = (): Promise<PairedDevice[]> => request('GET', 'api/devices');
+/** Forget a paired device; answers the devices left. */
+export const unpairDevice = (id: string): Promise<PairedDevice[]> => request('DELETE', devicePath(id));
+export const syncDevice = (id: string): Promise<SyncOutcome> => request('POST', `${devicePath(id)}/sync`);
+
+export const fetchPairing = (): Promise<PairingState> => request('GET', 'api/pairing');
+/** A new one-time code for another device to pair with this one. */
+export const startPairing = (): Promise<PairingState> => request('POST', 'api/pairing');
+export const cancelPairing = (): Promise<PairingState> => request('DELETE', 'api/pairing');
+/** This user's answer to the device asking to pair. */
+export const answerPairing = (accept: boolean): Promise<{ device: DeviceInfo }> =>
+  request('POST', 'api/pairing/answer', { accept });
+/** Pair with the device showing `code`; answers once its user decided (minutes at most). */
+export const joinPairing = (code: string): Promise<JoinOutcome> => request('POST', 'api/pairing/join', { code });
+
+/** The QR image of the current code; `expiresAt` makes each new code a new URL. */
+export const pairingQrUrl = (expiresAt: number): string => `api/pairing/qr.svg?v=${encodeURIComponent(expiresAt)}`;

@@ -1,16 +1,19 @@
-//! The app as it runs on one device: its identity, its records, the sync
-//! with the paired devices, and the web server showing the records.  Used
+//! The app as it runs on one device: its identity, its records, its
+//! settings, the sync with the paired devices, and the web server showing
+//! all that.  Used
 //! by the command line and by the phone/desktop shell (`src-tauri`).
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use crate::cycles::Store;
 use crate::device::Device;
 use crate::server;
+use crate::settings::SettingsStore;
 use crate::sync::peers::Peers;
 use crate::sync::{Network, Syncer};
+use crate::version::DeviceId;
 
 /// Log targets of the network libraries, which log every probe and span
 /// at info level, with the lowest level worth showing by default.
@@ -33,8 +36,11 @@ const ONLINE_WAIT: Duration = Duration::from_secs(10);
 
 pub struct App {
     device: Device,
-    store: Arc<Store>,
-    peers: Arc<Peers>,
+    pub store: Arc<Store>,
+    pub peers: Arc<Peers>,
+    pub settings: Arc<SettingsStore>,
+    /// Running once started; never, if it could not start.
+    syncer: OnceLock<Arc<Syncer>>,
 }
 
 impl App {
@@ -44,8 +50,10 @@ impl App {
         let device = Device::open(data_dir)?;
         let store = Store::open(data_dir, device.id())?;
         let peers = Peers::open(data_dir)?;
+        let settings = SettingsStore::open(data_dir)?;
         log::info!(
-            "device {}: {} cycles, {} paired devices, in {}",
+            "device {} ({}): {} cycles, {} paired devices, in {}",
+            settings.get().name,
             device.id(),
             store.records().cycles.len(),
             peers.list().len(),
@@ -55,32 +63,60 @@ impl App {
             device,
             store: Arc::new(store),
             peers: Arc::new(peers),
+            settings: Arc::new(settings),
+            syncer: OnceLock::new(),
         })
     }
 
-    /// Serve the app on `listener` until the process ends, syncing with
-    /// the paired devices.  The records stay usable without sync: if it
-    /// cannot start, the reason is logged and the app runs alone.
-    pub async fn serve(self, listener: tokio::net::TcpListener) -> Result<(), String> {
-        let network = Network::Public;
-        let syncer =
-            match Syncer::start(&self.device, Arc::clone(&self.store), self.peers, network).await {
-                Ok(syncer) => Some(Arc::new(syncer)),
-                Err(error) => {
-                    log::error!("sync unavailable: {error}");
-                    None
-                }
-            };
-        if let Some(syncer) = &syncer {
-            let syncer = Arc::clone(syncer);
-            tokio::spawn(async move {
+    pub fn device_id(&self) -> DeviceId {
+        self.device.id()
+    }
+
+    pub fn syncer(&self) -> Option<&Arc<Syncer>> {
+        self.syncer.get()
+    }
+
+    /// Start syncing with the paired devices.  The records stay usable
+    /// without sync: if it cannot start, the reason is logged and the app
+    /// runs alone.
+    pub async fn start_sync(&self, network: Network) {
+        let started = Syncer::start(
+            &self.device,
+            Arc::clone(&self.store),
+            Arc::clone(&self.peers),
+            Arc::clone(&self.settings),
+            network.clone(),
+        )
+        .await;
+        let syncer = match started {
+            Ok(syncer) => Arc::new(syncer),
+            Err(error) => {
+                log::error!("sync unavailable: {error}");
+                return;
+            }
+        };
+        if self.syncer.set(Arc::clone(&syncer)).is_err() {
+            panic!("sync started twice");
+        }
+        tokio::spawn(async move {
+            if network == Network::Public {
                 let online = tokio::time::timeout(ONLINE_WAIT, syncer.endpoint().online()).await;
                 if online.is_err() {
                     log::warn!("no relay reached within {}s", ONLINE_WAIT.as_secs());
                 }
-                syncer.sync_all().await;
-            });
-        }
-        server::serve(listener, self.store).await
+            }
+            syncer.sync_all().await;
+        });
+    }
+
+    /// Serve the app on `listener` until the process ends, syncing with
+    /// the paired devices.
+    pub async fn serve(
+        self: Arc<Self>,
+        listener: tokio::net::TcpListener,
+        network: Network,
+    ) -> Result<(), String> {
+        self.start_sync(network).await;
+        server::serve(listener, self).await
     }
 }

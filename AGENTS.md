@@ -27,8 +27,13 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
     merges and answers with the result, we merge.  Like Syncthing: no
     background service; while the app runs it syncs with the peers it can
     reach.  Unpaired devices are refused.
-  - `app.rs` — the app on one device (identity, store, peers, syncer,
-    web server), shared by the CLI and `src-tauri`.
+  - `sync/pairing.rs` — pairing: a one-time code (QR / text, 10 min:
+    address + token), protocol `yueyun/pair/1`, the inviting user
+    accepts; then both list each other in `peers.yaml`.
+  - `settings.rs` — this device's settings (`settings.yaml`, not
+    synced): its name, custom relay servers (none: n0's public relays).
+  - `app.rs` — the app on one device (identity, store, peers, settings,
+    syncer, web server), shared by the CLI and `src-tauri`.
   - `stats.rs` / `forecast.rs` / `phase.rs` — cycle statistics,
     next-period and yearly predictions, current phase.  PORTED UNCHANGED
     from the desktop app's `app_compiled.js` (`calculateStats`,

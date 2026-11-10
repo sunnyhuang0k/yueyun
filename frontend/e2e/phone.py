@@ -235,6 +235,23 @@ def synthetic(today: dt.date) -> dict:
 def tab(page: Page, name: str) -> None:
     page.click(f'[data-tab="{name}"]')
     expect(page.locator(f'[data-tab="{name}"]')).to_have_attribute("aria-current", "page")
+    expect(page.locator('[data-test="settings"]')).to_have_count(0)
+
+
+def open_settings(page: Page) -> None:
+    """Settings (menu button at the top right) in place of the tab."""
+    page.click('[data-test="menu"]')
+    expect(page.locator('[data-test="settings"]')).to_be_visible()
+    expect(page.locator('[data-test="menu"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('.tab[aria-current="page"]')).to_have_count(0)
+
+
+def set_lang(page: Page, lang: str, back: str) -> None:
+    """Switch the language in Settings, then go back to tab `back`."""
+    open_settings(page)
+    page.click(f'[data-lang="{lang}"]')
+    expect(page.locator(f'[data-lang="{lang}"]')).to_have_attribute("aria-pressed", "true")
+    tab(page, back)
 
 
 def text_of(page: Page, selector: str) -> str:
@@ -428,7 +445,12 @@ def run(shots: Path, headed: bool) -> None:
 
                 # 1. Empty app, default language zh, default tab Today.
                 expect(page.locator('[data-tab="today"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator('.top [data-lang]')).to_have_count(0)  # the switch lives in Settings
+                open_settings(page)
                 expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
+                page.click('[data-test="menu"]')  # closes Settings: back to the same tab
+                expect(page.locator('[data-test="settings"]')).to_have_count(0)
+                expect(page.locator('[data-tab="today"]')).to_have_attribute("aria-current", "page")
                 check_all(page, server, today, "zh")
                 shot(page, shots / "empty-records-zh.png")
 
@@ -453,15 +475,23 @@ def run(shots: Path, headed: bool) -> None:
                 check_all(page, server, today, "zh", shots)
                 check(server.get(f"api/today?today={today}")["phase"]["is-late"], "synthetic data should be late")
 
-                # 4. Language switch, persisted across a reload with the last tab.
-                page.click('[data-lang="en"]')
+                # 4. Language switch, persisted across a reload with the last tab
+                #    (Settings being open is not remembered).
+                set_lang(page, "en", "today")
                 expect(page.locator(".title")).to_have_text("Yueyun")
                 check_all(page, server, today, "en", shots)
+                open_settings(page)
                 page.reload()
+                expect(page.locator('[data-test="settings"]')).to_have_count(0)
                 expect(page.locator('[data-tab="forecast"]')).to_have_attribute("aria-current", "page")
-                expect(page.locator('[data-lang="en"]')).to_have_attribute("aria-pressed", "true")
+                expect(page.locator(".title")).to_have_text("Yueyun")
                 equal(page.evaluate("document.documentElement.lang"), "en", "html lang")
+                open_settings(page)
+                expect(page.locator('[data-lang="en"]')).to_have_attribute("aria-pressed", "true")
+                shot(page, shots / "settings-en.png")
                 page.click('[data-lang="zh"]')
+                expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
+                expect(page.locator(".title")).to_have_text("月韵")
 
                 # 5. Add: prefilled with today and the average period, saved as ongoing.
                 tab(page, "records")
@@ -499,7 +529,7 @@ def run(shots: Path, headed: bool) -> None:
                 row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
                 before = (today_date - dt.timedelta(days=5)).isoformat()
                 for lang in ("en", "zh"):
-                    page.click(f'[data-lang="{lang}"]')
+                    set_lang(page, lang, "records")
                     row.locator('[data-test="add-end"]').click()
                     expect(page.locator('[data-test="start"]')).to_have_value(start)
                     page.fill('[data-test="end"]', before)
@@ -559,11 +589,19 @@ def run(shots: Path, headed: bool) -> None:
                 box = page.locator(".tabs").bounding_box()
                 assert box is not None
                 check(abs(box["y"] + box["height"] - VIEWPORT["height"]) < 1, "tab bar at the bottom")
-                for target in page.locator(".tab, .langs button, .btn").all():
-                    b = target.bounding_box()
-                    if b:
-                        check(b["height"] >= 43.9, f"touch target too small: {norm(target.text_content())!r} {b}")
-                equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
+                def check_targets() -> None:
+                    for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice').all():
+                        b = target.bounding_box()
+                        if b:
+                            check(b["height"] >= 43.9, f"touch target too small: {norm(target.text_content())!r} {b}")
+                    equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
+
+                check_targets()
+                open_settings(page)
+                expect(page.locator('[data-test="show-code"]')).to_be_visible()
+                shot(page, shots / "settings-zh.png")
+                check_targets()
+                tab(page, "records")
                 check(not errors, f"page errors: {errors}")
                 browser.close()
         finally:

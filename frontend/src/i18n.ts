@@ -5,7 +5,7 @@
 
 import { ref } from 'vue';
 import { ApiError } from './api';
-import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Trend } from './types';
+import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Refusal, Trend } from './types';
 
 export const LANGS: readonly Lang[] = ['zh', 'en'];
 
@@ -111,6 +111,66 @@ const MESSAGES = {
     trendLengthening: '周期在逐渐延长',
     trendShortening: '周期在逐渐缩短',
     trendStable: '周期基本稳定',
+
+    settings: '设置',
+    settingsSubtitle: '本机、配对设备与同步',
+    save: '保存',
+    saved: '已保存',
+    thisDeviceTitle: '本机',
+    deviceName: '设备名称',
+    deviceNameHint: '配对的设备上会显示这个名称',
+    syncRelayOn: '同步已开启 · 已连接中继服务器',
+    syncRelayOff: '同步已开启 · 尚未连接中继服务器',
+    syncOff: '本机的同步未能启动',
+    devicesTitle: '已配对设备',
+    devicesText: '两台设备都打开应用时会互相同步，记录保存在每台设备上。',
+    noDevices: '还没有配对的设备',
+    lastSynced: '上次同步：{when}',
+    neverSynced: '尚未同步',
+    syncNow: '立即同步',
+    syncing: '同步中…',
+    syncWith: '与「{name}」立即同步',
+    syncDone: '已与「{name}」同步',
+    syncNothingNew: '已与「{name}」同步，没有新的变化',
+    syncUnreachable: '无法连接「{name}」',
+    unpair: '取消配对',
+    unpairDevice: '取消配对「{name}」',
+    unpairConfirm: '取消与「{name}」的配对？两台设备将不再同步，本机已有的记录会保留。',
+    pairTitle: '配对新设备',
+    pairHint: '在一台设备上显示配对码，在另一台设备上输入或扫描。两台设备都需要打开应用。',
+    showCode: '显示配对码',
+    codeLabel: '配对码',
+    codeQr: '配对二维码',
+    copy: '复制',
+    copied: '已复制',
+    copySelected: '已选中配对码，请手动复制',
+    validMinutes: '还可使用 {n} 分钟',
+    validLastMinute: '不到 1 分钟后失效',
+    pairRequest: '要与「{name}」配对吗？',
+    pairRequestText: '请确认这是你自己的设备，再点接受。',
+    accept: '接受',
+    refuse: '拒绝',
+    pairedWith: '已与「{name}」配对',
+    refusedHere: '已拒绝「{name}」的配对请求',
+    codeExpired: '配对码已过期',
+    showNewCode: '显示新的配对码',
+    enterCode: '输入配对码',
+    enterCodeHint: '另一台设备上显示的配对码',
+    pair: '配对',
+    or: '或',
+    joinWaiting: '正在等待另一台设备确认…',
+    refusalExpired: '配对码已过期或已取消，请在另一台设备上重新显示配对码',
+    refusalInvalid: '配对码不正确，请检查后重试',
+    refusalBusy: '另一台设备正在处理其他配对请求，请稍后再试',
+    refusalRefused: '另一台设备拒绝了配对',
+    refusalNoAnswer: '另一台设备没有及时回应',
+    unreachable: '无法连接另一台设备',
+    relaysTitle: '网络与中继',
+    relaysHint: '设备之间无法直接连接时，会经由中继服务器传送加密数据。',
+    relaysDefault: 'n0 公共中继（默认）',
+    relaysCustom: '我的中继服务器',
+    relaysList: '中继服务器地址，每行一个',
+    relaysRequired: '请至少填写一个中继服务器地址',
   },
   en: {
     appName: 'Yueyun',
@@ -210,6 +270,66 @@ const MESSAGES = {
     trendLengthening: 'cycles are gradually getting longer',
     trendShortening: 'cycles are gradually getting shorter',
     trendStable: 'cycles are mostly stable',
+
+    settings: 'Settings',
+    settingsSubtitle: 'This device, paired devices and sync',
+    save: 'Save',
+    saved: 'Saved',
+    thisDeviceTitle: 'This device',
+    deviceName: 'Device name',
+    deviceNameHint: 'The name your paired devices show',
+    syncRelayOn: 'Sync is on · connected to a relay server',
+    syncRelayOff: 'Sync is on · no relay server connected yet',
+    syncOff: 'Sync could not start on this device',
+    devicesTitle: 'Paired devices',
+    devicesText: 'Devices sync while the app is open on both; the records stay on each device.',
+    noDevices: 'No paired device yet',
+    lastSynced: 'Last synced {when}',
+    neverSynced: 'Never synced',
+    syncNow: 'Sync now',
+    syncing: 'Syncing…',
+    syncWith: 'Sync now with “{name}”',
+    syncDone: 'Synced with “{name}”',
+    syncNothingNew: 'Synced with “{name}”; nothing new',
+    syncUnreachable: 'Could not reach “{name}”',
+    unpair: 'Unpair',
+    unpairDevice: 'Unpair “{name}”',
+    unpairConfirm: 'Unpair “{name}”? The two devices will stop syncing; the records on this device stay.',
+    pairTitle: 'Pair a device',
+    pairHint: 'Show the code on one device and enter or scan it on the other. Both must have the app open.',
+    showCode: 'Show a pairing code',
+    codeLabel: 'Pairing code',
+    codeQr: 'Pairing QR code',
+    copy: 'Copy',
+    copied: 'Copied',
+    copySelected: 'Code selected; copy it by hand',
+    validMinutes: 'Valid {n} more minutes',
+    validLastMinute: 'Expires in less than a minute',
+    pairRequest: 'Pair with “{name}”?',
+    pairRequestText: 'Accept only if this is one of your own devices.',
+    accept: 'Accept',
+    refuse: 'Refuse',
+    pairedWith: 'Paired with “{name}”',
+    refusedHere: 'You refused “{name}”',
+    codeExpired: 'The code expired',
+    showNewCode: 'Show a new code',
+    enterCode: 'Enter a code',
+    enterCodeHint: 'The code shown on the other device',
+    pair: 'Pair',
+    or: 'or',
+    joinWaiting: 'Waiting for the other device to accept…',
+    refusalExpired: 'The code expired or was withdrawn; show a new one on the other device',
+    refusalInvalid: 'This code is not valid; check it and try again',
+    refusalBusy: 'The other device is answering another request; try again in a moment',
+    refusalRefused: 'The other device refused to pair',
+    refusalNoAnswer: 'The other device did not answer in time',
+    unreachable: 'Could not reach the other device',
+    relaysTitle: 'Network & relays',
+    relaysHint: 'When devices cannot reach each other directly, relay servers carry their encrypted traffic.',
+    relaysDefault: 'n0 public relays (default)',
+    relaysCustom: 'My relay servers',
+    relaysList: 'Relay server URLs, one per line',
+    relaysRequired: 'Enter at least one relay server URL',
   },
 } as const satisfies Record<Lang, Record<string, string>>;
 
@@ -276,6 +396,36 @@ const TREND_KEYS: Record<Trend, MessageKey> = {
   stable: 'trendStable',
 };
 export const trendName = (trend: Trend): string => t(TREND_KEYS[trend]);
+
+const REFUSAL_KEYS: Record<Refusal, MessageKey> = {
+  expired: 'refusalExpired',
+  invalid: 'refusalInvalid',
+  busy: 'refusalBusy',
+  refused: 'refusalRefused',
+  'no-answer': 'refusalNoAnswer',
+};
+/** Why the device showing a code did not pair with us. */
+export const refusalKey = (refusal: Refusal): MessageKey => REFUSAL_KEYS[refusal];
+
+const RELATIVE_LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en' };
+
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 86_400_000],
+  ['month', 30 * 86_400_000],
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+];
+
+/** "3 minutes ago" / "3分钟前" for a moment `at` (ms since the epoch) before `now`. */
+export function timeAgo(at: number, now: number = Date.now()): string {
+  const format = new Intl.RelativeTimeFormat(RELATIVE_LOCALES[lang.value], { numeric: 'auto' });
+  const elapsed = Math.max(0, now - at);
+  for (const [unit, size] of RELATIVE_UNITS) {
+    if (elapsed >= size) return format.format(-Math.floor(elapsed / size), unit);
+  }
+  return format.format(0, 'second');
+}
 
 /** What to tell the user about a failed request: the server's own words when it gave some. */
 export function errorText(error: unknown): string {

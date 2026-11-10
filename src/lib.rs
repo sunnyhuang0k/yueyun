@@ -10,6 +10,7 @@ pub mod forecast;
 pub mod phase;
 pub mod replica;
 pub mod server;
+pub mod settings;
 pub mod stats;
 pub mod sync;
 pub mod version;

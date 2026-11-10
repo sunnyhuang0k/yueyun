@@ -1,13 +1,15 @@
 //! Yueyun as an app: the app of the parent crate (records, sync with the
 //! paired devices, web server) runs inside on a free loopback port, with
 //! its files in the app's private data directory, and the app's single
-//! window shows it.  Same server,
-//! same frontend as the browser version: no second code base.
+//! window shows it.  Same server, same frontend as the browser version:
+//! no second code base.
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::sync::Arc;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use yueyun_ng::app::App;
+use yueyun_ng::sync::Network;
 
 const MAIN_WINDOW: &str = "main";
 
@@ -17,7 +19,7 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            let addr = start_server(App::open(&data_dir)?)?;
+            let addr = start_server(Arc::new(App::open(&data_dir)?))?;
             let url = format!("http://{addr}/").parse()?;
             let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External(url));
             #[cfg(desktop)]
@@ -32,7 +34,7 @@ pub fn run() {
 }
 
 /// Bind a free loopback port, then serve on it from a thread of its own.
-fn start_server(app: App) -> Result<SocketAddr, String> {
+fn start_server(app: Arc<App>) -> Result<SocketAddr, String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .map_err(|error| format!("cannot bind a loopback port: {error}"))?;
     listener
@@ -49,7 +51,7 @@ fn start_server(app: App) -> Result<SocketAddr, String> {
         let result = runtime.block_on(async move {
             let listener = tokio::net::TcpListener::from_std(listener)
                 .map_err(|error| format!("cannot use the listener: {error}"))?;
-            app.serve(listener).await
+            app.serve(listener, Network::Public).await
         });
         if let Err(error) = result {
             log::error!("server stopped: {error}");

@@ -10,3 +10,4 @@
 # Machine-local agent instructions (never committed).
 AGENTS.local.md
 CLAUDE.local.md
+__pycache__/

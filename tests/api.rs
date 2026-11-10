@@ -8,9 +8,8 @@ use axum::Router;
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use yueyun_ng::cycles::Store;
-use yueyun_ng::device::Device;
 use yueyun_ng::server::router;
+use yueyun_ng::sync::Network;
 
 struct App {
     dir: tempfile::TempDir,
@@ -18,11 +17,11 @@ struct App {
 }
 
 impl App {
-    fn new() -> Self {
+    async fn new() -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
-        let device = Device::open(dir.path()).expect("device");
-        let store = Store::open(dir.path(), device.id()).expect("store");
-        let router = router(Arc::new(store)).expect("router");
+        let app = Arc::new(yueyun_ng::app::App::open(dir.path()).expect("app"));
+        app.start_sync(Network::LocalOnly).await;
+        let router = router(app).expect("router");
         Self { dir, router }
     }
 
@@ -73,7 +72,7 @@ fn completed(start: &str, end: &str) -> Value {
 
 #[tokio::test]
 async fn records_and_all_cycle_mutations_are_atomic_and_sorted() {
-    let app = App::new();
+    let app = App::new().await;
     assert_eq!(
         app.json(Method::GET, "/api/records", None).await,
         json!({"age": 44, "cycles": []})
@@ -115,7 +114,7 @@ async fn records_and_all_cycle_mutations_are_atomic_and_sorted() {
 
 #[tokio::test]
 async fn invalid_mutations_are_400_and_unknown_ids_are_404() {
-    let app = App::new();
+    let app = App::new().await;
     let (status, _, text) = app
         .request(
             Method::POST,
@@ -140,7 +139,7 @@ async fn invalid_mutations_are_400_and_unknown_ids_are_404() {
 
 #[tokio::test]
 async fn today_forecast_and_phases_routes_have_the_contract_shape() {
-    let app = App::new();
+    let app = App::new().await;
     for (start, end) in [
         ("2026-11-01", "2026-11-05"),
         ("2026-10-04", "2026-10-09"),
@@ -167,7 +166,7 @@ async fn today_forecast_and_phases_routes_have_the_contract_shape() {
 
 #[tokio::test]
 async fn missing_or_invalid_today_is_400() {
-    let app = App::new();
+    let app = App::new().await;
     for path in [
         "/api/today",
         "/api/today?today=05-11-2026",
@@ -181,7 +180,7 @@ async fn missing_or_invalid_today_is_400() {
 
 #[tokio::test]
 async fn desktop_import_replaces_records_and_export_is_an_attachment() {
-    let app = App::new();
+    let app = App::new().await;
     let document = json!({
         "cycles": [
             {"startDate": "2026-11-05", "endDate": "2026-11-10", "length": 6, "id": 10},
@@ -218,7 +217,7 @@ async fn desktop_import_replaces_records_and_export_is_an_attachment() {
 
 #[tokio::test]
 async fn bad_desktop_documents_are_rejected_without_replacement() {
-    let app = App::new();
+    let app = App::new().await;
     let bad = json!({"cycles": [{"startDate": "2026-11-05", "endDate": "2026-11-10",
         "length": 5, "id": 1}], "userAge": 44});
     let (status, _, text) = app.request(Method::POST, "/api/import", Some(bad)).await;
@@ -239,7 +238,7 @@ async fn bad_desktop_documents_are_rejected_without_replacement() {
 
 #[tokio::test]
 async fn unknown_api_is_404_while_other_paths_use_the_spa() {
-    let app = App::new();
+    let app = App::new().await;
     let (status, _, text) = app.request(Method::GET, "/api/no-such-route", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(text, "unknown API endpoint");
@@ -253,4 +252,96 @@ async fn unknown_api_is_404_while_other_paths_use_the_spa() {
     ))
     .expect("frontend/dist/index.html exists (build.rs creates a placeholder)");
     assert_eq!(text, index);
+}
+
+#[tokio::test]
+async fn settings_are_validated_and_kept() {
+    let app = App::new().await;
+    let settings = app.json(Method::GET, "/api/settings", None).await;
+    assert_eq!(settings["device"]["id"].as_str().map(str::len), Some(64));
+    assert!(!settings["device"]["name"]
+        .as_str()
+        .expect("name")
+        .is_empty());
+    assert_eq!(settings["relays"], json!([]));
+    assert_eq!(settings["sync"], true);
+    let changed = json!({"name": "Phone", "relays": ["https://relay.example.org/"]});
+    let saved = app.json(Method::PUT, "/api/settings", Some(changed)).await;
+    assert_eq!(saved["device"]["name"], "Phone");
+    assert_eq!(saved["relays"], json!(["https://relay.example.org/"]));
+    assert!(app.dir.path().join("settings.yaml").is_file());
+    for bad in [
+        json!({"name": "", "relays": []}),
+        json!({"name": "Phone", "relays": ["nonsense"]}),
+        json!({"name": "Phone", "relays": [], "other": 1}),
+    ] {
+        let (status, _, text) = app.request(Method::PUT, "/api/settings", Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{text}");
+    }
+    let kept = app.json(Method::GET, "/api/settings", None).await;
+    assert_eq!(kept["device"]["name"], "Phone");
+}
+
+#[tokio::test]
+async fn pairing_api_contract() {
+    let app = App::new().await;
+    assert_eq!(app.json(Method::GET, "/api/devices", None).await, json!([]));
+    let none = app.json(Method::GET, "/api/pairing", None).await;
+    assert_eq!(none, json!({"invitation": null}));
+    let (status, _, _) = app.request(Method::GET, "/api/pairing/qr.svg", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let created = app.json(Method::POST, "/api/pairing", None).await;
+    let code = created["invitation"]["code"]
+        .as_str()
+        .expect("code")
+        .to_string();
+    assert!(code.starts_with("YUEYUN1"));
+    assert_eq!(created["invitation"]["request"], Value::Null);
+    assert_eq!(app.json(Method::GET, "/api/pairing", None).await, created);
+    let (status, headers, svg) = app.request(Method::GET, "/api/pairing/qr.svg", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[header::CONTENT_TYPE], "image/svg+xml");
+    assert!(svg.contains("<svg"));
+
+    let (status, _, text) = app
+        .request(
+            Method::POST,
+            "/api/pairing/answer",
+            Some(json!({"accept": true})),
+        )
+        .await;
+    assert_eq!(
+        (status, text.as_str()),
+        (StatusCode::NOT_FOUND, "no device is asking to pair")
+    );
+    let (status, _, text) = app
+        .request(
+            Method::POST,
+            "/api/pairing/join",
+            Some(json!({"code": code})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(text.contains("own pairing code"), "{text}");
+    let (status, _, _) = app
+        .request(
+            Method::POST,
+            "/api/pairing/join",
+            Some(json!({"code": "hello"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let cancelled = app.json(Method::DELETE, "/api/pairing", None).await;
+    assert_eq!(cancelled, json!({"invitation": null}));
+    let unknown = format!("/api/devices/{}", "a".repeat(64));
+    let (status, _, _) = app.request(Method::DELETE, &unknown, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = app
+        .request(Method::POST, &format!("{unknown}/sync"), None)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = app.request(Method::DELETE, "/api/devices/xyz", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

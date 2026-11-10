@@ -9,7 +9,9 @@ use iroh::endpoint::{presets, ConnectionError};
 use iroh::{Endpoint, EndpointAddr};
 use yueyun_ng::cycles::{Cycle, NewCycle, Store};
 use yueyun_ng::device::Device;
-use yueyun_ng::sync::peers::{Peer, Peers};
+use yueyun_ng::settings::SettingsStore;
+use yueyun_ng::sync::pairing::{JoinOutcome, Refusal};
+use yueyun_ng::sync::peers::Peers;
 use yueyun_ng::sync::{Network, Syncer, ALPN};
 use yueyun_ng::version::DeviceId;
 
@@ -18,7 +20,7 @@ struct Node {
     id: DeviceId,
     store: Arc<Store>,
     peers: Arc<Peers>,
-    syncer: Syncer,
+    syncer: Arc<Syncer>,
 }
 
 impl Node {
@@ -27,9 +29,17 @@ impl Node {
         let device = Device::open(dir.path()).expect("device");
         let store = Arc::new(Store::open(dir.path(), device.id()).expect("store"));
         let peers = Arc::new(Peers::open(dir.path()).expect("peers"));
-        let syncer = Syncer::start(&device, store.clone(), peers.clone(), Network::LocalOnly)
-            .await
-            .expect("syncer");
+        let settings = Arc::new(SettingsStore::open(dir.path()).expect("settings"));
+        let syncer = Syncer::start(
+            &device,
+            store.clone(),
+            peers.clone(),
+            settings,
+            Network::LocalOnly,
+        )
+        .await
+        .expect("syncer");
+        let syncer = Arc::new(syncer);
         Self {
             id: device.id(),
             _dir: dir,
@@ -48,12 +58,7 @@ impl Node {
 
     /// Trust `other` and know where it is.
     fn pair_with(&self, other: &Node, name: &str) {
-        self.peers
-            .add(Peer {
-                id: other.id.clone(),
-                name: name.to_string(),
-            })
-            .expect("pair");
+        self.peers.add(other.id.clone(), name).expect("pair");
         self.syncer.learn_address(other.addr());
     }
 
@@ -194,4 +199,127 @@ async fn invalid_records_are_refused_whole() {
         other => panic!("unexpected close: {other:?}"),
     }
     assert_eq!(a.store.replica(), before);
+}
+
+/// `joiner` asks to pair with `inviter`'s current invitation; the
+/// inviter's user answers `accept` once the request shows.
+async fn join(inviter: &Node, joiner: &Node, code: &str, accept: Option<bool>) -> JoinOutcome {
+    joiner.syncer.learn_address(inviter.addr());
+    let syncer = joiner.syncer.clone();
+    let code = code.to_string();
+    let asking = tokio::spawn(async move { syncer.join(&code).await });
+    if let Some(accept) = accept {
+        let request = wait_for_request(inviter).await;
+        assert_eq!(request.id, joiner.id);
+        let device = inviter
+            .syncer
+            .answer(accept)
+            .expect("answer")
+            .expect("a request");
+        assert_eq!(device.id, joiner.id);
+    }
+    asking.await.expect("task").expect("join")
+}
+
+async fn wait_for_request(inviter: &Node) -> yueyun_ng::sync::pairing::DeviceView {
+    for _ in 0..100 {
+        let request = inviter
+            .syncer
+            .invitation()
+            .and_then(|invitation| invitation.request);
+        if let Some(request) = request {
+            return request;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no pairing request arrived");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pairing_by_code_then_syncing() {
+    let (a, b) = (Node::new().await, Node::new().await);
+    a.add("2026-01-01", None);
+    b.add("2026-02-01", None);
+    let code = a.syncer.invite().expect("invite").code;
+    match join(&a, &b, &code, Some(true)).await {
+        JoinOutcome::Paired { device } => assert_eq!(device.id, a.id),
+        other => panic!("not paired: {other:?}"),
+    }
+    assert!(a.peers.contains(&b.id) && b.peers.contains(&a.id));
+    assert_eq!(
+        starts(&a.store),
+        starts(&b.store),
+        "synced right after pairing"
+    );
+    assert_eq!(starts(&a.store).len(), 2);
+    assert!(b.peers.list()[0].last_seen.is_some());
+    assert!(a.syncer.invitation().is_none(), "a code works once");
+    let again = join(&a, &b, &code, None).await;
+    assert_eq!(
+        again,
+        JoinOutcome::Refused {
+            refusal: Refusal::Expired
+        }
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_or_replaced_invitation_pairs_nobody() {
+    let (a, b) = (Node::new().await, Node::new().await);
+    let old = a.syncer.invite().expect("invite").code;
+    let code = a.syncer.invite().expect("new invite").code;
+    let outcome = join(&a, &b, &old, None).await;
+    assert_eq!(
+        outcome,
+        JoinOutcome::Refused {
+            refusal: Refusal::Invalid
+        }
+    );
+    let outcome = join(&a, &b, &code, Some(false)).await;
+    assert_eq!(
+        outcome,
+        JoinOutcome::Refused {
+            refusal: Refusal::Refused
+        }
+    );
+    assert!(a.peers.list().is_empty() && b.peers.list().is_empty());
+    let error = b
+        .syncer
+        .join(&b.syncer.invite().expect("own").code)
+        .await
+        .expect_err("own code");
+    assert!(error.contains("own pairing code"), "{error}");
+    assert!(b
+        .syncer
+        .join("hello")
+        .await
+        .expect_err("not a code")
+        .contains("not a Yueyun"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_device_asks_at_a_time_and_cancelling_refuses_it() {
+    let (a, b, c) = (Node::new().await, Node::new().await, Node::new().await);
+    let code = a.syncer.invite().expect("invite").code;
+    b.syncer.learn_address(a.addr());
+    let syncer = b.syncer.clone();
+    let first = code.clone();
+    let asking = tokio::spawn(async move { syncer.join(&first).await });
+    wait_for_request(&a).await;
+    let outcome = join(&a, &c, &code, None).await;
+    assert_eq!(
+        outcome,
+        JoinOutcome::Refused {
+            refusal: Refusal::Busy
+        }
+    );
+    a.syncer.cancel_invitation();
+    let outcome = asking.await.expect("task").expect("join");
+    assert_eq!(
+        outcome,
+        JoinOutcome::Refused {
+            refusal: Refusal::Refused
+        }
+    );
+    assert!(a.peers.list().is_empty());
 }

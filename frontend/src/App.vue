@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { LANG_NAMES, LANGS, lang, setLang, t, type MessageKey } from './i18n';
+import { t, type MessageKey } from './i18n';
 import { createStore, STORE } from './state';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
 import ForecastView from './components/ForecastView.vue';
 import RecordsView from './components/RecordsView.vue';
+import SettingsView from './components/SettingsView.vue';
 import TodayView from './components/TodayView.vue';
 
 type Tab = 'today' | 'records' | 'forecast';
@@ -31,10 +32,24 @@ watch(tab, (value) => {
   document.documentElement.scrollTop = 0;
 });
 
+/** Settings show in place of the current tab, which comes back when they close. */
+const settingsOpen = ref(false);
+
+function toggleSettings(): void {
+  settingsOpen.value = !settingsOpen.value;
+  document.documentElement.scrollTop = 0;
+}
+
+function openTab(id: Tab): void {
+  if (settingsOpen.value) document.documentElement.scrollTop = 0;
+  settingsOpen.value = false;
+  tab.value = id;
+}
+
 /** Bumped to open the "new record" form on the Records screen. */
 const addRequest = ref(0);
 function addFromToday(): void {
-  tab.value = 'records';
+  openTab('records');
   addRequest.value += 1;
 }
 
@@ -57,23 +72,23 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
           <h1 class="title">{{ t('appName') }}</h1>
           <p class="tagline">{{ t('appTagline') }}</p>
         </div>
-        <div class="langs" role="group" :aria-label="t('language')">
-          <button
-            v-for="l in LANGS"
-            :key="l"
-            type="button"
-            :aria-pressed="lang === l"
-            :data-lang="l"
-            @click="setLang(l)"
-          >
-            {{ LANG_NAMES[l] }}
-          </button>
-        </div>
+        <button
+          type="button"
+          class="menu"
+          :aria-label="t('settings')"
+          :aria-pressed="settingsOpen"
+          :title="t('settings')"
+          data-test="menu"
+          @click="toggleSettings"
+        >
+          <AppIcon :name="settingsOpen ? 'close' : 'menu'" />
+        </button>
       </div>
     </header>
 
     <main class="main">
-      <TodayView v-if="tab === 'today'" @add="addFromToday" />
+      <SettingsView v-if="settingsOpen" />
+      <TodayView v-else-if="tab === 'today'" @add="addFromToday" />
       <RecordsView v-else-if="tab === 'records'" :add-request="addRequest" />
       <ForecastView v-else />
     </main>
@@ -84,9 +99,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
         :key="item.id"
         type="button"
         class="tab"
-        :aria-current="tab === item.id ? 'page' : undefined"
+        :aria-current="!settingsOpen && tab === item.id ? 'page' : undefined"
         :data-tab="item.id"
-        @click="tab = item.id"
+        @click="openTab(item.id)"
       >
         <span class="tab-icon"><AppIcon :name="item.icon" /></span>
         <span class="tab-label">{{ t(item.label) }}</span>
@@ -122,22 +137,22 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
 
 .tagline { color: var(--muted); font-size: var(--fs-xs); letter-spacing: 0.04em; }
 
-.langs { display: flex; flex: none; padding: var(--s-1); border-radius: var(--r-full); background: var(--accent-soft); }
-
-.langs button {
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0 var(--s-3);
-  border: 0;
+.menu {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--line-soft);
   border-radius: var(--r-full);
-  background: transparent;
+  background: var(--card);
   color: var(--accent-deep);
-  font-size: var(--fs-s);
-  font-weight: 600;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 
-.langs button[aria-pressed='true'] { background: var(--card-solid); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+.menu:active { transform: scale(0.94); }
+
+.menu[aria-pressed='true'] { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--ink-strong); }
 
 .main {
   padding: var(--s-5) var(--s-4) calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s-6));

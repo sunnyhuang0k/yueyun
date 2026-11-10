@@ -1,0 +1,136 @@
+<script setup lang="ts">
+// Settings, opened by the header's menu button: this device, the paired
+// devices, pairing a new one, the relay servers, the language.
+import { onBeforeUnmount, onMounted, reactive } from 'vue';
+import * as api from '../api';
+import { LANG_NAMES, LANGS, lang, setLang, t } from '../i18n';
+import { fill, loaded, useStore, type Loaded } from '../state';
+import type { PairedDevice, Settings } from '../types';
+import AppIcon from './AppIcon.vue';
+import LoadState from './LoadState.vue';
+import SettingsDevices from './SettingsDevices.vue';
+import SettingsPairing from './SettingsPairing.vue';
+import SettingsRelays from './SettingsRelays.vue';
+import SettingsThisDevice from './SettingsThisDevice.vue';
+
+const store = useStore();
+
+const settings = reactive<Loaded<Settings>>(loaded());
+const devices = reactive<Loaded<PairedDevice[]>>(loaded());
+
+const loadSettings = () => fill(settings, api.fetchSettings);
+const loadDevices = () => fill(devices, api.fetchDevices);
+const loadAll = () => Promise.all([loadSettings(), loadDevices()]);
+
+function saved(value: Settings): void {
+  settings.value = value;
+}
+
+function devicesLeft(list: PairedDevice[]): void {
+  devices.value = list;
+}
+
+/** After a sync attempt: new "last synced", and records if it reached the device. */
+function synced(reached: boolean): void {
+  void loadDevices();
+  if (reached) void store.load();
+}
+
+/** A new device: in the list, and its records may come in by sync. */
+function paired(): void {
+  void loadDevices();
+  void store.load();
+}
+
+/**
+ * While Settings is open, follow what sync does in the background (a
+ * device just paired syncs, a relay connects): fetch the lists again
+ * every few seconds.  A failed refresh keeps what is shown; the next one
+ * tries again (the first load reports its errors).
+ */
+const REFRESH_MS = 3000;
+
+async function refresh(): Promise<void> {
+  if (document.visibilityState !== 'visible') return;
+  try {
+    const [nextSettings, nextDevices] = await Promise.all([api.fetchSettings(), api.fetchDevices()]);
+    settings.value = nextSettings;
+    devices.value = nextDevices;
+  } catch {
+    // Shown data stays; see above.
+  }
+}
+
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+  void loadAll();
+  refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
+});
+onBeforeUnmount(() => clearInterval(refreshTimer));
+</script>
+
+<template>
+  <section class="settings" :aria-label="t('settings')" data-test="settings">
+    <header class="screen-head">
+      <h2 class="screen-title">{{ t('settings') }}</h2>
+      <p class="screen-sub">{{ t('settingsSubtitle') }}</p>
+    </header>
+
+    <LoadState
+      :loading="settings.loading || devices.loading"
+      :error="settings.error ?? devices.error"
+      :ready="settings.value !== null && devices.value !== null"
+      @retry="loadAll"
+    >
+      <div v-if="settings.value && devices.value" class="stack">
+        <SettingsThisDevice :settings="settings.value" @saved="saved" />
+        <SettingsDevices :devices="devices.value" @update="devicesLeft" @synced="synced" />
+        <SettingsPairing @paired="paired" />
+        <SettingsRelays :settings="settings.value" @saved="saved" />
+      </div>
+    </LoadState>
+
+    <section class="card lang-card rise" style="--i: 4" data-test="language">
+      <div class="card-head">
+        <span class="chip-icon tint-emerald"><AppIcon name="language" /></span>
+        <h3>{{ t('language') }}</h3>
+        <div class="langs" role="group" :aria-label="t('language')">
+          <button
+            v-for="l in LANGS"
+            :key="l"
+            type="button"
+            :aria-pressed="lang === l"
+            :data-lang="l"
+            @click="setLang(l)"
+          >
+            {{ LANG_NAMES[l] }}
+          </button>
+        </div>
+      </div>
+    </section>
+  </section>
+</template>
+
+<style scoped>
+.lang-card { margin-top: var(--s-4); }
+
+.lang-card .card-head { margin-bottom: 0; }
+
+.langs { display: flex; flex: none; margin-left: auto; padding: var(--s-1); border-radius: var(--r-full); background: var(--accent-soft); }
+
+.langs button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--accent-deep);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.langs button[aria-pressed='true'] { background: var(--card-solid); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+</style>

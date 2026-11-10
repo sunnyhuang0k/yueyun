@@ -102,3 +102,54 @@ export interface PhaseKnowledge {
 }
 
 export type Phases = Record<PhaseId, PhaseKnowledge>;
+
+// --- Devices, sync and pairing ------------------------------------------
+
+/** A device: its public key (64 hex digits) and the name its user gave it. */
+export interface DeviceInfo {
+  id: string;
+  name: string;
+}
+
+export interface Settings {
+  /** This device. */
+  device: DeviceInfo;
+  /** Relay server URLs; empty for the n0 public relays. */
+  relays: string[];
+  /** Whether sync runs on this device. */
+  sync: boolean;
+  'relay-connected': boolean;
+}
+
+export interface SettingsUpdate {
+  name: string;
+  relays: string[];
+}
+
+export interface PairedDevice extends DeviceInfo {
+  /** Last successful sync, ms since the epoch; null if never. */
+  'last-seen': number | null;
+  /** Why the last sync attempt failed, if it did. */
+  error: string | null;
+}
+
+export type SyncOutcome = { outcome: 'synced'; changed: boolean } | { outcome: 'unreachable'; detail: string };
+
+export interface Invitation {
+  code: string;
+  /** ms since the epoch. */
+  'expires-at': number;
+  /** The device asking to pair with this code, waiting for an answer. */
+  request: DeviceInfo | null;
+}
+
+export interface PairingState {
+  invitation: Invitation | null;
+}
+
+export type Refusal = 'expired' | 'invalid' | 'busy' | 'refused' | 'no-answer';
+
+export type JoinOutcome =
+  | { outcome: 'paired'; device: DeviceInfo }
+  | { outcome: 'refused'; refusal: Refusal }
+  | { outcome: 'unreachable'; detail: string };

@@ -16,8 +16,11 @@ pub const PEERS_FILE: &str = "peers.yaml";
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct Peer {
     pub id: DeviceId,
-    /// What the user calls it ("Redmi Note 7").
+    /// What the device calls itself ("Redmi Note 7").
     pub name: String,
+    /// Last exchange of records with it (milliseconds since the epoch).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen: Option<i64>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -81,14 +84,27 @@ impl Peers {
         self.lock().peers.iter().any(|peer| &peer.id == id)
     }
 
-    /// Pair with `peer`, or rename it if already paired.
-    pub fn add(&self, peer: Peer) -> Result<(), String> {
+    /// Pair with the device `id` called `name`, or rename it if paired.
+    pub fn add(&self, id: DeviceId, name: &str) -> Result<(), String> {
         self.change(
-            |file| match file.peers.iter_mut().find(|known| known.id == peer.id) {
-                Some(known) => known.name = peer.name,
-                None => file.peers.push(peer),
+            |file| match file.peers.iter_mut().find(|known| known.id == id) {
+                Some(known) => known.name = name.to_string(),
+                None => file.peers.push(Peer {
+                    id,
+                    name: name.to_string(),
+                    last_seen: None,
+                }),
             },
         )
+    }
+
+    /// Records were exchanged with `id` at `at`; nothing if not paired.
+    pub fn seen(&self, id: &DeviceId, at: i64) -> Result<(), String> {
+        self.change(|file| {
+            if let Some(peer) = file.peers.iter_mut().find(|peer| &peer.id == id) {
+                peer.last_seen = Some(at);
+            }
+        })
     }
 
     /// Unpair; false if `id` was not paired.
@@ -127,31 +143,23 @@ mod tests {
         let dir = tempfile::tempdir().expect("temporary directory");
         let peers = Peers::open(dir.path()).expect("open");
         assert!(peers.list().is_empty());
-        let phone = Peer {
-            id: test_device('a'),
-            name: "Phone".to_string(),
-        };
-        peers.add(phone.clone()).expect("pair");
+        let phone = test_device('a');
+        peers.add(phone.clone(), "Phone").expect("pair");
+        peers.seen(&phone, 1_000).expect("seen");
         peers
-            .add(Peer {
-                name: "Redmi".to_string(),
-                ..phone.clone()
-            })
-            .expect("rename");
+            .seen(&test_device('c'), 2_000)
+            .expect("seen, not paired");
+        peers.add(phone.clone(), "Redmi").expect("rename");
         let reopened = Peers::open(dir.path()).expect("reopen");
         assert_eq!(reopened.list().len(), 1);
         assert_eq!(reopened.list()[0].name, "Redmi");
-        assert!(reopened.contains(&phone.id));
+        assert_eq!(reopened.list()[0].last_seen, Some(1_000));
+        assert!(reopened.contains(&phone));
         assert!(!reopened.contains(&test_device('b')));
-        let error = peers
-            .add(Peer {
-                id: test_device('b'),
-                name: " ".to_string(),
-            })
-            .expect_err("no name");
+        let error = peers.add(test_device('b'), " ").expect_err("no name");
         assert!(error.contains("has no name"), "{error}");
-        assert!(peers.remove(&phone.id).expect("unpair"));
-        assert!(!peers.remove(&phone.id).expect("again"));
+        assert!(peers.remove(&phone).expect("unpair"));
+        assert!(!peers.remove(&phone).expect("again"));
         assert!(Peers::open(dir.path()).expect("reopen").list().is_empty());
     }
 

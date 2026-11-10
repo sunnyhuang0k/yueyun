@@ -326,8 +326,6 @@ const retry = () => void store.load();
 
 .record-actions .btn-icon { color: var(--faint); }
 
-.btn-small { padding: 0 var(--s-4); font-size: var(--fs-s); }
-
 .data { margin-top: var(--s-7); }
 
 .data-actions { display: flex; gap: var(--s-2); }

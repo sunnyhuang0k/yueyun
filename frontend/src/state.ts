@@ -15,7 +15,7 @@ export interface Loaded<T> {
   error: unknown;
 }
 
-const loaded = <T>(): Loaded<T> => ({ value: null, loading: false, error: null });
+export const loaded = <T>(): Loaded<T> => ({ value: null, loading: false, error: null });
 
 export interface AppData {
   /** The phone's local day, `YYYY-MM-DD`, sent to every dated request. */
@@ -26,7 +26,8 @@ export interface AppData {
   forecast: Loaded<ForecastInfo>;
 }
 
-async function fill<T>(slot: Loaded<T>, get: () => Promise<T>): Promise<void> {
+/** Run `get` into `slot`: its value on success, its failure otherwise. */
+export async function fill<T>(slot: Loaded<T>, get: () => Promise<T>): Promise<void> {
   slot.loading = true;
   try {
     slot.value = await get();
