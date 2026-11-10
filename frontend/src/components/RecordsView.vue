@@ -2,15 +2,16 @@
 // Records: every period, newest first; add, edit, delete; import and
 // export of the desktop app's data.json.
 import { computed, ref, watch } from 'vue';
-import { addDays, formatDay } from '../dates';
+import { addDays } from '../dates';
 import { saveBlob } from '../download';
-import { daysText, errorText, lang, t, type MessageKey } from '../i18n';
+import { daysText, errorText, rangeText, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import type { Cycle, NewCycle } from '../types';
 import AppIcon from './AppIcon.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import CycleSheet from './CycleSheet.vue';
 import LoadState from './LoadState.vue';
+import RecordDecisions from './RecordDecisions.vue';
 
 /** Incremented by the parent to open the "new record" form. */
 const props = defineProps<{ addRequest: number }>();
@@ -23,8 +24,7 @@ const stats = computed(() => data.todayInfo.value?.stats ?? null);
 
 const isOngoing = (c: Cycle): boolean => !c.end || !c.length;
 
-const rangeText = (c: Cycle): string =>
-  `${formatDay(c.start, lang.value)} - ${isOngoing(c) || !c.end ? t('ongoing') : formatDay(c.end, lang.value)}`;
+const cycleRange = (c: Cycle): string => rangeText(c.start, isOngoing(c) ? null : c.end);
 
 /** Days between this start and the previous one (desktop: stats.cycleLengths[i]). */
 const cycleLength = (i: number): number | undefined =>
@@ -177,6 +177,7 @@ const retry = () => void store.load();
     </header>
 
     <LoadState :loading="data.records.loading" :error="data.records.error" :ready="data.records.value !== null" @retry="retry">
+      <RecordDecisions />
       <div v-if="cycles.length === 0" class="card empty rise" data-test="records-empty">
         <div class="orb"><AppIcon name="calendar" /></div>
         <p>{{ t('noRecords') }}</p>
@@ -192,7 +193,7 @@ const retry = () => void store.load();
           data-test="record"
         >
           <p class="record-range" data-test="record-range">
-            {{ formatDay(cycle.start, lang) }} - {{ isOngoing(cycle) || !cycle.end ? t('ongoing') : formatDay(cycle.end, lang) }}
+            {{ cycleRange(cycle) }}
           </p>
           <div class="record-foot">
             <p class="record-meta" data-test="record-meta">
@@ -215,7 +216,7 @@ const retry = () => void store.load();
                 <button
                   type="button"
                   class="btn btn-quiet btn-icon"
-                  :aria-label="t('editRecord', { range: rangeText(cycle) })"
+                  :aria-label="t('editRecord', { range: cycleRange(cycle) })"
                   :title="t('edit')"
                   data-test="edit"
                   @click="openEdit(cycle)"
@@ -226,7 +227,7 @@ const retry = () => void store.load();
               <button
                 type="button"
                 class="btn btn-quiet btn-icon"
-                :aria-label="t('deleteRecord', { range: rangeText(cycle) })"
+                :aria-label="t('deleteRecord', { range: cycleRange(cycle) })"
                 :title="t('delete')"
                 data-test="delete"
                 @click="askDelete(cycle)"

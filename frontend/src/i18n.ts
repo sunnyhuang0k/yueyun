@@ -5,6 +5,7 @@
 
 import { ref } from 'vue';
 import { ApiError } from './api';
+import { formatDay } from './dates';
 import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Refusal, Trend } from './types';
 
 export const LANGS: readonly Lang[] = ['zh', 'en'];
@@ -92,6 +93,21 @@ const MESSAGES = {
     importOk: '已导入 {n} 条记录',
     importFailed: '导入失败：{message}',
     exportOk: '已导出 {name}',
+    decisionsTitle: '需要你确认',
+    decisionsText: '两台设备在同步前改了同一条记录，请选择保留哪个版本',
+    conflictTitle: '这条记录在两台设备上不一样',
+    versionCurrent: '现在的',
+    versionOther: '另一个',
+    versionDeleted: '已删除',
+    keepCurrent: '保留现在的',
+    takeOther: '改用另一个',
+    duplicateTitle: '同一次经期记录了两次',
+    versionShown: '显示的',
+    versionHidden: '另一条',
+    keepShown: '保留显示的',
+    keepHidden: '保留另一条',
+    anotherDevice: '另一台设备',
+    versionMadeBy: '{device}，{when}',
 
     forecastTitle: '年度经期预测',
     forecastSubtitle: '基于您的历史数据，预测未来一年的经期时间',
@@ -254,6 +270,21 @@ const MESSAGES = {
     importOk: '{n} records imported',
     importFailed: 'Import failed: {message}',
     exportOk: 'Exported {name}',
+    decisionsTitle: 'Needs your decision',
+    decisionsText: 'Two devices changed the same record before they synced; choose which version to keep',
+    conflictTitle: 'This record differs between two devices',
+    versionCurrent: 'Current',
+    versionOther: 'Other',
+    versionDeleted: 'Deleted',
+    keepCurrent: 'Keep current',
+    takeOther: 'Use the other',
+    duplicateTitle: 'The same period was recorded twice',
+    versionShown: 'Shown',
+    versionHidden: 'Other entry',
+    keepShown: 'Keep shown',
+    keepHidden: 'Keep the other',
+    anotherDevice: 'another device',
+    versionMadeBy: '{device}, {when}',
 
     forecastTitle: 'Yearly period forecast',
     forecastSubtitle: 'Your expected periods over the coming year, based on your history',
@@ -376,6 +407,10 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
 
 /** "5 天" / "5 days", "1 day". */
 export const daysText = (n: number): string => (n === 1 ? t('oneDay') : t('nDays', { n }));
+
+/** A period as written in the records: "2026年10月1日 - 2026年10月6日", or "… - 进行中" without an end. */
+export const rangeText = (start: string, end: string | null): string =>
+  `${formatDay(start, lang.value)} - ${end ? formatDay(end, lang.value) : t('ongoing')}`;
 
 export const localText = (text: Localized): string => text[lang.value];
 export const localList = (list: LocalizedList): string[] => list[lang.value];

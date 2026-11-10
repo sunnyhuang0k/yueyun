@@ -18,6 +18,45 @@ export interface Records {
   age: number;
   /** Newest first. */
   cycles: Cycle[];
+  /** Records changed differently on two devices before they synced. */
+  conflicts: Conflict[];
+  /** The same period recorded on two devices (same start day). */
+  duplicates: Duplicate[];
+}
+
+/** One version of a record, as some device made it. */
+export interface RecordVersion {
+  start: string;
+  end: string | null;
+  deleted: boolean;
+  /** When it was made, ms since the epoch; null if unknown. */
+  at: number | null;
+  /** The name of the device that made it; null if unknown here. */
+  by: string | null;
+}
+
+/** Record `id`: the version in effect, and the one that lost. */
+export interface Conflict {
+  id: number;
+  current: RecordVersion;
+  other: RecordVersion;
+}
+
+export interface CycleVersion extends RecordVersion {
+  id: number;
+}
+
+/** Two records of one period: `shown` is in the list, `hidden` is not. */
+export interface Duplicate {
+  shown: CycleVersion;
+  hidden: CycleVersion;
+}
+
+/** A conflict's other version, sent back to make it the current one. */
+export interface TakenVersion {
+  start: string;
+  end: string | null;
+  deleted: boolean;
 }
 
 export interface NewCycle {

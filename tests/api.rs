@@ -14,6 +14,7 @@ use yueyun_ng::sync::Network;
 struct App {
     dir: tempfile::TempDir,
     router: Router,
+    app: Arc<yueyun_ng::app::App>,
 }
 
 impl App {
@@ -21,8 +22,8 @@ impl App {
         let dir = tempfile::tempdir().expect("temporary directory");
         let app = Arc::new(yueyun_ng::app::App::open(dir.path()).expect("app"));
         app.start_sync(Network::LocalOnly).await;
-        let router = router(app).expect("router");
-        Self { dir, router }
+        let router = router(Arc::clone(&app)).expect("router");
+        Self { dir, router, app }
     }
 
     async fn request(
@@ -75,7 +76,7 @@ async fn records_and_all_cycle_mutations_are_atomic_and_sorted() {
     let app = App::new().await;
     assert_eq!(
         app.json(Method::GET, "/api/records", None).await,
-        json!({"age": 44, "cycles": []})
+        json!({"age": 44, "cycles": [], "conflicts": [], "duplicates": []})
     );
     let older = app
         .json(
@@ -344,4 +345,100 @@ async fn pairing_api_contract() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _, _) = app.request(Method::DELETE, "/api/devices/xyz", None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn conflicts_and_duplicates_are_shown_and_settled() {
+    let app = App::new().await;
+    let id = app
+        .json(
+            Method::POST,
+            "/api/cycles",
+            Some(json!({"start": "2026-10-01", "end": null})),
+        )
+        .await["id"]
+        .as_u64()
+        .expect("id");
+    // Another device (not paired here, so unnamed) gets it and edits it,
+    // and records the November period too.
+    let other_dir = tempfile::tempdir().expect("other");
+    let other_key = yueyun_ng::device::Device::open(other_dir.path()).expect("device");
+    let other = yueyun_ng::cycles::Store::open(other_dir.path(), other_key.id()).expect("store");
+    other
+        .merge(&app.app.store.replica())
+        .expect("other gets it");
+    let edit = |end: &str| yueyun_ng::cycles::NewCycle {
+        start: chrono::NaiveDate::from_ymd_opt(2026, 10, 1).expect("date"),
+        end: Some(end.parse().expect("date")),
+    };
+    other.update(id, edit("2026-10-06")).expect("edit there");
+    let november = |end: Option<&str>| yueyun_ng::cycles::NewCycle {
+        start: chrono::NaiveDate::from_ymd_opt(2026, 11, 2).expect("date"),
+        end: end.map(|end| end.parse().expect("date")),
+    };
+    other
+        .add(november(Some("2026-11-06")))
+        .expect("november there");
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    app.json(
+        Method::PUT,
+        &format!("/api/cycles/{id}"),
+        Some(completed("2026-10-01", "2026-10-08")),
+    )
+    .await;
+    app.json(
+        Method::POST,
+        "/api/cycles",
+        Some(json!({"start": "2026-11-02", "end": null})),
+    )
+    .await;
+    app.app.store.merge(&other.replica()).expect("merge");
+
+    let records = app.json(Method::GET, "/api/records", None).await;
+    assert_eq!(records["cycles"].as_array().map(Vec::len), Some(2));
+    let conflict = &records["conflicts"][0];
+    assert_eq!(conflict["id"], id);
+    assert_eq!(conflict["current"]["end"], "2026-10-08");
+    assert!(
+        conflict["current"]["by"].is_string(),
+        "this device is named"
+    );
+    assert_eq!(conflict["other"]["end"], "2026-10-06");
+    assert_eq!(conflict["other"]["by"], Value::Null, "an unknown device");
+    let duplicate = &records["duplicates"][0];
+    assert_eq!(duplicate["shown"]["start"], "2026-11-02");
+    assert_eq!(
+        duplicate["shown"]["end"],
+        Value::Null,
+        "the newest is shown"
+    );
+    assert_eq!(duplicate["hidden"]["end"], "2026-11-06");
+
+    // Take the other version; delete the hidden duplicate.
+    let (status, _, _) = app
+        .request(
+            Method::POST,
+            &format!("/api/conflicts/{id}/take"),
+            Some(json!({"start": "2026-10-01", "end": "2026-10-07", "deleted": false})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "not a noted version");
+    let taken = app
+        .json(
+            Method::POST,
+            &format!("/api/conflicts/{id}/take"),
+            Some(json!({"start": "2026-10-01", "end": "2026-10-06", "deleted": false})),
+        )
+        .await;
+    assert_eq!(taken["records"]["conflicts"], json!([]));
+    assert_eq!(taken["records"]["cycles"][1]["end"], "2026-10-06");
+    let hidden = duplicate["hidden"]["id"].as_u64().expect("hidden id");
+    let left = app
+        .json(Method::DELETE, &format!("/api/cycles/{hidden}"), None)
+        .await;
+    assert_eq!(left["records"]["duplicates"], json!([]));
+    let (status, _, _) = app
+        .request(Method::POST, &format!("/api/conflicts/{id}/keep"), None)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "nothing left to settle");
 }

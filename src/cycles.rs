@@ -279,6 +279,44 @@ impl Store {
         Ok(records)
     }
 
+    /// Settle the conflicts on cycle `id` by keeping its current version:
+    /// the notes of the other versions go, here and on every device.
+    pub fn keep_current(&self, id: u64) -> StoreResult<Mutation> {
+        let (id, records) = self.mutate(|replica, device, now| {
+            let entry = conflicted(replica, id)?;
+            let cycle = entry.cycle();
+            let deleted = entry.deleted;
+            replica.edit(device, now, cycle, deleted);
+            Ok(id)
+        })?;
+        Ok(Mutation { id, records })
+    }
+
+    /// Settle the conflicts on cycle `id` by taking the noted version
+    /// `other` (its content: start, end, deleted).
+    pub fn take_other(&self, id: u64, other: NewCycle, deleted: bool) -> StoreResult<Mutation> {
+        let (id, records) = self.mutate(|replica, device, now| {
+            conflicted(replica, id)?;
+            let noted = replica.conflicts.iter().any(|conflict| {
+                conflict.id == id
+                    && conflict.start == other.start
+                    && conflict.end == other.end
+                    && conflict.deleted == deleted
+            });
+            if !noted {
+                return Err(StoreError::NotFound(format!(
+                    "no such other version of cycle {id}"
+                )));
+            }
+            if !deleted {
+                check(replica, &other, Some(id))?;
+            }
+            replica.edit(device, now, other.cycle(id), deleted);
+            Ok(id)
+        })?;
+        Ok(Mutation { id, records })
+    }
+
     /// Take in another device's replica; true if anything changed here.
     pub fn merge(&self, theirs: &Replica) -> StoreResult<bool> {
         theirs
@@ -309,6 +347,16 @@ fn live(replica: &Replica, id: u64) -> StoreResult<&Entry> {
     replica
         .entry(id)
         .filter(|entry| !entry.deleted)
+        .ok_or_else(|| StoreError::NotFound(format!("cycle {id} not found")))
+}
+
+/// Cycle `id`, which has conflict notes.
+fn conflicted(replica: &Replica, id: u64) -> StoreResult<&Entry> {
+    if !replica.conflicts.iter().any(|conflict| conflict.id == id) {
+        return Err(StoreError::NotFound(format!("cycle {id} has no conflict")));
+    }
+    replica
+        .entry(id)
         .ok_or_else(|| StoreError::NotFound(format!("cycle {id} not found")))
 }
 
@@ -459,6 +507,50 @@ mod tests {
         store.replace(imported).expect("again");
         assert_eq!(store.replica(), replica);
         assert_eq!(store.revision(), revision);
+    }
+
+    /// A and B each changed cycle 1; merged on A, with B's version noted.
+    fn conflict() -> (tempfile::TempDir, Store, u64) {
+        let (dir_a, dir_b) = (
+            tempfile::tempdir().expect("a"),
+            tempfile::tempdir().expect("b"),
+        );
+        let a = Store::open(dir_a.path(), test_device('a')).expect("open a");
+        let b = Store::open(dir_b.path(), test_device('b')).expect("open b");
+        let id = a.add(new("2026-10-01", None)).expect("add").id;
+        b.merge(&a.replica()).expect("b gets it");
+        b.update(id, new("2026-10-01", Some("2026-10-06")))
+            .expect("edit b");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        a.update(id, new("2026-10-01", Some("2026-10-08")))
+            .expect("edit a, later");
+        a.merge(&b.replica()).expect("merge");
+        assert_eq!(a.replica().conflicts.len(), 1);
+        (dir_a, a, id)
+    }
+
+    #[test]
+    fn a_conflict_is_settled_by_keeping_or_taking() {
+        let (_dir, store, id) = conflict();
+        assert_eq!(store.records().cycles[0].end, Some(date("2026-10-08")));
+        let other = new("2026-10-01", Some("2026-10-06"));
+        let wrong = new("2026-10-01", Some("2026-10-07"));
+        assert!(matches!(
+            store.take_other(id, wrong, false),
+            Err(StoreError::NotFound(_))
+        ));
+        let records = store.take_other(id, other, false).expect("take").records;
+        assert_eq!(records.cycles[0].end, Some(date("2026-10-06")));
+        assert!(store.replica().conflicts.is_empty());
+        assert!(
+            matches!(store.keep_current(id), Err(StoreError::NotFound(_))),
+            "settled"
+        );
+
+        let (_dir, store, id) = conflict();
+        store.keep_current(id).expect("keep");
+        assert!(store.replica().conflicts.is_empty());
+        assert_eq!(store.records().cycles[0].end, Some(date("2026-10-08")));
     }
 
     #[test]

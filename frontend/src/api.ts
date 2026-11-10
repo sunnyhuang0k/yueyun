@@ -12,6 +12,7 @@ import type {
   Settings,
   SettingsUpdate,
   SyncOutcome,
+  TakenVersion,
   TodayInfo,
 } from './types';
 import { dispositionFilename } from './download';
@@ -62,6 +63,14 @@ export const addCycle = (cycle: NewCycle): Promise<Mutation> => request('POST', 
 export const updateCycle = (id: number, cycle: NewCycle): Promise<Mutation> =>
   request('PUT', `api/cycles/${encodeURIComponent(id)}`, cycle);
 export const deleteCycle = (id: number): Promise<Mutation> => request('DELETE', `api/cycles/${encodeURIComponent(id)}`);
+
+const conflictPath = (id: number): string => `api/conflicts/${encodeURIComponent(id)}`;
+
+/** Settle the conflict on record `id`: its current version stays. */
+export const keepConflict = (id: number): Promise<Mutation> => request('POST', `${conflictPath(id)}/keep`);
+/** Settle the conflict on record `id`: `version` (its other one, exactly) becomes current. */
+export const takeConflict = (id: number, version: TakenVersion): Promise<Mutation> =>
+  request('POST', `${conflictPath(id)}/take`, version);
 
 /**
  * Replace every record with those of a desktop `data.json`.  The file's

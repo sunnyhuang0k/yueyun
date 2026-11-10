@@ -8,7 +8,9 @@
 //! | Method | Path | Request JSON | Response JSON (example) |
 //! |---|---|---|---|
 //! | GET | `api/revision` | – | `{"revision":"8301…-12"}`: changes whenever the records change (also by sync) |
-//! | GET | `api/records` | – | `{"age":44,"cycles":[{"id":1,"start":"2026-11-05","end":"2026-11-10","length":6}]}` |
+//! | GET | `api/records` | – | `{"age":44,"cycles":[{"id":1,"start":"2026-11-05","end":"2026-11-10","length":6}],"conflicts":[{"id":1,"current":{"start":"2026-11-05","end":"2026-11-10","deleted":false,"at":1794330000000,"by":"Laptop"},"other":{…}}],"duplicates":[{"shown":{"id":1,"start":…,…},"hidden":{"id":2,…}}]}` |
+//! | POST | `api/conflicts/{id}/keep` | – | as a cycle change: the current version stays, the notes go |
+//! | POST | `api/conflicts/{id}/take` | `{"start":"2026-11-05","end":"2026-11-08","deleted":false}` (a noted version) | as a cycle change |
 //! | POST | `api/cycles` | `{"start":"2026-11-05","end":null}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | PUT | `api/cycles/{id}` | `{"start":"2026-11-05","end":"2026-11-10"}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | DELETE | `api/cycles/{id}` | – | `{"id":1,"records":{"age":44,"cycles":[]}}` |
@@ -44,8 +46,10 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
-use crate::cycles::{Cycle, Mutation, NewCycle, Records, StoreError};
+use crate::cycles::{Cycle, Mutation, NewCycle, StoreError};
 use crate::desktop::DesktopData;
+use crate::replica::Entry;
+use crate::version::Stamp;
 
 pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
 
@@ -153,6 +157,8 @@ pub fn router(app: Arc<App>) -> Result<Router, String> {
         .route("/api/revision", get(get_revision))
         .route("/api/cycles", post(add_cycle))
         .route("/api/cycles/{id}", put(update_cycle).delete(delete_cycle))
+        .route("/api/conflicts/{id}/keep", post(keep_current))
+        .route("/api/conflicts/{id}/take", post(take_other))
         .route("/api/today", get(get_today))
         .route("/api/forecast", get(get_forecast))
         .route("/api/phases", get(get_phases))
@@ -223,14 +229,126 @@ struct ApiCycle {
 struct ApiRecords {
     age: u8,
     cycles: Vec<ApiCycle>,
+    /// Cycles changed differently on two devices: the version kept and
+    /// the other one, for the user to choose.
+    conflicts: Vec<ApiConflict>,
+    /// The same period recorded on two devices: one is shown, the other
+    /// hidden until the user deletes one of them.
+    duplicates: Vec<ApiDuplicate>,
 }
 
-impl From<&Records> for ApiRecords {
-    fn from(records: &Records) -> Self {
-        Self {
-            age: records.age,
-            cycles: records.cycles.iter().map(ApiCycle::from).collect(),
+/// One version of a cycle, as the user may choose it.
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiVersion {
+    start: NaiveDate,
+    end: Option<NaiveDate>,
+    deleted: bool,
+    /// When it was made (milliseconds since the epoch), and on which
+    /// device (its name; None if unknown to this device).
+    at: Option<i64>,
+    by: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiConflict {
+    id: u64,
+    current: ApiVersion,
+    other: ApiVersion,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiDuplicate {
+    shown: ApiCycleVersion,
+    hidden: ApiCycleVersion,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ApiCycleVersion {
+    id: u64,
+    #[serde(flatten)]
+    version: ApiVersion,
+}
+
+/// What the user sees of the records, notes included.
+fn api_records(app: &App) -> ApiRecords {
+    let replica = app.store.replica();
+    let me = app.device_id();
+    let my_name = app.settings.get().name;
+    let peers = app.peers.list();
+    let name = |stamp: Option<&Stamp>| -> (Option<i64>, Option<String>) {
+        let Some(stamp) = stamp else {
+            return (None, None);
+        };
+        let by = if stamp.by == me {
+            Some(my_name.clone())
+        } else {
+            peers
+                .iter()
+                .find(|peer| peer.id == stamp.by)
+                .map(|peer| peer.name.clone())
+        };
+        (Some(stamp.at), by)
+    };
+    let version = |entry: &Entry| {
+        let (at, by) = name(entry.modified.as_ref());
+        ApiVersion {
+            start: entry.start,
+            end: entry.end,
+            deleted: entry.deleted,
+            at,
+            by,
         }
+    };
+    let conflicts = replica
+        .conflicts
+        .iter()
+        .filter_map(|conflict| {
+            let entry = replica.entry(conflict.id)?;
+            let (at, by) = name(conflict.modified.as_ref());
+            Some(ApiConflict {
+                id: conflict.id,
+                current: version(entry),
+                other: ApiVersion {
+                    start: conflict.start,
+                    end: conflict.end,
+                    deleted: conflict.deleted,
+                    at,
+                    by,
+                },
+            })
+        })
+        .collect();
+    let records = replica.records();
+    let duplicates = replica
+        .hidden()
+        .into_iter()
+        .filter_map(|hidden| {
+            let shown = records
+                .cycles
+                .iter()
+                .find(|cycle| cycle.start == hidden.start)?;
+            let shown = replica.entry(shown.id)?;
+            Some(ApiDuplicate {
+                shown: ApiCycleVersion {
+                    id: shown.id,
+                    version: version(shown),
+                },
+                hidden: ApiCycleVersion {
+                    id: hidden.id,
+                    version: version(hidden),
+                },
+            })
+        })
+        .collect();
+    ApiRecords {
+        age: records.age,
+        cycles: records.cycles.iter().map(ApiCycle::from).collect(),
+        conflicts,
+        duplicates,
     }
 }
 
@@ -252,17 +370,15 @@ struct ApiMutation {
     records: ApiRecords,
 }
 
-impl From<Mutation> for ApiMutation {
-    fn from(value: Mutation) -> Self {
-        Self {
-            id: value.id,
-            records: ApiRecords::from(&value.records),
-        }
+fn mutation(state: &AppState, mutation: Mutation) -> ApiMutation {
+    ApiMutation {
+        id: mutation.id,
+        records: api_records(&state.app),
     }
 }
 
 async fn get_records(State(state): State<AppState>) -> Json<ApiRecords> {
-    Json(ApiRecords::from(&state.app.store.records()))
+    Json(api_records(&state.app))
 }
 
 #[derive(Serialize)]
@@ -283,8 +399,8 @@ async fn add_cycle(
     State(state): State<AppState>,
     body: Result<Json<NewCycle>, JsonRejection>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state.app.store.add(json_body(body)?).map_err(ApiError)?;
-    Ok(Json(mutation.into()))
+    let done = state.app.store.add(json_body(body)?).map_err(ApiError)?;
+    Ok(Json(mutation(&state, done)))
 }
 
 async fn update_cycle(
@@ -292,20 +408,54 @@ async fn update_cycle(
     Path(id): Path<u64>,
     body: Result<Json<NewCycle>, JsonRejection>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state
+    let done = state
         .app
         .store
         .update(id, json_body(body)?)
         .map_err(ApiError)?;
-    Ok(Json(mutation.into()))
+    Ok(Json(mutation(&state, done)))
 }
 
 async fn delete_cycle(
     State(state): State<AppState>,
     Path(id): Path<u64>,
 ) -> ApiResult<Json<ApiMutation>> {
-    let mutation = state.app.store.delete(id).map_err(ApiError)?;
-    Ok(Json(mutation.into()))
+    let done = state.app.store.delete(id).map_err(ApiError)?;
+    Ok(Json(mutation(&state, done)))
+}
+
+async fn keep_current(
+    State(state): State<AppState>,
+    Path(id): Path<u64>,
+) -> ApiResult<Json<ApiMutation>> {
+    let done = state.app.store.keep_current(id).map_err(ApiError)?;
+    Ok(Json(mutation(&state, done)))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+struct OtherVersion {
+    start: NaiveDate,
+    end: Option<NaiveDate>,
+    deleted: bool,
+}
+
+async fn take_other(
+    State(state): State<AppState>,
+    Path(id): Path<u64>,
+    body: Result<Json<OtherVersion>, JsonRejection>,
+) -> ApiResult<Json<ApiMutation>> {
+    let other = json_body(body)?;
+    let cycle = NewCycle {
+        start: other.start,
+        end: other.end,
+    };
+    let done = state
+        .app
+        .store
+        .take_other(id, cycle, other.deleted)
+        .map_err(ApiError)?;
+    Ok(Json(mutation(&state, done)))
 }
 
 #[derive(Deserialize)]
@@ -380,10 +530,10 @@ async fn import_desktop(
 ) -> ApiResult<Json<ImportResponse>> {
     let records = crate::desktop::import(json_body(body)?).map_err(invalid)?;
     let imported = records.cycles.len();
-    let records = state.app.store.replace(records).map_err(ApiError)?;
+    state.app.store.replace(records).map_err(ApiError)?;
     Ok(Json(ImportResponse {
         imported,
-        records: ApiRecords::from(&records),
+        records: api_records(&state.app),
     }))
 }
 

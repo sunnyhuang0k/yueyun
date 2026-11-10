@@ -5,9 +5,11 @@ import { todayLocal } from '../dates';
 import { setLang } from '../i18n';
 import { FOLLOW_MS } from '../state';
 import type {
+  Conflict,
   CurrentPhase,
   Cycle,
   DeviceInfo,
+  Duplicate,
   ForecastInfo,
   Invitation,
   Mutation,
@@ -16,9 +18,11 @@ import type {
   PhaseKnowledge,
   Phases,
   Records,
+  RecordVersion,
   Settings,
   SettingsUpdate,
   Stats,
+  TakenVersion,
   TodayInfo,
   YearlyPrediction,
 } from '../types';
@@ -55,6 +59,19 @@ const CYCLES: Cycle[] = [
   { id: 2, start: '2026-08-31', end: '2026-09-03', length: 4 },
   { id: 1, start: '2026-08-02', end: '2026-08-08', length: 7 },
 ];
+
+/** Records as the server answers them; no sync conflict or duplicate unless given. */
+const recordsOf = (cycles: Cycle[], extra: Partial<Records> = {}): Records => ({
+  age: 44,
+  cycles,
+  conflicts: [],
+  duplicates: [],
+  ...extra,
+});
+
+/** Period length, end included; null while ongoing. */
+const lengthOf = (start: string, end: string | null): number | null =>
+  end ? Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1 : null;
 
 const phase = (overrides: Partial<CurrentPhase> = {}): CurrentPhase => ({
   phase: 'follicular',
@@ -168,15 +185,39 @@ function fakeServer(initial: Backend, overrides: Record<string, () => Response |
     if (put) {
       const id = Number(put[1]);
       const b = body as NewCycle;
-      const length = b.end ? Math.round((Date.parse(b.end) - Date.parse(b.start)) / 86_400_000) + 1 : null;
-      const cycle: Cycle = { id, start: b.start, end: b.end, length };
+      const cycle: Cycle = { id, start: b.start, end: b.end, length: lengthOf(b.start, b.end) };
       state.records = { ...state.records, cycles: state.records.cycles.map((c) => (c.id === id ? cycle : c)) };
       return json({ id, records: state.records } satisfies Mutation);
     }
     const del = /^DELETE api\/cycles\/(\d+)$/.exec(key);
     if (del) {
       const id = Number(del[1]);
-      state.records = { ...state.records, cycles: state.records.cycles.filter((c) => c.id !== id) };
+      // Deleting one record of a duplicate settles it; the other one is shown.
+      const settled = state.records.duplicates.find((d) => d.shown.id === id || d.hidden.id === id);
+      const kept = settled && settled.shown.id === id ? settled.hidden : null;
+      const cycles = state.records.cycles.filter((c) => c.id !== id);
+      if (kept) cycles.push({ id: kept.id, start: kept.start, end: kept.end, length: lengthOf(kept.start, kept.end) });
+      const duplicates = state.records.duplicates.filter((d) => d !== settled);
+      state.records = { ...state.records, cycles, duplicates };
+      return json({ id, records: state.records } satisfies Mutation);
+    }
+    const settle = /^POST api\/conflicts\/(\d+)\/(keep|take)$/.exec(key);
+    if (settle) {
+      const id = Number(settle[1]);
+      const conflict = state.records.conflicts.find((c) => c.id === id);
+      if (!conflict) return new Response(`cycle ${id} has no conflict`, { status: 404 });
+      let cycles = state.records.cycles;
+      if (settle[2] === 'take') {
+        const b = body as TakenVersion;
+        const { start, end, deleted } = conflict.other;
+        if (b.start !== start || b.end !== end || b.deleted !== deleted) {
+          return new Response(`cycle ${id} has no such version`, { status: 400 });
+        }
+        cycles = cycles.filter((c) => c.id !== id);
+        if (!deleted) cycles = [...cycles, { id, start, end, length: lengthOf(start, end) }];
+      }
+      const conflicts = state.records.conflicts.filter((c) => c !== conflict);
+      state.records = { ...state.records, cycles, conflicts };
       return json({ id, records: state.records } satisfies Mutation);
     }
     return new Response('unknown API endpoint', { status: 404 });
@@ -228,7 +269,7 @@ afterEach(() => {
 
 describe('no data', () => {
   it('shows the empty states of the three screens', async () => {
-    fakeServer({ records: { age: 44, cycles: [] }, today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="today-empty"]').text()).toContain('还没有周期记录');
     await tabTo(w, 'records');
@@ -239,7 +280,7 @@ describe('no data', () => {
   });
 
   it('adds a first record from Today, prefilled with today and no end', async () => {
-    const { calls } = fakeServer({ records: { age: 44, cycles: [] }, today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
+    const { calls } = fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     await w.get('[data-test="today-add"]').trigger('click');
     await flushPromises();
@@ -267,7 +308,7 @@ describe('Sync', () => {
     fakeTimers();
     let revision = 'boot-1';
     const { state, calls } = fakeServer(
-      { records: { age: 44, cycles: [] }, today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
+      { records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
       { 'GET api/revision': () => new Response(JSON.stringify({ revision })) },
     );
     const w = await mountApp();
@@ -278,7 +319,7 @@ describe('Sync', () => {
     await vi.advanceTimersByTimeAsync(FOLLOW_MS);
     await flushPromises();
     expect(fetches()).toBe(before); // same revision, nothing fetched
-    state.records = { age: 44, cycles: CYCLES };
+    state.records = recordsOf(CYCLES);
     revision = 'boot-2';
     await vi.advanceTimersByTimeAsync(FOLLOW_MS);
     await flushPromises();
@@ -291,7 +332,7 @@ describe('Sync', () => {
 
 describe('Today', () => {
   it('shows the phase, the bar and the knowledge', async () => {
-    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="phase-name"]').text()).toBe('卵期');
     expect(w.get('[data-test="cycle-day"]').text()).toBe('8');
@@ -310,7 +351,7 @@ describe('Today', () => {
   });
 
   it('folds the knowledge cards on every visit', async () => {
-    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
     const folds = ['hormones', 'symptoms', 'precautions', 'relief'];
     const isOpen = (w: VueWrapper, name: string) => (w.get(`[data-test="${name}"]`).element as HTMLDetailsElement).open;
     const w = await mountApp();
@@ -324,7 +365,7 @@ describe('Today', () => {
 
   it('shows the ongoing-period hint', async () => {
     const p = phase({ phase: 'menstruation', 'cycle-day': 2, 'is-ongoing-period': true, 'show-ongoing-hint': true });
-    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="ongoing-hint"]').text()).toContain('经期进行中');
     expect(w.get('[data-phase]').attributes('data-phase')).toBe('menstruation');
@@ -332,7 +373,7 @@ describe('Today', () => {
 
   it('shows a late period', async () => {
     const p = phase({ phase: 'luteal', 'cycle-day': 34, 'days-until-next': -4, 'is-late': true });
-    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="days-until-next"]').text()).toBe('+4');
     expect(w.text()).toContain('已推迟(天)');
@@ -346,7 +387,7 @@ describe('Today', () => {
 
   it('shows the server message when a request fails', async () => {
     fakeServer(
-      { records: { age: 44, cycles: CYCLES }, today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
+      { records: recordsOf(CYCLES), today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
       { [`GET api/today?today=${todayLocal()}`]: () => new Response('invalid today "x": expected YYYY-MM-DD', { status: 400 }) },
     );
     const w = await mountApp();
@@ -356,7 +397,7 @@ describe('Today', () => {
 
 describe('Records', () => {
   it('lists records with lengths, prefills the end from the average and deletes after confirmation', async () => {
-    const { calls } = fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
     localStorage.setItem('yueyun.tab', 'records');
     const w = await mountApp();
     const rows = w.findAll('[data-test="record"]');
@@ -387,7 +428,7 @@ describe('Records', () => {
 
   it('shows the server refusal inside the form after a translated label', async () => {
     fakeServer(
-      { records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST },
+      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST },
       { 'POST api/cycles': () => new Response('cycle 7: something the server refuses', { status: 400 }) },
     );
     localStorage.setItem('yueyun.tab', 'records');
@@ -405,11 +446,149 @@ describe('Records', () => {
   });
 });
 
+describe('Sync decisions on Records', () => {
+  const HOUR = 3_600_000;
+  const version = (start: string, end: string | null, extra: Partial<RecordVersion> = {}): RecordVersion => ({
+    start,
+    end,
+    deleted: false,
+    at: Date.now() - 3 * HOUR,
+    by: 'Laptop',
+    ...extra,
+  });
+  const conflict = (current: RecordVersion, other: RecordVersion): Conflict => ({ id: 3, current, other });
+
+  async function openRecords(records: Records, overrides: Record<string, () => Response | Promise<Response>> = {}) {
+    const server = fakeServer({ records, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST }, overrides);
+    localStorage.setItem('yueyun.tab', 'records');
+    const w = await mountApp();
+    return { w, ...server };
+  }
+  const posts = (calls: Call[]) => calls.filter((c) => c.method === 'POST');
+  const deletes = (calls: Call[]) => calls.filter((c) => c.method === 'DELETE').map((c) => c.url);
+  const texts = (w: VueWrapper, test: string) => w.findAll(`[data-test="${test}"]`).map((e) => e.text());
+
+  it('shows no card without conflict or duplicate', async () => {
+    const { w } = await openRecords(recordsOf(CYCLES));
+    expect(w.findAll('[data-test="record"]')).toHaveLength(3);
+    expect(w.find('[data-test="decisions"]').exists()).toBe(false);
+  });
+
+  it('shows both versions of a conflict, and keeps the current one', async () => {
+    const records = recordsOf(CYCLES, {
+      conflicts: [conflict(version('2026-10-01', '2026-10-06'), version('2026-10-01', '2026-10-08', { at: null, by: null }))],
+    });
+    const { w, calls } = await openRecords(records);
+    const card = w.get('[data-test="decisions"]');
+    expect(card.text()).toContain('需要你确认');
+    expect(card.text()).toContain('两台设备在同步前改了同一条记录，请选择保留哪个版本');
+    const item = w.get('[data-test="conflict"]');
+    expect(item.text()).toContain('这条记录在两台设备上不一样');
+    expect(item.findAll('.pill').map((p) => p.text())).toEqual(['现在的', '另一个']);
+    expect(texts(w, 'version-range')).toEqual(['2026年10月1日 - 2026年10月6日', '2026年10月1日 - 2026年10月8日']);
+    expect(texts(w, 'version-by')).toEqual(['Laptop，3小时前', '另一台设备']);
+    expect(w.find('[data-test="version-deleted"]').exists()).toBe(false);
+    expect(item.get('[data-test="keep-current"]').text()).toBe('保留现在的');
+    expect(item.get('[data-test="take-other"]').text()).toBe('改用另一个');
+    setLang('en');
+    await flushPromises();
+    expect(w.get('[data-test="decisions"]').text()).toContain('Needs your decision');
+    expect(texts(w, 'version-by')).toEqual(['Laptop, 3 hours ago', 'another device']);
+    expect(w.get('[data-test="keep-current"]').text()).toBe('Keep current');
+    expect(w.get('[data-test="take-other"]').text()).toBe('Use the other');
+
+    const todayLoads = calls.filter((c) => c.url.startsWith('api/today?')).length;
+    await click(w, 'keep-current');
+    expect(posts(calls)).toEqual([{ method: 'POST', url: 'api/conflicts/3/keep', body: undefined }]);
+    expect(w.find('[data-test="decisions"]').exists()).toBe(false);
+    expect(w.get('[data-test="record"][data-id="3"] [data-test="record-range"]').text()).toBe('Oct 1, 2026 - Oct 6, 2026');
+    expect(calls.filter((c) => c.url.startsWith('api/today?')).length).toBe(todayLoads + 1);
+  });
+
+  it('uses the other version: sends it back exactly', async () => {
+    const records = recordsOf(CYCLES, {
+      conflicts: [conflict(version('2026-10-01', '2026-10-06'), version('2026-10-02', null, { by: 'Tablet' }))],
+    });
+    const { w, calls } = await openRecords(records);
+    expect(texts(w, 'version-range')[1]).toBe('2026年10月2日 - 进行中');
+    await click(w, 'take-other');
+    expect(posts(calls)).toEqual([
+      { method: 'POST', url: 'api/conflicts/3/take', body: { start: '2026-10-02', end: null, deleted: false } },
+    ]);
+    expect(w.find('[data-test="decisions"]').exists()).toBe(false);
+    expect(w.get('[data-test="record"][data-id="3"] [data-test="record-range"]').text()).toBe('2026年10月2日 - 进行中');
+  });
+
+  it('says when a version is a deletion', async () => {
+    const records = recordsOf(
+      CYCLES.filter((c) => c.id !== 3),
+      { conflicts: [conflict(version('2026-10-01', '2026-10-06', { deleted: true }), version('2026-10-01', '2026-10-07'))] },
+    );
+    const { w, calls } = await openRecords(records);
+    const versions = w.findAll('[data-test="version"]');
+    expect(versions[0].get('[data-test="version-deleted"]').text()).toBe('已删除');
+    expect(versions[0].classes()).toContain('deleted');
+    expect(versions[1].find('[data-test="version-deleted"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="record"]')).toHaveLength(2);
+    setLang('en');
+    await flushPromises();
+    expect(versions[0].get('[data-test="version-deleted"]').text()).toBe('Deleted');
+
+    await click(w, 'take-other');
+    expect(posts(calls).map((c) => c.body)).toEqual([{ start: '2026-10-01', end: '2026-10-07', deleted: false }]);
+    expect(w.findAll('[data-test="record"]')).toHaveLength(3);
+    expect(w.find('[data-test="decisions"]').exists()).toBe(false);
+  });
+
+  it('settles a duplicate by deleting the record not kept', async () => {
+    const duplicate: Duplicate = {
+      shown: { id: 3, ...version('2026-10-01', '2026-10-06') },
+      hidden: { id: 7, ...version('2026-10-01', '2026-10-05', { by: 'Tablet' }) },
+    };
+    const keepShown = await openRecords(recordsOf(CYCLES, { duplicates: [duplicate] }));
+    const item = keepShown.w.get('[data-test="duplicate"]');
+    expect(item.text()).toContain('同一次经期记录了两次');
+    expect(item.findAll('.pill').map((p) => p.text())).toEqual(['显示的', '另一条']);
+    expect(texts(keepShown.w, 'version-by')).toEqual(['Laptop，3小时前', 'Tablet，3小时前']);
+    expect(item.get('[data-test="keep-shown"]').text()).toBe('保留显示的');
+    expect(item.get('[data-test="keep-hidden"]').text()).toBe('保留另一条');
+    await click(keepShown.w, 'keep-shown');
+    expect(deletes(keepShown.calls)).toEqual(['api/cycles/7']);
+    expect(keepShown.w.find('[data-test="decisions"]').exists()).toBe(false);
+    expect(keepShown.w.findAll('[data-test="record"]').map((r) => r.attributes('data-id'))).toEqual(['3', '2', '1']);
+    keepShown.w.unmount();
+    wrapper = null;
+
+    const keepHidden = await openRecords(recordsOf(CYCLES, { duplicates: [duplicate] }));
+    await click(keepHidden.w, 'keep-hidden');
+    expect(deletes(keepHidden.calls)).toEqual(['api/cycles/3']);
+    expect(keepHidden.w.find('[data-test="decisions"]').exists()).toBe(false);
+    expect(keepHidden.w.findAll('[data-test="record"]').map((r) => r.attributes('data-id'))).toContain('7');
+  });
+
+  it('locks the item while its request runs and shows the refusal inside it', async () => {
+    let answer: () => Response | Promise<Response> = () => new Response('');
+    const records = recordsOf(CYCLES, { conflicts: [conflict(version('2026-10-01', '2026-10-06'), version('2026-10-01', '2026-10-08'))] });
+    const { w } = await openRecords(records, { 'POST api/conflicts/3/keep': () => answer() });
+    let release: (r: Response) => void = () => undefined;
+    answer = () => new Promise<Response>((resolve) => (release = resolve));
+    await click(w, 'keep-current');
+    expect(w.get('[data-test="keep-current"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-test="take-other"]').attributes('disabled')).toBeDefined();
+    release(new Response('cycle 3 has no conflict', { status: 404 }));
+    await flushPromises();
+    const error = w.get('[data-test="conflict"] [role="alert"]');
+    expect(error.text()).toBe('cycle 3 has no conflict');
+    expect(w.get('[data-test="keep-current"]').attributes('disabled')).toBeUndefined();
+    expect(w.find('[data-test="decisions"]').exists()).toBe(true);
+  });
+});
+
 describe('Form validation (nothing is sent)', () => {
   const writes = (calls: Call[]) => calls.filter((c) => c.method === 'POST' || c.method === 'PUT');
 
   async function openForm(edit?: number) {
-    const server = fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    const server = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
     localStorage.setItem('yueyun.tab', 'records');
     const w = await mountApp();
     if (edit === undefined) await w.get('[data-test="add"]').trigger('click');
@@ -484,7 +663,7 @@ describe('Forecast', () => {
       stats: STATS,
       predictions: [prediction(1, '2026-10-31', 'high'), prediction(2, '2026-12-01', 'medium'), prediction(3, '2027-01-01', 'low')],
     };
-    fakeServer({ records: { age: 44, cycles: CYCLES }, today: { stats: STATS, prediction: null, phase: phase() }, forecast });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast });
     localStorage.setItem('yueyun.tab', 'forecast');
     const w = await mountApp();
     const items = w.findAll('[data-test="prediction"]');
@@ -510,7 +689,7 @@ describe('Forecast', () => {
 
 describe('Settings', () => {
   const base = (extra: Partial<Backend> = {}): Backend => ({
-    records: { age: 44, cycles: CYCLES },
+    records: recordsOf(CYCLES),
     today: { stats: STATS, prediction: null, phase: phase() },
     forecast: EMPTY_FORECAST,
     ...extra,

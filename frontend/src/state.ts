@@ -6,7 +6,7 @@
 import { inject, reactive, type InjectionKey } from 'vue';
 import * as api from './api';
 import { todayLocal } from './dates';
-import type { ForecastInfo, Mutation, NewCycle, Phases, Records, TodayInfo } from './types';
+import type { ForecastInfo, Mutation, NewCycle, Phases, Records, RecordVersion, TodayInfo } from './types';
 
 /** One request's outcome: its value, whether it is running, its failure. */
 export interface Loaded<T> {
@@ -91,6 +91,11 @@ export function createStore(now: () => Date = () => new Date()) {
   const add = (cycle: NewCycle) => change(() => api.addCycle(cycle));
   const update = (id: number, cycle: NewCycle) => change(() => api.updateCycle(id, cycle));
   const remove = (id: number) => change(() => api.deleteCycle(id));
+  /** Settle a sync conflict: keep the version in effect… */
+  const keepCurrent = (id: number) => change(() => api.keepConflict(id));
+  /** …or make the other one current (sent back exactly as the server noted it). */
+  const takeOther = (id: number, version: RecordVersion) =>
+    change(() => api.takeConflict(id, { start: version.start, end: version.end, deleted: version.deleted }));
 
   /** Replace every record with a desktop file's; answers how many came in. */
   async function importFile(text: string): Promise<number> {
@@ -149,7 +154,7 @@ export function createStore(now: () => Date = () => new Date()) {
     following = undefined;
   }
 
-  return { data, load, refreshDay, add, update, remove, importFile, exportFile, start, stopFollowing, checkRevision };
+  return { data, load, refreshDay, add, update, remove, keepCurrent, takeOther, importFile, exportFile, start, stopFollowing, checkRevision };
 }
 
 export type Store = ReturnType<typeof createStore>;
