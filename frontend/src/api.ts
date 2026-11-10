@@ -82,7 +82,7 @@ export async function importDesktop(text: string): Promise<ImportResult> {
 }
 
 export interface ExportFile {
-  blob: Blob;
+  bytes: Uint8Array<ArrayBuffer>;
   filename: string;
 }
 
@@ -90,7 +90,7 @@ export interface ExportFile {
 export async function exportDesktop(today: string): Promise<ExportFile> {
   const response = await send('GET', `api/export?${day(today)}`);
   const filename = dispositionFilename(response.headers.get('Content-Disposition')) ?? `yueyun-${today}.json`;
-  return { blob: await response.blob(), filename };
+  return { bytes: new Uint8Array(await response.arrayBuffer()), filename };
 }
 
 // --- This device, paired devices, pairing ---------------------------------

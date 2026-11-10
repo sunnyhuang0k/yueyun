@@ -26,6 +26,36 @@ export function dispositionFilename(header: string | null): string | null {
   return bare ? clean(bare[1]) : null;
 }
 
+interface TauriInternals {
+  invoke(command: string, args?: unknown, options?: { headers: Record<string, string> }): Promise<unknown>;
+}
+
+function shell(): TauriInternals | null {
+  return (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__ ?? null;
+}
+
+/**
+ * Save `bytes` as a file named `filename` where the user chooses.  In the phone app
+ * the web view does not handle downloads: the system "save as" picker
+ * gives a place, the app shell writes the file there.  Answers false if
+ * the user cancelled the picker.
+ */
+export async function saveFile(bytes: Uint8Array<ArrayBuffer>, filename: string): Promise<boolean> {
+  const internals = shell();
+  if (!internals) {
+    saveBlob(new Blob([bytes], { type: 'application/json' }), filename);
+    return true;
+  }
+  const target = (await internals.invoke('plugin:dialog|save', {
+    options: { defaultPath: filename, filters: [{ name: 'JSON', extensions: ['json'] }] },
+  })) as string | null;
+  if (target === null) return false;
+  await internals.invoke('plugin:fs|write_file', bytes, {
+    headers: { path: encodeURIComponent(target), options: JSON.stringify({}) },
+  });
+  return true;
+}
+
 /** Hand a blob to the browser as a download named `filename`. */
 export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

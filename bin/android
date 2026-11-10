@@ -3,12 +3,15 @@
 # Build the Android app (debug APK, arm64) and install it on the phone
 # connected over USB with USB debugging on.
 #
-#   bin/android            # build + install
-#   bin/android --no-install
+#   bin/android                      # debug build + install
+#   bin/android --release            # signed release build + install
+#   bin/android [--release] --no-install
 #
 # Needs (user-level, see doc/admin.md): JDK 21 through sdkman, the
 # Android SDK + NDK under ~/Android/Sdk, cargo-tauri, the Rust Android
-# targets.  The phone keeps its records across reinstalls (adb install -r).
+# targets.  Release builds are signed with the key named in
+# ~/.config/yueyun-ng/keystore.properties (see doc/admin.md).  The phone
+# keeps its records across reinstalls (adb install -r) signed alike.
 
 set -euo pipefail
 
@@ -19,11 +22,17 @@ NDK_VERSION=27.3.13750724
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 install=1
-case "${1:-}" in
-    "") ;;
-    --no-install) install=0 ;;
-    *) die "unknown argument: $1 (expected --no-install or nothing)" ;;
-esac
+profile=debug
+for arg in "$@"; do
+    case "$arg" in
+        --no-install) install=0 ;;
+        --release) profile=release ;;
+        *) die "unknown argument: $arg (expected --release, --no-install)" ;;
+    esac
+done
+if [ "$profile" = release ] && [ ! -f "$HOME/.config/yueyun-ng/keystore.properties" ]; then
+    die "no release key: ~/.config/yueyun-ng/keystore.properties is missing"
+fi
 
 export JAVA_HOME=${JAVA_HOME:-$HOME/.sdkman/candidates/java/current}
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -37,8 +46,10 @@ info "Building the frontend..."
 (cd "$root/frontend" && source "$HOME/.nvm/nvm.sh" >/dev/null && nvm use >/dev/null && npm run build)
 
 info "Building the APK..."
-(cd "$root/src-tauri" && cargo tauri android build --debug --target aarch64 --apk)
-apk=$root/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+flags=(--target aarch64 --apk)
+[ "$profile" = debug ] && flags+=(--debug)
+(cd "$root/src-tauri" && cargo tauri android build "${flags[@]}")
+apk=$root/src-tauri/gen/android/app/build/outputs/apk/universal/$profile/app-universal-$profile.apk
 [ -f "$apk" ] || die "APK not found: $apk"
 info "APK: $apk"
 

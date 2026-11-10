@@ -2,7 +2,7 @@
 // Import and export of the desktop app's data.json: export downloads the
 // records; import replaces them all, after confirmation.
 import { computed, ref } from 'vue';
-import { saveBlob } from '../download';
+import { saveFile } from '../download';
 import { errorText, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import AppIcon from './AppIcon.vue';
@@ -27,10 +27,12 @@ async function exportRecords(): Promise<void> {
   dataError.value = null;
   try {
     const file = await store.exportFile();
-    saveBlob(file.blob, file.filename);
-    note.value = { key: 'exportOk', params: { name: file.filename } };
+    if (await saveFile(file.bytes, file.filename)) {
+      note.value = { key: 'exportOk', params: { name: file.filename } };
+    }
   } catch (e) {
-    dataError.value = e;
+    // The app shell's plugins reject with `{ message }` objects.
+    dataError.value = typeof e === 'object' && e !== null && !(e instanceof Error) && 'message' in e ? new Error(String(e.message)) : e;
   } finally {
     exporting.value = false;
   }

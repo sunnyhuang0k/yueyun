@@ -20,6 +20,12 @@ pub fn run() {
     // Scanning a pairing QR code with the camera (the page asks through IPC).
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    // Saving an export where the user chooses (the page asks through IPC):
+    // the system "save as" picker, then the file written there.
+    #[cfg(mobile)]
+    let builder = builder
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init());
     builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;

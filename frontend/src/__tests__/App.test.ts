@@ -1200,6 +1200,35 @@ describe('Settings', () => {
     expect(w.get('[data-test="age"]').text()).toBe(`${age} 岁`);
   });
 
+  it('exports through the save picker in the phone app', async () => {
+    const exported = () =>
+      new Response('{"cycles":[]}', { headers: { 'Content-Disposition': 'attachment; filename="yueyun-x.json"' } });
+    fakeServer(base(), { [`GET api/export?today=${todayLocal()}`]: exported });
+    const calls: { command: string; args: unknown; headers?: Record<string, string> }[] = [];
+    let target: string | null = 'content://downloads/1';
+    vi.stubGlobal('__TAURI_INTERNALS__', {
+      invoke: (command: string, args: unknown, options?: { headers: Record<string, string> }) => {
+        calls.push({ command, args, headers: options?.headers });
+        return Promise.resolve(command === 'plugin:dialog|save' ? target : null);
+      },
+    });
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'export');
+    await flushPromises();
+    expect(calls.map((c) => c.command)).toEqual(['plugin:dialog|save', 'plugin:fs|write_file']);
+    expect(calls[1].headers?.path).toBe(encodeURIComponent('content://downloads/1'));
+    expect(new TextDecoder().decode(calls[1].args as Uint8Array)).toBe('{"cycles":[]}');
+    expect(w.get('[data-test="data-note"]').text()).toContain('yueyun-x.json');
+    // Cancelled picker: nothing written, nothing said.
+    target = null;
+    calls.length = 0;
+    await click(w, 'export');
+    await flushPromises();
+    expect(calls.map((c) => c.command)).toEqual(['plugin:dialog|save']);
+    expect(w.find('[data-test="data-note"]').exists()).toBe(false);
+  });
+
   it('scans a code in the phone app only', async () => {
     const { calls } = fakeServer(base(), {
       'POST api/pairing/join': () =>
