@@ -100,8 +100,7 @@ const retry = () => void store.load();
         </p>
 
         <!-- Where today sits among the four phases -->
-        <article class="card rise" style="--i: 2" data-test="progress">
-          <p class="muted small">{{ t('progressTitle') }}</p>
+        <article class="card progress rise" style="--i: 2" :aria-label="t('progressTitle')" data-test="progress">
           <div class="track">
             <div class="marker" :style="{ '--at': `${markerAt}%` }" data-test="marker">
               <span class="marker-label">{{ t('dayMarker', { n: phase['cycle-day'] }) }}</span>
@@ -209,9 +208,9 @@ const retry = () => void store.load();
 
 .hero-emoji { font-size: var(--fs-3xl); line-height: 1; }
 
-.hero-name { color: var(--phase-ink); font-size: var(--fs-3xl); letter-spacing: 0.04em; }
+.hero-name { color: var(--phase-ink); font-size: var(--fs-xl); letter-spacing: 0.04em; }
 
-.hero-desc { margin-top: var(--s-2); color: var(--muted); }
+.hero-desc { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
 
 .figures {
   display: grid;
@@ -235,7 +234,10 @@ const retry = () => void store.load();
 
 .figure.late dd, .figure.late dt { color: var(--amber-ink); }
 
-/* Phase bar with the "day n" marker above it. */
+/* Phase bar with the "day n" marker above it: the card's own top padding
+   is the marker's room. */
+.progress { padding: var(--s-2) var(--s-4) var(--s-4); }
+
 .track { position: relative; margin-top: var(--s-7); }
 
 .marker { position: absolute; bottom: calc(100% + var(--s-1)); left: 0; right: 0; height: 1.75rem; }
@@ -294,13 +296,23 @@ const retry = () => void store.load();
 
 .fold > .card-head::-webkit-details-marker { display: none; }
 
-.fold[open] > .card-head { margin-bottom: var(--s-4); }
+.fold[open] > .card-head { margin-bottom: var(--s-3); }
+
+.fold[open] { padding-bottom: var(--s-4); }
+
+/* Smaller cards, heads and icons than elsewhere: four of them in a row. */
+.fold { padding: var(--s-3) var(--s-4); }
+
+
+.fold > .card-head h3 { font-size: var(--fs-m); }
+
+.fold > .card-head .chip-icon { width: 2rem; height: 2rem; }
 
 .fold-arrow { margin-left: auto; color: var(--muted); transition: transform var(--slow) var(--ease); }
 
 .fold[open] .fold-arrow { transform: rotate(180deg); }
 
-.body-text { color: var(--ink); line-height: 1.75; }
+.body-text { color: var(--ink); font-size: var(--fs-s); line-height: 1.7; }
 
 .phase-chip { --tint: var(--phase-ink); --tint-soft: var(--phase-soft); }
 
@@ -311,7 +323,7 @@ const retry = () => void store.load();
   border-radius: var(--r-full);
   background: var(--phase-soft);
   color: var(--phase-ink);
-  font-size: var(--fs-s);
+  font-size: var(--fs-xs-plus);
 }
 
 .numbered, .dotted { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
@@ -323,7 +335,7 @@ const retry = () => void store.load();
   padding: var(--s-3);
   border-radius: var(--r-m);
   background: var(--amber-wash);
-  font-size: var(--fs-s);
+  font-size: var(--fs-xs-plus);
 }
 
 .num {
@@ -340,7 +352,7 @@ const retry = () => void store.load();
   font-weight: 600;
 }
 
-.dotted li { position: relative; padding-left: var(--s-5); color: var(--ink); font-size: var(--fs-s); }
+.dotted li { position: relative; padding-left: var(--s-5); color: var(--ink); font-size: var(--fs-xs-plus); }
 
 .dotted li::before {
   content: '';

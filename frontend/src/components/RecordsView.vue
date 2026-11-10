@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// Records: every period, newest first; add, edit, delete; import and
-// export of the desktop app's data.json.
+// Records: every period, newest first; add, edit, delete.  Import and
+// export of the desktop app's data.json live in Settings (SettingsData).
 import { computed, ref, watch } from 'vue';
 import { addDays } from '../dates';
-import { saveBlob } from '../download';
 import { daysText, errorText, rangeText, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import type { Cycle, NewCycle } from '../types';
@@ -105,65 +104,6 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-// --- Import / export ----------------------------------------------------
-
-interface Note {
-  key: MessageKey;
-  params: Record<string, string | number>;
-}
-const note = ref<Note | null>(null);
-const dataError = ref<unknown>(null);
-const exporting = ref(false);
-
-async function exportRecords(): Promise<void> {
-  exporting.value = true;
-  note.value = null;
-  dataError.value = null;
-  try {
-    const file = await store.exportFile();
-    saveBlob(file.blob, file.filename);
-    note.value = { key: 'exportOk', params: { name: file.filename } };
-  } catch (e) {
-    dataError.value = e;
-  } finally {
-    exporting.value = false;
-  }
-}
-
-const fileInput = ref<HTMLInputElement | null>(null);
-const pendingImport = ref<{ name: string; text: string } | null>(null);
-const importBusy = ref(false);
-const importError = ref<unknown>(null);
-
-async function fileChosen(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = ''; // the same file can be chosen again
-  if (!file) return;
-  note.value = null;
-  dataError.value = null;
-  try {
-    pendingImport.value = { name: file.name, text: await file.text() };
-    importError.value = null;
-  } catch (e) {
-    dataError.value = e;
-  }
-}
-
-async function confirmImport(): Promise<void> {
-  if (!pendingImport.value) return;
-  importBusy.value = true;
-  try {
-    const n = await store.importFile(pendingImport.value.text);
-    pendingImport.value = null;
-    note.value = { key: 'importOk', params: { n } };
-  } catch (e) {
-    importError.value = e;
-  } finally {
-    importBusy.value = false;
-  }
-}
-
 const retry = () => void store.load();
 </script>
 
@@ -171,7 +111,7 @@ const retry = () => void store.load();
   <section class="records" :aria-label="t('tabRecords')">
     <header class="screen-head records-head">
       <h2 class="screen-title">{{ t('recordsTitle') }}</h2>
-      <button type="button" class="btn btn-primary" data-test="add" @click="openAdd">
+      <button type="button" class="btn btn-primary btn-small" data-test="add" @click="openAdd">
         <AppIcon name="plus" />{{ t('addRecord') }}
       </button>
     </header>
@@ -240,38 +180,6 @@ const retry = () => void store.load();
       </ul>
     </LoadState>
 
-    <section class="card data rise" data-test="data">
-      <div class="card-head">
-        <span class="chip-icon tint-teal"><AppIcon name="calendar" /></span>
-        <div>
-          <h3>{{ t('dataTitle') }}</h3>
-          <p class="muted tiny">{{ t('dataText') }}</p>
-        </div>
-      </div>
-      <div class="data-actions">
-        <button type="button" class="btn" :disabled="exporting" data-test="export" @click="exportRecords">
-          <AppIcon name="download" />{{ exporting ? t('working') : t('export') }}
-        </button>
-        <button type="button" class="btn" data-test="import" @click="fileInput?.click()">
-          <AppIcon name="upload" />{{ t('import') }}
-        </button>
-        <input
-          ref="fileInput"
-          class="visually-hidden"
-          type="file"
-          accept=".json,application/json"
-          tabindex="-1"
-          aria-hidden="true"
-          data-test="import-file"
-          @change="fileChosen"
-        />
-      </div>
-      <p v-if="note" class="notice notice-ok data-note" role="status" data-test="data-note">
-        <AppIcon name="check" class="icon-s" />{{ t(note.key, note.params) }}
-      </p>
-      <p v-if="dataError" class="alert data-note" role="alert" data-test="data-error">{{ errorText(dataError) }}</p>
-    </section>
-
     <CycleSheet
       v-if="form"
       :cycle="form.cycle"
@@ -291,33 +199,25 @@ const retry = () => void store.load();
       @confirm="confirmDelete"
       @cancel="deleting = null"
     />
-
-    <ConfirmDialog
-      v-if="pendingImport"
-      :message="t('importConfirm', { name: pendingImport.name, n: cycles.length })"
-      :confirm-label="t('importReplace')"
-      :busy="importBusy"
-      :error="importError ? t('importFailed', { message: errorText(importError) }) : null"
-      @confirm="confirmImport"
-      @cancel="pendingImport = null"
-    />
   </section>
 </template>
 
 <style scoped>
-.records-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.records-head { margin-bottom: var(--s-4); display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 
 .list { margin: 0; padding: 0; list-style: none; }
 
-.record { padding: var(--s-4) var(--s-4) var(--s-2) var(--s-5); }
+.record { padding: var(--s-3) var(--s-3) var(--s-1) var(--s-4); }
+
+.list > .record + .record { margin-top: var(--s-3); }
 
 .record.ongoing { border-color: var(--line); background: var(--accent-wash); }
 
-.record-range { color: var(--ink-strong); font-weight: 600; }
+.record-range { color: var(--ink-strong); font-size: var(--fs-s); font-weight: 600; }
 
 .record-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 
-.record-meta { flex: 1; min-width: 0; color: var(--muted); font-size: var(--fs-s); }
+.record-meta { flex: 1; min-width: 0; color: var(--muted); font-size: var(--fs-xs-plus); }
 
 .record:not(.ongoing) .meta-part { white-space: nowrap; }
 
@@ -326,12 +226,4 @@ const retry = () => void store.load();
 .record-actions { display: flex; align-items: center; flex: none; gap: var(--s-1); }
 
 .record-actions .btn-icon { color: var(--faint); }
-
-.data { margin-top: var(--s-7); }
-
-.data-actions { display: flex; gap: var(--s-2); }
-
-.data-actions .btn { flex: 1; }
-
-.data-note { margin-top: var(--s-4); }
 </style>

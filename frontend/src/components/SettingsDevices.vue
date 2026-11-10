@@ -127,15 +127,18 @@ async function confirmUnpair(): Promise<void> {
       </li>
     </ul>
 
-    <ConfirmDialog
-      v-if="unpairing"
-      :message="t('unpairConfirm', { name: unpairing.name })"
-      :confirm-label="t('unpair')"
-      :busy="unpairBusy"
-      :error="unpairError ? errorText(unpairError) : null"
-      @confirm="confirmUnpair"
-      @cancel="unpairing = null"
-    />
+    <!-- At the page level: this card's backdrop blur would hold a fixed dialog inside it. -->
+    <Teleport to="body">
+      <ConfirmDialog
+        v-if="unpairing"
+        :message="t('unpairConfirm', { name: unpairing.name })"
+        :confirm-label="t('unpair')"
+        :busy="unpairBusy"
+        :error="unpairError ? errorText(unpairError) : null"
+        @confirm="confirmUnpair"
+        @cancel="unpairing = null"
+      />
+    </Teleport>
   </section>
 </template>
 

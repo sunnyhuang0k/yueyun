@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Yearly forecast: every period expected within a year, with confidence
-// and range, then how the forecast is made and the current trend.
+// Yearly forecast: the current cycle trend under the title, then every
+// period expected within a year, with confidence and range.
 import { computed } from 'vue';
 import { formatDay } from '../dates';
 import { confidenceName, daysText, lang, t, trendName } from '../i18n';
@@ -30,6 +30,9 @@ const retry = () => void store.load();
     <header class="screen-head">
       <h2 class="screen-title">{{ t('forecastTitle') }}</h2>
       <p class="screen-sub">{{ t('forecastSubtitle') }}</p>
+      <p v-if="stats" class="trend-line" data-test="trend">
+        <AppIcon name="trend" class="icon-s" />{{ t('trendLine', { trend: trendName(stats.trend) }) }}
+      </p>
     </header>
 
     <LoadState :loading="data.forecast.loading" :error="data.forecast.error" :ready="forecast !== null" @retry="retry">
@@ -77,17 +80,6 @@ const retry = () => void store.load();
             </li>
           </ol>
         </article>
-
-        <article v-if="stats" class="card rise" style="--i: 2" data-test="notes">
-          <h3 class="notes-title">{{ t('notesTitle') }}</h3>
-          <div class="notes">
-            <p class="notice notice-rose"><AppIcon name="info" />{{ t('noteMethod') }}</p>
-            <p class="notice notice-amber"><AppIcon name="alert" />{{ t('noteUncertain') }}</p>
-            <p class="notice notice-teal" data-test="trend">
-              <AppIcon name="trend" />{{ t('trendSentence', { trend: trendName(stats.trend) }) }}
-            </p>
-          </div>
-        </article>
       </template>
     </LoadState>
   </section>
@@ -99,10 +91,10 @@ const retry = () => void store.load();
   color: var(--on-accent);
 }
 
-.timeline { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.timeline { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 
 .item {
-  padding: var(--s-4);
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-3);
   border-radius: var(--r-m);
   background: var(--accent-wash);
   animation: rise var(--slow) var(--ease) both;
@@ -123,16 +115,16 @@ const retry = () => void store.load();
   align-self: start;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.625rem;
+  height: 1.625rem;
   border-radius: var(--r-full);
   background: linear-gradient(135deg, var(--menstruation), var(--accent));
   color: var(--on-accent);
-  font-size: var(--fs-s);
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
-.item-date { grid-area: date; color: var(--ink-strong); font-weight: 600; }
+.item-date { grid-area: date; color: var(--ink-strong); font-size: var(--fs-s); font-weight: 600; }
 
 .item-confidence { grid-area: confidence; }
 
@@ -141,13 +133,32 @@ const retry = () => void store.load();
 .faint { color: var(--faint); }
 
 .item-range {
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
   padding-top: var(--s-2);
   border-top: 1px solid var(--line-soft);
   color: var(--faint);
 }
 
-.notes-title { margin-bottom: var(--s-4); font-size: var(--fs-l); }
+/* The trend, one line under the subtitle: a teal-washed chip. */
+.trend-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-full);
+  background: var(--teal-wash);
+  color: var(--teal-ink);
+  font-size: var(--fs-xs-plus);
+  font-weight: 500;
+  animation: rise var(--slow) var(--ease) both;
+}
 
-.notes { display: flex; flex-direction: column; gap: var(--s-3); }
+.forecast .card { padding: var(--s-4); }
+
+.forecast .card-head { margin-bottom: var(--s-3); }
+
+.forecast .card-head h3 { font-size: var(--fs-m); }
+
+.forecast .chip-icon { width: 2rem; height: 2rem; }
 </style>

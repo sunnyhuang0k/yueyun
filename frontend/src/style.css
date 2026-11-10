@@ -88,6 +88,7 @@
   --font-display: 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Noto Sans Mono', 'DejaVu Sans Mono', Menlo, monospace;
   --fs-xs: 0.75rem;
+  --fs-xs-plus: 0.8125rem;
   --fs-s: 0.875rem;
   --fs-m: 1rem;
   --fs-l: 1.125rem;
@@ -210,7 +211,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .phase-ovulation { --phase: var(--ovulation); --phase-soft: var(--ovulation-soft); --phase-ink: var(--ovulation-ink); }
 .phase-luteal { --phase: var(--luteal); --phase-soft: var(--luteal-soft); --phase-ink: var(--luteal-ink); }
 
-.screen-title { font-size: var(--fs-2xl); }
+.screen-title { font-size: var(--fs-xl); }
 
 .screen-sub { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
 

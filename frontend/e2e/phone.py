@@ -43,7 +43,7 @@ TEXT = {
     "zh": {
         "todayEmpty": "还没有周期记录",
         "recordsEmpty": "还没有记录，点击上方按钮添加",
-        "forecastEmpty": "需要至少3条经期记录才能进行年度预测，请先在“记录”页添加更多数据",
+        "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先在“记录”页添加更多数据",
         "ongoing": "进行中",
         "ongoingMeta": "等待经期结束 · 点右侧「补填结束日期」",
         "period": "经期 {days}",
@@ -61,7 +61,7 @@ TEXT = {
         "about": "经期约 {days}，至 {date}",
         "confidence": {"high": "高置信度", "medium": "中置信度", "low": "低置信度"},
         "range": "可能范围：{a} - {b}",
-        "trend": "当前周期趋势：{t}，预测已纳入这一趋势",
+        "trend": "当前周期趋势：{t}",
         "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
         "importConfirm": "导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。",
         "imported": "已导入 {n} 条记录",
@@ -77,7 +77,7 @@ TEXT = {
     "en": {
         "todayEmpty": "No cycle records yet",
         "recordsEmpty": "No records yet — tap the button above to add one",
-        "forecastEmpty": "A yearly forecast needs at least 3 period records. Add more on the Records screen first",
+        "forecastEmpty": "A forecast needs at least 3 period records. Add more on the Records screen first",
         "ongoing": "ongoing",
         "ongoingMeta": "Waiting for the period to end · tap “Add end date”",
         "period": "Period {days}",
@@ -95,7 +95,7 @@ TEXT = {
         "about": "Period about {days}, until {date}",
         "confidence": {"high": "High confidence", "medium": "Medium confidence", "low": "Low confidence"},
         "range": "Possible range: {a} – {b}",
-        "trend": "Current cycle trend: {t}; the forecast takes it into account",
+        "trend": "Cycle trend: {t}",
         "trends": {
             "lengthening": "cycles are gradually getting longer",
             "shortening": "cycles are gradually getting shorter",
@@ -361,6 +361,15 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
     tx = TEXT[lang]
     forecast = server.get(f"api/forecast?today={today}")
     tab(page, "forecast")
+    # The trend: one line under the title (with statistics), no notes card.
+    expect(page.locator('[data-test="notes"]')).to_have_count(0)
+    trend = page.locator('[data-test="trend"]')
+    if forecast["stats"] is None:
+        expect(trend).to_have_count(0)
+    else:
+        expect(trend).to_have_count(1)
+        expect(page.locator('.screen-head [data-test="trend"]')).to_have_count(1)
+        equal(text_of(page, '[data-test="trend"]'), tx["trend"].format(t=tx["trends"][forecast["stats"]["trend"]]), "trend")
     predictions = forecast["predictions"]
     if predictions is None:
         expect(page.locator('[data-test="forecast-empty"]')).to_contain_text(tx["forecastEmpty"])
@@ -381,7 +390,6 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
         equal(get("prediction-range"),
               tx["range"].format(a=fmt(p["range-min"], lang, "short"), b=fmt(p["range-max"], lang, "short")),
               f"#{i} range")
-    equal(text_of(page, '[data-test="trend"]'), tx["trend"].format(t=tx["trends"][forecast["stats"]["trend"]]), "trend")
     return forecast
 
 
@@ -454,8 +462,11 @@ def run(shots: Path, headed: bool) -> None:
                 check_all(page, server, today, "zh")
                 shot(page, shots / "empty-records-zh.png")
 
-                # 2. Import the synthetic desktop file through the interface.
+                # 2. Import the synthetic desktop file through the interface (in Settings).
                 tab(page, "records")
+                expect(page.locator('[data-test="data"]')).to_have_count(0)  # not on Records any more
+                open_settings(page)
+                expect(page.locator('[data-test="data"]')).to_be_visible()
                 page.set_input_files('[data-test="import-file"]', str(bad_file))
                 expect(page.locator('[role="alertdialog"]')).to_be_visible()
                 page.click(".confirm-ok")
@@ -478,20 +489,20 @@ def run(shots: Path, headed: bool) -> None:
                 # 4. Language switch, persisted across a reload with the last tab
                 #    (Settings being open is not remembered).
                 set_lang(page, "en", "today")
-                expect(page.locator(".title")).to_have_text("Yueyun")
+                expect(page).to_have_title("Yueyun")
                 check_all(page, server, today, "en", shots)
                 open_settings(page)
                 page.reload()
                 expect(page.locator('[data-test="settings"]')).to_have_count(0)
                 expect(page.locator('[data-tab="forecast"]')).to_have_attribute("aria-current", "page")
-                expect(page.locator(".title")).to_have_text("Yueyun")
+                expect(page).to_have_title("Yueyun")
                 equal(page.evaluate("document.documentElement.lang"), "en", "html lang")
                 open_settings(page)
                 expect(page.locator('[data-lang="en"]')).to_have_attribute("aria-pressed", "true")
                 shot(page, shots / "settings-en.png")
                 page.click('[data-lang="zh"]')
                 expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
-                expect(page.locator(".title")).to_have_text("月韵")
+                expect(page).to_have_title("月韵")
 
                 # 5. Add: prefilled with today and the average period, saved as ongoing.
                 tab(page, "records")
@@ -563,8 +574,8 @@ def run(shots: Path, headed: bool) -> None:
                 equal(len(check_records(page, server, today, "zh")), 5, "records after delete")
                 check_today(page, server, today, "zh")
 
-                # 8. Export: a download named by the server, holding the records.
-                tab(page, "records")
+                # 8. Export (in Settings): a download named by the server, holding the records.
+                open_settings(page)
                 with page.expect_download() as download_info:
                     page.click('[data-test="export"]')
                 download = download_info.value

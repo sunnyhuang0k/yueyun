@@ -73,10 +73,6 @@ onBeforeUnmount(() => {
   <div class="app">
     <header class="top">
       <div class="top-inner">
-        <div class="brand">
-          <h1 class="title">{{ t('appName') }}</h1>
-          <p class="tagline">{{ t('appTagline') }}</p>
-        </div>
         <button
           type="button"
           class="menu"
@@ -118,29 +114,13 @@ onBeforeUnmount(() => {
 <style scoped>
 .app { min-height: 100dvh; }
 
+/* Only the menu button, at the top right: no title, to leave the room
+   to the content. */
 .top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding: calc(var(--s-3) + env(safe-area-inset-top)) var(--s-5) var(--s-3);
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--bar-glass);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
+  padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-4) 0;
 }
 
-.top-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-
-.title {
-  font-size: var(--fs-2xl);
-  letter-spacing: 0.08em;
-  background: linear-gradient(135deg, var(--title-from), var(--title-to));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.tagline { color: var(--muted); font-size: var(--fs-xs); letter-spacing: 0.04em; }
+.top-inner { display: flex; justify-content: flex-end; }
 
 .menu {
   display: grid;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Settings, opened by the header's menu button: this device, the paired
-// devices, pairing a new one, the relay servers, the language.
+// devices, pairing a new one, the relay servers, import and export of the
+// desktop app's data.json, the language.
 import { onBeforeUnmount, onMounted, reactive } from 'vue';
 import * as api from '../api';
 import { LANG_NAMES, LANGS, lang, setLang, t } from '../i18n';
@@ -8,6 +9,7 @@ import { fill, loaded, useStore, type Loaded } from '../state';
 import type { PairedDevice, Settings } from '../types';
 import AppIcon from './AppIcon.vue';
 import LoadState from './LoadState.vue';
+import SettingsData from './SettingsData.vue';
 import SettingsDevices from './SettingsDevices.vue';
 import SettingsPairing from './SettingsPairing.vue';
 import SettingsRelays from './SettingsRelays.vue';
@@ -91,7 +93,10 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       </div>
     </LoadState>
 
-    <section class="card lang-card rise" style="--i: 4" data-test="language">
+    <!-- The records file needs no settings: shown even when they fail to load. -->
+    <SettingsData class="after-stack" />
+
+    <section class="card lang-card after-stack rise" style="--i: 5" data-test="language">
       <div class="card-head">
         <span class="chip-icon tint-emerald"><AppIcon name="language" /></span>
         <h3>{{ t('language') }}</h3>
@@ -113,7 +118,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 </template>
 
 <style scoped>
-.lang-card { margin-top: var(--s-4); }
+.after-stack { margin-top: var(--s-4); }
 
 .lang-card .card-head { margin-bottom: 0; }
 

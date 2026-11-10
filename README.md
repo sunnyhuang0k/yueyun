@@ -1,12 +1,15 @@
 # Yueyun-ng (月韵)
 
 A private perimenopause cycle tracker for the phone: record periods, see
-where you are in your cycle today, and the forecast for the coming year.
-All data stays on the device.
+where you are in your cycle today, and the forecast of the next periods.
+The records stay on your devices; paired devices sync with each other
+directly (like Syncthing) while the app is open on both.
 
 Screens: **Today** (cycle day, phase, advice, next period),
-**Records** (add, edit, delete periods; import/export),
-**Yearly forecast**.  Interface in Chinese and English.
+**Records** (add, edit, delete periods), **Forecast**, and **Settings**
+(this device, paired devices and pairing by QR code, relay servers,
+import/export of the desktop app's `data.json`, language).  Interface in
+Chinese and English.
 
 ## Usage
 

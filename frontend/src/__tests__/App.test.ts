@@ -275,7 +275,7 @@ describe('no data', () => {
     await tabTo(w, 'records');
     expect(w.get('[data-test="records-empty"]').text()).toContain('还没有记录，点击上方按钮添加');
     await tabTo(w, 'forecast');
-    expect(w.get('[data-test="forecast-empty"]').text()).toContain('需要至少3条经期记录才能进行年度预测');
+    expect(w.get('[data-test="forecast-empty"]').text()).toContain('需要至少3条经期记录才能进行经期预测');
     expect(localStorage.getItem('yueyun.tab')).toBe('forecast');
   });
 
@@ -674,16 +674,144 @@ describe('Forecast', () => {
     expect(items.map((i) => i.get('[data-test="prediction-confidence"]').text())).toEqual(['高置信度', '中置信度', '低置信度']);
     expect(items[0].get('[data-test="prediction-cycle"]').text()).toBe('周期 31 天');
     expect(items[0].get('[data-test="prediction-range"]').text()).toBe('可能范围：10月29日 - 11月3日');
-    expect(w.get('[data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长，预测已纳入这一趋势');
+    // The trend: one line in the screen header, no notes card.
+    expect(w.find('[data-test="notes"]').exists()).toBe(false);
+    expect(w.findAll('[data-test="trend"]')).toHaveLength(1);
+    expect(w.get('.screen-head [data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长');
     await toggleSettings(w);
     await w.get('[data-lang="en"]').trigger('click');
     await toggleSettings(w);
     expect(w.get('[data-tab="forecast"]').attributes('aria-current')).toBe('page');
     expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31, 2026');
-    expect(w.get('[data-test="trend"]').text()).toBe(
-      'Current cycle trend: cycles are gradually getting longer; the forecast takes it into account',
-    );
+    expect(w.get('.screen-head [data-test="trend"]').text()).toBe('Cycle trend: cycles are gradually getting longer');
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
+  });
+
+  it('shows no trend line without statistics', async () => {
+    fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
+    localStorage.setItem('yueyun.tab', 'forecast');
+    const w = await mountApp();
+    expect(w.find('[data-test="forecast-empty"]').exists()).toBe(true);
+    expect(w.find('[data-test="trend"]').exists()).toBe(false);
+    expect(w.find('[data-test="notes"]').exists()).toBe(false);
+  });
+});
+
+describe('Import and export in Settings', () => {
+  const DESKTOP_NAME = 'data.json';
+  const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+  async function openData(overrides: Record<string, () => Response | Promise<Response>> = {}) {
+    const server = fakeServer(
+      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST },
+      overrides,
+    );
+    localStorage.setItem('yueyun.tab', 'records');
+    const w = await mountApp();
+    return { w, ...server };
+  }
+
+  /** Choose `text` as the file of the hidden input, as the picker would (jsdom's File has no text()). */
+  async function chooseFile(w: VueWrapper, text: string): Promise<void> {
+    const input = w.get('[data-test="import-file"]');
+    const file = { name: DESKTOP_NAME, text: () => Promise.resolve(text) };
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
+    await input.trigger('change');
+    await flushPromises();
+  }
+
+  it('is in Settings, not on Records', async () => {
+    const { w } = await openData();
+    expect(w.findAll('[data-test="record"]')).toHaveLength(3);
+    expect(w.find('[data-test="data"]').exists()).toBe(false);
+    expect(w.find('[data-test="import-file"]').exists()).toBe(false);
+    await toggleSettings(w);
+    const card = w.get('[data-test="data"]');
+    expect(card.text()).toContain('导入与导出');
+    expect(card.text()).toContain('与桌面版月韵的 data.json 文件互通。');
+    // After the relay servers, before the language.
+    const order = w.findAll('[data-test="relays"], [data-test="data"], [data-test="language"]').map((e) => e.attributes('data-test'));
+    expect(order).toEqual(['relays', 'data', 'language']);
+  });
+
+  it('exports the records as the file the server names', async () => {
+    fakeTimers(); // the object URL is revoked by a timer, after the test
+    // jsdom has no object URLs and does not download: record the link clicked.
+    const original = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { value: () => 'blob:yueyun', configurable: true });
+    const clicked: string[] = [];
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download);
+    });
+    try {
+      const today = todayLocal();
+      const { w, calls } = await openData({
+        [`GET api/export?today=${today}`]: () =>
+          new Response('{"cycles":[]}', { headers: { 'Content-Disposition': `attachment; filename="yueyun-${today}.json"` } }),
+      });
+      await toggleSettings(w);
+      await w.get('[data-test="export"]').trigger('click');
+      await flushPromises();
+      expect(calls.some((c) => c.url === `api/export?today=${today}`)).toBe(true);
+      expect(clicked).toEqual([`yueyun-${today}.json`]);
+      expect(w.get('[data-test="data-note"]').text()).toBe(`已导出 yueyun-${today}.json`);
+      expect(w.find('[data-test="data-error"]').exists()).toBe(false);
+    } finally {
+      anchorClick.mockRestore();
+      if (original) Object.defineProperty(URL, 'createObjectURL', original);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
+  });
+
+  it('shows why an export failed', async () => {
+    const { w } = await openData({ [`GET api/export?today=${todayLocal()}`]: () => new Response('disk full', { status: 500 }) });
+    await toggleSettings(w);
+    await w.get('[data-test="export"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="data-error"]').text()).toBe('disk full');
+    expect(w.find('[data-test="data-note"]').exists()).toBe(false);
+  });
+
+  it('imports a desktop file after confirming the replacement of the current records', async () => {
+    const imported = recordsOf(CYCLES.slice(0, 2));
+    let refuse = true;
+    const { w, calls } = await openData({
+      'POST api/import': () =>
+        refuse
+          ? new Response('unknown field `secret`', { status: 400 })
+          : new Response(JSON.stringify({ imported: 2, records: imported })),
+    });
+    await toggleSettings(w);
+    await chooseFile(w, '{"cycles":[],"secret":true}');
+    expect(dialog()?.querySelector('.confirm-message')?.textContent).toBe(
+      '导入「data.json」会用文件中的记录替换当前全部 3 条记录，此操作无法撤销。',
+    );
+    expect(dialog()?.querySelector('.confirm-ok')?.textContent?.trim()).toBe('替换并导入');
+
+    // Refused: the dialog stays, with the server's reason.
+    dialog()?.querySelector<HTMLButtonElement>('.confirm-ok')?.click();
+    await flushPromises();
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('导入失败：unknown field `secret`');
+    expect(calls.filter((c) => c.method === 'POST' && c.url === 'api/import')).toHaveLength(1);
+
+    // Cancelled: nothing more is sent.
+    dialog()?.querySelector<HTMLButtonElement>('.confirm-actions .btn:not(.confirm-ok)')?.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
+
+    refuse = false;
+    await chooseFile(w, '{"cycles":[]}');
+    dialog()?.querySelector<HTMLButtonElement>('.confirm-ok')?.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
+    expect(w.get('[data-test="data-note"]').text()).toBe('已导入 2 条记录');
+    const posted = calls.filter((c) => c.method === 'POST' && c.url === 'api/import');
+    expect(posted).toHaveLength(2);
+    expect(posted[1].body).toEqual({ cycles: [] });
+
+    // The new records are those shown on Records.
+    await tabTo(w, 'records');
+    expect(w.findAll('[data-test="record"]')).toHaveLength(2);
   });
 });
 
@@ -740,7 +868,7 @@ describe('Settings', () => {
     await w.get('[data-lang="en"]').trigger('click');
     expect(w.get('[data-lang="en"]').attributes('aria-pressed')).toBe('true');
     expect(w.get('.screen-title').text()).toBe('Settings');
-    expect(w.get('.title').text()).toBe('Yueyun');
+    expect(document.title).toBe('Yueyun');
     expect(w.get('[data-test="menu"]').attributes('aria-label')).toBe('Settings');
     expect(w.get('[data-test="devices-empty"]').text()).toBe('No paired device yet');
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
@@ -864,17 +992,20 @@ describe('Settings', () => {
     const { calls } = fakeServer(base({ devices: [{ ...LAPTOP, 'last-seen': null, error: null }] }));
     const w = await mountApp();
     await toggleSettings(w);
+    // The dialog is at the page level (Teleport), outside the app's own tree.
+    const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
     await click(w, 'device-unpair');
-    expect(w.get('[role="alertdialog"]').text()).toContain('取消与「Laptop」的配对？');
-    await w.get('[role="alertdialog"] .btn:not(.confirm-ok)').trigger('click');
-    expect(w.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(dialog()?.textContent).toContain('取消与「Laptop」的配对？');
+    dialog()?.querySelector<HTMLButtonElement>('.btn:not(.confirm-ok)')?.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 
     await click(w, 'device-unpair');
-    await w.get('.confirm-ok').trigger('click');
+    dialog()?.querySelector<HTMLButtonElement>('.confirm-ok')?.click();
     await flushPromises();
     expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: `api/devices/${LAPTOP.id}`, body: undefined }]);
-    expect(w.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(dialog()).toBeNull();
     expect(w.findAll('[data-test="device"]')).toHaveLength(0);
     expect(w.find('[data-test="devices-empty"]').exists()).toBe(true);
   });
