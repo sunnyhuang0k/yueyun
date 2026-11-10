@@ -60,8 +60,11 @@ android {
         }
         getByName("release") {
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // No R8 shrinking/obfuscation: it broke the camera of the barcode
+            // scanner plugin (CameraX / ML Kit), crashing on scan.  The Java
+            // part is small; the size is the Rust library.
             optimization {
-               enable = true
+               enable = false
             }
             proguardFiles(
                 *fileTree(".") {
