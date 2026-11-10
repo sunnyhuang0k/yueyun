@@ -7,6 +7,7 @@
 //!
 //! | Method | Path | Request JSON | Response JSON (example) |
 //! |---|---|---|---|
+//! | GET | `api/revision` | – | `{"revision":"8301…-12"}`: changes whenever the records change (also by sync) |
 //! | GET | `api/records` | – | `{"age":44,"cycles":[{"id":1,"start":"2026-11-05","end":"2026-11-10","length":6}]}` |
 //! | POST | `api/cycles` | `{"start":"2026-11-05","end":null}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | PUT | `api/cycles/{id}` | `{"start":"2026-11-05","end":"2026-11-10"}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
@@ -52,6 +53,8 @@ pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
 struct AppState {
     app: Arc<App>,
     phases: Arc<Phases>,
+    /// Tells this run of the app from earlier ones.
+    boot: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -143,9 +146,11 @@ pub fn router(app: Arc<App>) -> Result<Router, String> {
     let state = AppState {
         app,
         phases: Arc::new(Phases::load()?),
+        boot: rand::random(),
     };
     Ok(Router::new()
         .route("/api/records", get(get_records))
+        .route("/api/revision", get(get_revision))
         .route("/api/cycles", post(add_cycle))
         .route("/api/cycles/{id}", put(update_cycle).delete(delete_cycle))
         .route("/api/today", get(get_today))
@@ -258,6 +263,20 @@ impl From<Mutation> for ApiMutation {
 
 async fn get_records(State(state): State<AppState>) -> Json<ApiRecords> {
     Json(ApiRecords::from(&state.app.store.records()))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct Revision {
+    revision: String,
+}
+
+/// Changes as the records change (here or by sync); differs after a
+/// restart of the app.
+async fn get_revision(State(state): State<AppState>) -> Json<Revision> {
+    Json(Revision {
+        revision: format!("{}-{}", state.boot, state.app.store.revision()),
+    })
 }
 
 async fn add_cycle(

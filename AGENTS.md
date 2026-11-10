@@ -25,8 +25,10 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
   - `sync/` — sync with the paired devices (`peers.yaml`) over iroh,
     protocol `yueyun/sync/1`: one exchange = send our replica, the other
     merges and answers with the result, we merge.  Like Syncthing: no
-    background service; while the app runs it syncs with the peers it can
-    reach.  Unpaired devices are refused.
+    background service; while the app runs, every change is pushed to
+    the peers at once, unreachable ones are retried with backoff, and the
+    page reloads when `api/revision` changes.  Unpaired devices are
+    refused.
   - `sync/pairing.rs` — pairing: a one-time code (QR / text, 10 min:
     address + token), protocol `yueyun/pair/1`, the inviting user
     accepts; then both list each other in `peers.yaml`.

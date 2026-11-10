@@ -16,7 +16,7 @@ use yueyun_ng::sync::{Network, Syncer, ALPN};
 use yueyun_ng::version::DeviceId;
 
 struct Node {
-    _dir: tempfile::TempDir,
+    _dir: Arc<tempfile::TempDir>,
     id: DeviceId,
     store: Arc<Store>,
     peers: Arc<Peers>,
@@ -25,7 +25,11 @@ struct Node {
 
 impl Node {
     async fn new() -> Self {
-        let dir = tempfile::tempdir().expect("temporary directory");
+        Self::in_dir(Arc::new(tempfile::tempdir().expect("temporary directory"))).await
+    }
+
+    /// The device whose files are in `dir` (again, after a restart).
+    async fn in_dir(dir: Arc<tempfile::TempDir>) -> Self {
         let device = Device::open(dir.path()).expect("device");
         let store = Arc::new(Store::open(dir.path(), device.id()).expect("store"));
         let peers = Arc::new(Peers::open(dir.path()).expect("peers"));
@@ -322,4 +326,53 @@ async fn one_device_asks_at_a_time_and_cancelling_refuses_it() {
         }
     );
     assert!(a.peers.list().is_empty());
+}
+
+/// Wait until `check` holds, at most `seconds`.
+async fn eventually(seconds: u64, what: &str, check: impl Fn() -> bool) {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    while !check() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "not within {seconds}s: {what}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn changes_travel_as_they_happen() {
+    let (a, b) = pair().await;
+    tokio::spawn(Arc::clone(&a.syncer).run());
+    tokio::spawn(Arc::clone(&b.syncer).run());
+    let id = a.add("2026-03-01", None);
+    eventually(10, "the new cycle on B", || starts(&b.store).len() == 1).await;
+    b.store
+        .update(id, cycle("2026-03-01", Some("2026-03-05")))
+        .expect("end on b");
+    let ended = vec![(day("2026-03-01"), Some(day("2026-03-05")))];
+    eventually(10, "the end date on A", || starts(&a.store) == ended).await;
+    a.store.delete(id).expect("delete on a");
+    eventually(10, "the deletion on B", || starts(&b.store).is_empty()).await;
+    assert_eq!(a.store.replica(), b.store.replica());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_was_off_gets_the_changes_when_back() {
+    let (a, b) = pair().await;
+    let b_dir = Arc::clone(&b._dir);
+    b.syncer.shutdown().await;
+    drop(b);
+    tokio::spawn(Arc::clone(&a.syncer).run());
+    // Changed while B is off: the first attempt fails, A tries again later.
+    a.add("2026-04-01", None);
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let back = Node::in_dir(b_dir).await;
+    assert!(starts(&back.store).is_empty(), "B missed the change");
+    a.syncer.learn_address(back.addr());
+    // A's attempt at the old address times out (10 s), the retry comes 5 s later.
+    eventually(30, "A's retry reaching B", || {
+        starts(&back.store).len() == 1
+    })
+    .await;
 }

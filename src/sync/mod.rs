@@ -20,6 +20,8 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use tokio::time::Instant;
+
 use iroh::address_lookup::MemoryLookup;
 use iroh::endpoint::{presets, Connection, ConnectionError, VarInt};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
@@ -37,7 +39,18 @@ use peers::Peers;
 pub const ALPN: &[u8] = b"yueyun/sync/1";
 /// Far more than years of records (a cycle is about 300 bytes).
 const MAX_RECORDS_BYTES: usize = 4 * 1024 * 1024;
+/// Reaching a device that is off fails only by waiting: not too long, as
+/// the next attempt waits for this one.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(30);
+/// A device that could not be reached is tried again after this, then
+/// twice as long each time, up to `LAST_RETRY`.
+const FIRST_RETRY: Duration = Duration::from_secs(5);
+const LAST_RETRY: Duration = Duration::from_secs(2 * 60);
+/// Devices in sync are checked again after this, changes or not.
+const CHECK_AGAIN: Duration = Duration::from_secs(5 * 60);
+/// The sync loop looks for new paired devices this often.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 /// Why a connection was closed, sent to the other device.
 const DONE: u32 = 0;
@@ -65,6 +78,68 @@ pub struct PeerStatus {
     pub last_seen: Option<i64>,
     /// Why the last attempt failed, if it did (since the app started).
     pub error: Option<String>,
+}
+
+/// When to sync next with one paired device.
+struct Plan {
+    next: Instant,
+    /// Since the last success; None after a success.
+    retry: Option<Duration>,
+    running: bool,
+    /// The records changed during the running exchange: go again after.
+    again: bool,
+}
+
+impl Plan {
+    fn due(now: Instant) -> Self {
+        Self {
+            next: now,
+            retry: None,
+            running: false,
+            again: false,
+        }
+    }
+
+    fn changed(&mut self, now: Instant) {
+        if self.running {
+            self.again = true;
+        } else {
+            self.next = now;
+        }
+    }
+
+    fn finished(&mut self, peer: &peers::Peer, result: &Result<bool, String>, now: Instant) {
+        self.running = false;
+        let who = format!("{} ({})", peer.name, peer.id.short());
+        match result {
+            Ok(changed) => {
+                if self.retry.is_some() {
+                    log::info!("{who} reached again");
+                }
+                if *changed {
+                    log::info!("synced with {who}: records updated");
+                }
+                self.retry = None;
+                self.next = now + CHECK_AGAIN;
+            }
+            Err(error) => {
+                let retry = self
+                    .retry
+                    .map_or(FIRST_RETRY, |retry| (retry * 2).min(LAST_RETRY));
+                if self.retry.is_none() {
+                    log::warn!("cannot sync with {who}: {error}");
+                } else {
+                    log::debug!("cannot sync with {who}: {error}");
+                }
+                self.retry = Some(retry);
+                self.next = now + retry;
+            }
+        }
+        if self.again {
+            self.again = false;
+            self.next = now;
+        }
+    }
 }
 
 fn now() -> i64 {
@@ -141,6 +216,13 @@ impl Syncer {
 
     pub fn endpoint(&self) -> &Endpoint {
         self.router.endpoint()
+    }
+
+    /// Stop answering and close the endpoint.
+    pub async fn shutdown(&self) {
+        if let Err(error) = self.router.shutdown().await {
+            log::error!("sync shutdown: {error}");
+        }
     }
 
     /// Remember where a device can be reached (from a pairing code).
@@ -233,10 +315,9 @@ impl Syncer {
     }
 
     async fn exchange(&self, peer: iroh::PublicKey) -> Result<bool, String> {
-        let conn = self
-            .endpoint()
-            .connect(peer, ALPN)
+        let conn = tokio::time::timeout(CONNECT_TIMEOUT, self.endpoint().connect(peer, ALPN))
             .await
+            .map_err(|_| format!("not reached within {}s", CONNECT_TIMEOUT.as_secs()))?
             .map_err(|error| format!("cannot connect: {error}"))?;
         let (mut send, mut recv) = conn
             .open_bi()
@@ -259,14 +340,58 @@ impl Syncer {
         Ok(changed)
     }
 
-    /// One exchange with every paired device, one after the other.
-    pub async fn sync_all(&self) {
-        for peer in self.peers.list() {
-            let who = format!("{} ({})", peer.name, peer.id.short());
-            match self.sync_with(&peer.id).await {
-                Ok(true) => log::info!("synced with {who}: records updated"),
-                Ok(false) => log::info!("synced with {who}: nothing new"),
-                Err(error) => log::warn!("cannot sync with {who}: {error}"),
+    /// Keep the paired devices up to date while the app runs: every change
+    /// of the records (here, or merged from another device) is sent to
+    /// all of them at once; a device that cannot be reached is tried again
+    /// later and later (it may be off); the others are checked from time to
+    /// time anyway.
+    pub async fn run(self: Arc<Self>) {
+        let mut changes = self.store.subscribe();
+        changes.mark_unchanged();
+        let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
+        let mut plans: HashMap<DeviceId, Plan> = HashMap::new();
+        loop {
+            let now = Instant::now();
+            let peers = self.peers.list();
+            plans.retain(|id, _| peers.iter().any(|peer| &peer.id == id));
+            for peer in peers {
+                let plan = plans
+                    .entry(peer.id.clone())
+                    .or_insert_with(|| Plan::due(now));
+                if plan.running || plan.next > now {
+                    continue;
+                }
+                plan.running = true;
+                plan.again = false;
+                let (syncer, done) = (Arc::clone(&self), done.clone());
+                tokio::spawn(async move {
+                    let result = syncer.sync_with(&peer.id).await;
+                    // The loop outlives every attempt it starts.
+                    let _ = done.send((peer, result));
+                });
+            }
+            let wake = plans
+                .values()
+                .filter(|plan| !plan.running)
+                .map(|plan| plan.next)
+                .min()
+                .unwrap_or(now + LOOK_AGAIN)
+                .min(now + LOOK_AGAIN);
+            tokio::select! {
+                changed = changes.changed() => {
+                    if changed.is_err() {
+                        return;
+                    }
+                    for plan in plans.values_mut() {
+                        plan.changed(Instant::now());
+                    }
+                }
+                Some((peer, result)) = finished.recv() => {
+                    if let Some(plan) = plans.get_mut(&peer.id) {
+                        plan.finished(&peer, &result, Instant::now());
+                    }
+                }
+                () = tokio::time::sleep_until(wake) => {}
             }
         }
     }
@@ -392,15 +517,11 @@ impl ProtocolHandler for Exchange {
             .await
             .map_err(AcceptError::from_err)?;
         send.finish()?;
-        log::info!(
-            "sync from {}: {}",
-            peer.short(),
-            if changed {
-                "records updated"
-            } else {
-                "nothing new"
-            }
-        );
+        if changed {
+            log::info!("sync from {}: records updated", peer.short());
+        } else {
+            log::debug!("sync from {}: nothing new", peer.short());
+        }
         conn.closed().await;
         Ok(())
     }

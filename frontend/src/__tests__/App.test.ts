@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import App from '../App.vue';
 import { todayLocal } from '../dates';
 import { setLang } from '../i18n';
+import { FOLLOW_MS } from '../state';
 import type {
   CurrentPhase,
   Cycle,
@@ -192,6 +193,10 @@ async function mountApp(): Promise<VueWrapper> {
   return wrapper;
 }
 
+/** Timers under test control; promises (flushPromises) keep running. */
+const fakeTimers = () =>
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+
 const tabTo = async (w: VueWrapper, tab: string) => {
   await w.get(`[data-tab="${tab}"]`).trigger('click');
   await flushPromises();
@@ -254,6 +259,33 @@ describe('no data', () => {
     expect(w.get('[data-test="record-range"]').text()).toContain('进行中');
     // Today and the forecast were fetched again after the change.
     expect(calls.filter((c) => c.url.startsWith('api/today?')).length).toBe(2);
+  });
+});
+
+describe('Sync', () => {
+  it('shows records changed on another device', async () => {
+    fakeTimers();
+    let revision = 'boot-1';
+    const { state, calls } = fakeServer(
+      { records: { age: 44, cycles: [] }, today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
+      { 'GET api/revision': () => new Response(JSON.stringify({ revision })) },
+    );
+    const w = await mountApp();
+    await tabTo(w, 'records');
+    expect(w.findAll('[data-test="record"]')).toHaveLength(0);
+    const fetches = () => calls.filter((c) => c.url === 'api/records').length;
+    const before = fetches();
+    await vi.advanceTimersByTimeAsync(FOLLOW_MS);
+    await flushPromises();
+    expect(fetches()).toBe(before); // same revision, nothing fetched
+    state.records = { age: 44, cycles: CYCLES };
+    revision = 'boot-2';
+    await vi.advanceTimersByTimeAsync(FOLLOW_MS);
+    await flushPromises();
+    expect(w.findAll('[data-test="record"]')).toHaveLength(3);
+    w.unmount();
+    wrapper = null;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -485,7 +517,6 @@ describe('Settings', () => {
   });
   const recordLoads = (calls: Call[]) => calls.filter((c) => c.method === 'GET' && c.url === 'api/records').length;
   /** Timers the tests drive; promises (flushPromises) keep running for real. */
-  const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
 
   it('opens from the menu in place of the tab, and a tab leaves it', async () => {
     fakeServer(base());
@@ -786,15 +817,15 @@ describe('Settings', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true });
     try {
       const w = await mountApp();
-      expect(vi.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(1); // following the records
       await toggleSettings(w);
       await click(w, 'show-code');
       await click(w, 'copy-code');
       expect(w.get('[data-test="copy-feedback"]').text()).toBe('已复制');
       // The refresh of the lists, the clock of "last synced", the poll, the "copied" feedback.
-      expect(vi.getTimerCount()).toBe(4);
+      expect(vi.getTimerCount()).toBe(5);
       await toggleSettings(w);
-      expect(vi.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(1);
     } finally {
       Reflect.deleteProperty(navigator, 'clipboard');
     }

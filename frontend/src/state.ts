@@ -17,6 +17,9 @@ export interface Loaded<T> {
 
 export const loaded = <T>(): Loaded<T> => ({ value: null, loading: false, error: null });
 
+/** How often the page asks whether the records changed (by sync). */
+export const FOLLOW_MS = 3000;
+
 export interface AppData {
   /** The phone's local day, `YYYY-MM-DD`, sent to every dated request. */
   today: string;
@@ -98,7 +101,55 @@ export function createStore(now: () => Date = () => new Date()) {
 
   const exportFile = () => api.exportDesktop(data.today);
 
-  return { data, load, refreshDay, add, update, remove, importFile, exportFile };
+  /**
+   * Records also change by sync with another device: while the page is
+   * shown, ask every few seconds whether they changed, and if so fetch
+   * them again, quietly (what is shown stays until the new data is here;
+   * a failed check is tried again at the next one).
+   */
+  let revision: string | null = null;
+  let following: ReturnType<typeof setInterval> | undefined;
+
+  async function checkRevision(): Promise<void> {
+    if (document.visibilityState !== 'visible') return;
+    let current: string;
+    try {
+      current = (await api.fetchRevision()).revision;
+    } catch {
+      return; // Tried again at the next check.
+    }
+    const first = revision === null;
+    if (current === revision) return;
+    revision = current;
+    if (first) return;
+    try {
+      const [records, todayInfo, forecast] = await Promise.all([
+        api.fetchRecords(),
+        api.fetchToday(data.today),
+        api.fetchForecast(data.today),
+      ]);
+      data.records.value = records;
+      data.todayInfo.value = todayInfo;
+      data.forecast.value = forecast;
+    } catch {
+      revision = null; // Not taken in: fetch again at the next check.
+    }
+  }
+
+  /** Load everything, then follow changes (the revision is taken first, so none is missed in between). */
+  async function start(): Promise<void> {
+    stopFollowing();
+    await checkRevision();
+    following = setInterval(() => void checkRevision(), FOLLOW_MS);
+    await load();
+  }
+
+  function stopFollowing(): void {
+    clearInterval(following);
+    following = undefined;
+  }
+
+  return { data, load, refreshDay, add, update, remove, importFile, exportFile, start, stopFollowing, checkRevision };
 }
 
 export type Store = ReturnType<typeof createStore>;

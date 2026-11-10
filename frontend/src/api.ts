@@ -50,6 +50,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 const day = (today: string): string => `today=${encodeURIComponent(today)}`;
 
 export const fetchRecords = (): Promise<Records> => request('GET', 'api/records');
+/** Changes whenever the records change, here or by sync with another device. */
+export const fetchRevision = (): Promise<{ revision: string }> => request('GET', 'api/revision');
 export const fetchPhases = (): Promise<Phases> => request('GET', 'api/phases');
 /** Statistics, next period and current phase as of `today` (the phone's local day). */
 export const fetchToday = (today: string): Promise<TodayInfo> => request('GET', `api/today?${day(today)}`);

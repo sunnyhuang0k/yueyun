@@ -54,14 +54,19 @@ function addFromToday(): void {
 }
 
 const onVisible = (): void => {
-  if (document.visibilityState === 'visible') void store.refreshDay();
+  if (document.visibilityState !== 'visible') return;
+  void store.refreshDay();
+  void store.checkRevision();
 };
 
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisible);
-  void store.load();
+  void store.start();
 });
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible);
+  store.stopFollowing();
+});
 </script>
 
 <template>

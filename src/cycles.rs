@@ -123,6 +123,9 @@ pub struct Store {
     dir: PathBuf,
     device: DeviceId,
     replica: Mutex<Replica>,
+    /// Bumped on every change of the records, local or merged: the sync
+    /// sends changes as they happen, the interface reloads.
+    revision: tokio::sync::watch::Sender<u64>,
 }
 
 /// Largest id a JavaScript number holds exactly (the frontend and the
@@ -154,6 +157,7 @@ impl Store {
             dir: dir.to_path_buf(),
             device,
             replica: Mutex::new(replica.clone()),
+            revision: tokio::sync::watch::Sender::new(0),
         };
         if path.exists() && replica.is_legacy() {
             replica.adopt(&store.device, now());
@@ -189,9 +193,26 @@ impl Store {
         let mut next = current.clone();
         let value = change(&mut next, &self.device, now())?;
         next.validate().map_err(StoreError::Invalid)?;
-        self.write(&next)?;
-        *current = next;
+        if next != *current {
+            self.write(&next)?;
+            *current = next;
+            self.changed();
+        }
         Ok((value, current.records()))
+    }
+
+    fn changed(&self) {
+        self.revision.send_modify(|revision| *revision += 1);
+    }
+
+    /// How many times the records changed since the app started.
+    pub fn revision(&self) -> u64 {
+        *self.revision.borrow()
+    }
+
+    /// Told of every change of the records.
+    pub fn subscribe(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.revision.subscribe()
     }
 
     pub fn add(&self, new: NewCycle) -> StoreResult<Mutation> {
@@ -272,6 +293,7 @@ impl Store {
         }
         self.write(&next)?;
         *current = next;
+        self.changed();
         Ok(true)
     }
 
@@ -433,8 +455,10 @@ mod tests {
             !replica.age_version.is_empty(),
             "an imported age is a version"
         );
+        let revision = store.revision();
         store.replace(imported).expect("again");
         assert_eq!(store.replica(), replica);
+        assert_eq!(store.revision(), revision);
     }
 
     #[test]
@@ -450,7 +474,9 @@ mod tests {
         b.add(new("2026-02-01", None)).expect("add on b");
         assert!(b.merge(&a.replica()).expect("merge into b"));
         assert!(a.merge(&b.replica()).expect("merge into a"));
+        let revision = a.revision();
         assert!(!a.merge(&b.replica()).expect("again"));
+        assert_eq!(a.revision(), revision, "no change, no new revision");
         assert_eq!(a.records(), b.records());
         assert_eq!(a.records().cycles.len(), 2);
         let reopened = Store::open(dir_b.path(), test_device('b')).expect("reopen");

@@ -105,7 +105,7 @@ impl App {
                     log::warn!("no relay reached within {}s", ONLINE_WAIT.as_secs());
                 }
             }
-            syncer.sync_all().await;
+            syncer.run().await;
         });
     }
 
