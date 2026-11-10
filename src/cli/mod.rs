@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use clap::Parser;
 
-use crate::{cycles::Store, server};
+use crate::{cycles::Store, device::Device, server};
 
 pub fn run() -> Result<(), String> {
     let cli = def::Args::parse();
@@ -19,7 +19,8 @@ pub fn run() -> Result<(), String> {
         colored::control::set_override(false);
     }
     let _log = log::setup(&cli.logging)?;
-    let store = Store::open(&cli.data_dir)?;
+    let device = Device::open(&cli.data_dir)?;
+    let store = Store::open(&cli.data_dir, device.id())?;
     ::log::info!(
         "loaded {} cycles from {}",
         store.records().cycles.len(),

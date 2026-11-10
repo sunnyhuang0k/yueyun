@@ -9,6 +9,7 @@ use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use yueyun_ng::cycles::Store;
+use yueyun_ng::device::Device;
 use yueyun_ng::server::router;
 
 struct App {
@@ -19,7 +20,8 @@ struct App {
 impl App {
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
-        let store = Store::open(dir.path()).expect("store");
+        let device = Device::open(dir.path()).expect("device");
+        let store = Store::open(dir.path(), device.id()).expect("store");
         let router = router(Arc::new(store)).expect("router");
         Self { dir, router }
     }

@@ -19,6 +19,8 @@ clap = { version = "4", features = ["derive"] }
 colored = "2"
 kal-log = "0.1"
 log = "0.4"
+iroh = "1.4"
+rand = "0.10"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

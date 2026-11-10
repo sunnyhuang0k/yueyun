@@ -8,9 +8,19 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
 ## Architecture
 
 - `src/` — Rust backend (axum).
-  - `cycles.rs` — the cycle model (start date, optional end date) and
-    the user's record file; every change is applied to a copy,
-    validated whole, written atomically.
+  - `cycles.rs` — the cycle model (start date, optional end date), the
+    records the user sees, and the store of the user's record file;
+    every change is applied to a copy, validated whole, written
+    atomically.
+  - `replica.rs` / `version.rs` — the stored form, made for sync between
+    devices: every cycle with a version vector + stamp, deletions kept as
+    tombstones, merge (causal first, then newest wins; the losing version
+    of concurrent edits kept as a local conflict note; two live cycles on
+    the same day: the newest shown, the other hidden).  Merge must stay
+    commutative, idempotent and convergent (randomized test).
+  - `device.rs` — this device's identity: an iroh secret key
+    (`device.key` in the data directory); its public key names the
+    device in versions.
   - `stats.rs` / `forecast.rs` / `phase.rs` — cycle statistics,
     next-period and yearly predictions, current phase.  PORTED UNCHANGED
     from the desktop app's `app_compiled.js` (`calculateStats`,

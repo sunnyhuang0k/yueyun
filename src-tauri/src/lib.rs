@@ -7,7 +7,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-use yueyun_ng::{cycles::Store, server};
+use yueyun_ng::{cycles::Store, device::Device, server};
 
 const MAIN_WINDOW: &str = "main";
 
@@ -17,7 +17,8 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            let store = Store::open(&data_dir)?;
+            let device = Device::open(&data_dir)?;
+            let store = Store::open(&data_dir, device.id())?;
             log::info!(
                 "loaded {} cycles from {}",
                 store.records().cycles.len(),

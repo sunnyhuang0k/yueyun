@@ -1,4 +1,9 @@
-//! Cycle records and their atomic YAML store.
+//! Cycle records and their store.
+//!
+//! `Records` is what the user sees: the live cycles, newest first.  The
+//! store keeps the device's `Replica` (versions, deletions, conflict
+//! notes) in `records.yaml`; every change is applied to a copy, validated
+//! whole, written atomically, then kept.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -8,8 +13,12 @@ use std::sync::Mutex;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
+use crate::replica::{Entry, Replica};
+use crate::version::DeviceId;
+
 pub const RECORDS_FILE: &str = "records.yaml";
-const DEFAULT_AGE: u8 = 44;
+#[cfg(unix)]
+const OWNER_ONLY: u32 = 0o600;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -26,21 +35,11 @@ impl Cycle {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub struct Records {
     pub age: u8,
-    #[serde(default)]
     pub cycles: Vec<Cycle>,
-}
-
-impl Default for Records {
-    fn default() -> Self {
-        Self {
-            age: DEFAULT_AGE,
-            cycles: Vec::new(),
-        }
-    }
 }
 
 impl Records {
@@ -105,6 +104,16 @@ pub struct NewCycle {
     pub end: Option<NaiveDate>,
 }
 
+impl NewCycle {
+    fn cycle(&self, id: u64) -> Cycle {
+        Cycle {
+            id,
+            start: self.start,
+            end: self.end,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct Mutation {
@@ -114,120 +123,204 @@ pub struct Mutation {
 
 pub struct Store {
     dir: PathBuf,
-    records: Mutex<Records>,
+    device: DeviceId,
+    replica: Mutex<Replica>,
+}
+
+/// Largest id a JavaScript number holds exactly (the frontend and the
+/// desktop app read ids as numbers).
+const MAX_ID: u64 = (1 << 53) - 1;
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp_millis()
 }
 
 impl Store {
-    pub fn open(dir: &Path) -> std::result::Result<Self, String> {
+    /// The records in `dir`, changed on this `device`.  Records written
+    /// before versions existed become this device's first version.
+    pub fn open(dir: &Path, device: DeviceId) -> std::result::Result<Self, String> {
         std::fs::create_dir_all(dir)
             .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
         let path = dir.join(RECORDS_FILE);
-        let mut records = if path.exists() {
+        let in_file = |error: String| format!("{}: {error}", path.display());
+        let mut replica = if path.exists() {
             let text = std::fs::read_to_string(&path)
                 .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-            serde_yaml::from_str::<Records>(&text)
-                .map_err(|error| format!("{}: {error}", path.display()))?
+            serde_yaml::from_str::<Replica>(&text).map_err(|error| in_file(error.to_string()))?
         } else {
-            Records::default()
+            Replica::default()
         };
-        records.sort();
-        records
-            .validate()
-            .map_err(|error| format!("{}: {error}", path.display()))?;
-        Ok(Self {
+        replica.sort();
+        replica.validate().map_err(in_file)?;
+        let store = Self {
             dir: dir.to_path_buf(),
-            records: Mutex::new(records),
-        })
+            device,
+            replica: Mutex::new(replica.clone()),
+        };
+        if path.exists() && replica.is_legacy() {
+            replica.adopt(&store.device, now());
+            store.write(&replica).map_err(|error| error.to_string())?;
+            *store.lock() = replica;
+            log::info!("{}: records versioned for synchronization", path.display());
+        }
+        Ok(store)
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Records> {
-        self.records
+    fn lock(&self) -> std::sync::MutexGuard<'_, Replica> {
+        self.replica
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// What the user sees.
     pub fn records(&self) -> Records {
+        self.lock().records()
+    }
+
+    /// Everything stored, versions and conflict notes included.
+    pub fn replica(&self) -> Replica {
         self.lock().clone()
     }
 
-    fn mutate(
+    /// Apply a change to a copy, validate it whole, write it, then keep it.
+    fn mutate<T>(
         &self,
-        change: impl FnOnce(&mut Records) -> StoreResult<u64>,
-    ) -> StoreResult<Mutation> {
+        change: impl FnOnce(&mut Replica, &DeviceId, i64) -> StoreResult<T>,
+    ) -> StoreResult<(T, Records)> {
         let mut current = self.lock();
         let mut next = current.clone();
-        let id = change(&mut next)?;
-        next.sort();
+        let value = change(&mut next, &self.device, now())?;
         next.validate().map_err(StoreError::Invalid)?;
         self.write(&next)?;
-        *current = next.clone();
-        Ok(Mutation { id, records: next })
+        *current = next;
+        Ok((value, current.records()))
     }
 
     pub fn add(&self, new: NewCycle) -> StoreResult<Mutation> {
-        self.mutate(|records| {
-            let now = chrono::Utc::now().timestamp_millis();
-            let mut id = u64::try_from(now).unwrap_or(0);
-            while records.cycles.iter().any(|cycle| cycle.id == id) {
-                id = id
-                    .checked_add(1)
-                    .ok_or_else(|| StoreError::Invalid("cannot allocate cycle id".to_string()))?;
-            }
-            records.cycles.push(Cycle {
-                id,
-                start: new.start,
-                end: new.end,
-            });
+        let (id, records) = self.mutate(|replica, device, now| {
+            check(replica, &new, None)?;
+            let id = std::iter::repeat_with(|| rand::random_range(1..=MAX_ID))
+                .find(|id| replica.entry(*id).is_none())
+                .expect("an unused id");
+            replica.edit(device, now, new.cycle(id), false);
             Ok(id)
-        })
+        })?;
+        Ok(Mutation { id, records })
     }
 
     pub fn update(&self, id: u64, new: NewCycle) -> StoreResult<Mutation> {
-        self.mutate(|records| {
-            let cycle = records
-                .cycles
-                .iter_mut()
-                .find(|cycle| cycle.id == id)
-                .ok_or_else(|| StoreError::NotFound(format!("cycle {id} not found")))?;
-            cycle.start = new.start;
-            cycle.end = new.end;
+        let (id, records) = self.mutate(|replica, device, now| {
+            live(replica, id)?;
+            check(replica, &new, Some(id))?;
+            replica.edit(device, now, new.cycle(id), false);
             Ok(id)
-        })
+        })?;
+        Ok(Mutation { id, records })
     }
 
     pub fn delete(&self, id: u64) -> StoreResult<Mutation> {
-        self.mutate(|records| {
-            let before = records.cycles.len();
-            records.cycles.retain(|cycle| cycle.id != id);
-            if records.cycles.len() == before {
-                return Err(StoreError::NotFound(format!("cycle {id} not found")));
-            }
+        let (id, records) = self.mutate(|replica, device, now| {
+            let cycle = live(replica, id)?.cycle();
+            replica.edit(device, now, cycle, true);
             Ok(id)
-        })
+        })?;
+        Ok(Mutation { id, records })
     }
 
+    /// Make the records exactly `records` (an import): changed and new
+    /// cycles are written, the others deleted, unchanged ones kept as they
+    /// are (so the same import on two devices does not conflict).
     pub fn replace(&self, mut records: Records) -> StoreResult<Records> {
         records.sort();
         records.validate().map_err(StoreError::Invalid)?;
-        let mut current = self.lock();
-        self.write(&records)?;
-        *current = records.clone();
+        let ((), records) = self.mutate(|replica, device, now| {
+            for cycle in &records.cycles {
+                let unchanged = replica.entry(cycle.id).is_some_and(|entry| {
+                    !entry.deleted && entry.start == cycle.start && entry.end == cycle.end
+                });
+                if !unchanged {
+                    replica.edit(device, now, cycle.clone(), false);
+                }
+            }
+            let kept: HashSet<u64> = records.cycles.iter().map(|cycle| cycle.id).collect();
+            let gone: Vec<Cycle> = replica
+                .cycles
+                .iter()
+                .filter(|entry| !entry.deleted && !kept.contains(&entry.id))
+                .map(Entry::cycle)
+                .collect();
+            for cycle in gone {
+                replica.edit(device, now, cycle, true);
+            }
+            if replica.age != records.age || replica.age_version.is_empty() {
+                replica.set_age(device, now, records.age);
+            }
+            Ok(())
+        })?;
         Ok(records)
     }
 
-    fn write(&self, records: &Records) -> StoreResult<()> {
-        let yaml = serde_yaml::to_string(records)
+    /// Take in another device's replica; true if anything changed here.
+    pub fn merge(&self, theirs: &Replica) -> StoreResult<bool> {
+        theirs
+            .validate()
+            .map_err(|error| StoreError::Invalid(format!("received records: {error}")))?;
+        let mut current = self.lock();
+        let mut next = current.clone();
+        next.merge(theirs);
+        next.validate().map_err(StoreError::Invalid)?;
+        if next == *current {
+            return Ok(false);
+        }
+        self.write(&next)?;
+        *current = next;
+        Ok(true)
+    }
+
+    fn write(&self, replica: &Replica) -> StoreResult<()> {
+        let yaml = serde_yaml::to_string(replica)
             .map_err(|error| StoreError::Io(format!("cannot serialize records: {error}")))?;
         write_atomically(&self.dir.join(RECORDS_FILE), yaml.as_bytes())
     }
 }
 
-fn write_atomically(path: &Path, bytes: &[u8]) -> StoreResult<()> {
+/// The live cycle `id`.
+fn live(replica: &Replica, id: u64) -> StoreResult<&Entry> {
+    replica
+        .entry(id)
+        .filter(|entry| !entry.deleted)
+        .ok_or_else(|| StoreError::NotFound(format!("cycle {id} not found")))
+}
+
+/// A cycle `new` may be saved as `id` (None: a new cycle).
+fn check(replica: &Replica, new: &NewCycle, id: Option<u64>) -> StoreResult<()> {
+    if let Some(end) = new.end.filter(|end| *end < new.start) {
+        return Err(StoreError::Invalid(format!(
+            "end {end} is before start {}",
+            new.start
+        )));
+    }
+    if replica.start_taken(new.start, id) {
+        return Err(StoreError::Invalid(format!(
+            "duplicate cycle start {}",
+            new.start
+        )));
+    }
+    Ok(())
+}
+
+/// Written whole or not at all, readable by the owner only (health data,
+/// device key).
+pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> StoreResult<()> {
     let io =
         |error: std::io::Error| StoreError::Io(format!("cannot write {}: {error}", path.display()));
     let temporary = path.with_extension("tmp");
     let result = (|| {
-        let mut file = std::fs::File::create(&temporary).map_err(io)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, OWNER_ONLY);
+        let mut file = options.open(&temporary).map_err(io)?;
         file.write_all(bytes).map_err(io)?;
         file.sync_all().map_err(io)?;
         std::fs::rename(&temporary, path).map_err(io)
@@ -241,6 +334,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> StoreResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::version::test_device;
 
     fn date(value: &str) -> NaiveDate {
         NaiveDate::parse_from_str(value, "%Y-%m-%d").expect("test date")
@@ -268,10 +362,129 @@ mod tests {
         assert!(records.validate().unwrap_err().contains("before start"));
     }
 
+    fn new(start: &str, end: Option<&str>) -> NewCycle {
+        NewCycle {
+            start: date(start),
+            end: end.map(date),
+        }
+    }
+
     #[test]
-    fn yaml_rejects_unknown_keys() {
-        let error = serde_yaml::from_str::<Records>("age: 44\ncycles: []\nextra: true\n")
-            .expect_err("unknown key accepted");
-        assert!(error.to_string().contains("unknown field"));
+    fn legacy_records_are_versioned_on_open() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let path = dir.path().join(RECORDS_FILE);
+        std::fs::write(&path, "age: 47\ncycles:\n- id: 1\n  start: 2026-11-05\n").expect("legacy");
+        let device = test_device('a');
+        let store = Store::open(dir.path(), device.clone()).expect("open");
+        let replica = store.replica();
+        assert!(!replica.is_legacy());
+        assert_eq!(
+            replica.cycles[0].modified.as_ref().map(|stamp| &stamp.by),
+            Some(&device)
+        );
+        let reopened = Store::open(dir.path(), test_device('b')).expect("reopen");
+        assert_eq!(
+            reopened.replica(),
+            replica,
+            "versioned once, by the first device"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path)
+                .expect("metadata")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, OWNER_ONLY);
+        }
+    }
+
+    #[test]
+    fn deleted_cycles_stay_as_tombstones() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let store = Store::open(dir.path(), test_device('a')).expect("open");
+        assert!(
+            !dir.path().join(RECORDS_FILE).exists(),
+            "nothing written before a change"
+        );
+        let id = store.add(new("2026-11-05", None)).expect("add").id;
+        assert!(id <= MAX_ID);
+        let error = store.add(new("2026-11-05", None)).expect_err("same start");
+        assert_eq!(
+            error,
+            StoreError::Invalid("duplicate cycle start 2026-11-05".to_string())
+        );
+        let error = store
+            .update(id, new("2026-11-05", Some("2026-11-01")))
+            .expect_err("end");
+        assert!(error.to_string().contains("before start"));
+        store
+            .update(id, new("2026-11-05", Some("2026-11-10")))
+            .expect("update");
+        assert!(store.delete(id).expect("delete").records.cycles.is_empty());
+        assert_eq!(
+            store.delete(id).expect_err("deleted twice"),
+            StoreError::NotFound(format!("cycle {id} not found"))
+        );
+        assert!(store.update(id, new("2026-11-05", None)).is_err());
+        let replica = store.replica();
+        assert!(replica.cycles[0].deleted);
+        assert_eq!(replica.cycles[0].end, Some(date("2026-11-10")));
+        let reopened = Store::open(dir.path(), test_device('a')).expect("reopen");
+        assert_eq!(reopened.replica(), replica);
+        store
+            .add(new("2026-11-05", None))
+            .expect("the day is free again");
+    }
+
+    #[test]
+    fn importing_the_same_records_twice_changes_nothing() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let store = Store::open(dir.path(), test_device('a')).expect("open");
+        let old = store.add(new("2026-01-01", None)).expect("add").id;
+        let imported = Records {
+            age: 44,
+            cycles: vec![Cycle {
+                id: 7,
+                start: date("2026-02-01"),
+                end: Some(date("2026-02-05")),
+            }],
+        };
+        assert_eq!(store.replace(imported.clone()).expect("import"), imported);
+        let replica = store.replica();
+        assert!(replica.entry(old).expect("tombstone").deleted);
+        assert!(
+            !replica.age_version.is_empty(),
+            "an imported age is a version"
+        );
+        store.replace(imported).expect("again");
+        assert_eq!(store.replica(), replica);
+    }
+
+    #[test]
+    fn merging_writes_only_changes() {
+        let (dir_a, dir_b) = (
+            tempfile::tempdir().expect("a"),
+            tempfile::tempdir().expect("b"),
+        );
+        let a = Store::open(dir_a.path(), test_device('a')).expect("open a");
+        let b = Store::open(dir_b.path(), test_device('b')).expect("open b");
+        a.add(new("2026-01-01", Some("2026-01-05")))
+            .expect("add on a");
+        b.add(new("2026-02-01", None)).expect("add on b");
+        assert!(b.merge(&a.replica()).expect("merge into b"));
+        assert!(a.merge(&b.replica()).expect("merge into a"));
+        assert!(!a.merge(&b.replica()).expect("again"));
+        assert_eq!(a.records(), b.records());
+        assert_eq!(a.records().cycles.len(), 2);
+        let reopened = Store::open(dir_b.path(), test_device('b')).expect("reopen");
+        assert_eq!(reopened.records(), a.records());
+        let mut bad = a.replica();
+        bad.cycles.reverse();
+        let error = b.merge(&bad).expect_err("unsorted");
+        assert!(
+            error.to_string().starts_with("received records:"),
+            "{error}"
+        );
     }
 }
