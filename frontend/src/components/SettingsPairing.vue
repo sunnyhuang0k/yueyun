@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import * as api from '../api';
 import { refusalKey, t } from '../i18n';
+import { canScan, cancelScan, scanQr } from '../scanner';
 import type { Invitation, JoinOutcome } from '../types';
 import AppIcon from './AppIcon.vue';
 import OutcomeNote, { type Note } from './OutcomeNote.vue';
@@ -193,6 +194,42 @@ async function join(): Promise<void> {
   }
 }
 
+// --- Scanning a code (phone app only) ------------------------------------------
+
+const scannable = canScan();
+/** The camera picture shows behind the page, made transparent meanwhile. */
+const scanning = ref(false);
+
+function setScanning(on: boolean): void {
+  scanning.value = on;
+  document.documentElement.classList.toggle('scanning', on);
+}
+
+async function scan(): Promise<void> {
+  if (scanning.value || joining.value) return;
+  joinNote.value = null;
+  setScanning(true);
+  try {
+    const result = await scanQr();
+    setScanning(false);
+    if (result.kind === 'no-camera-permission') {
+      joinNote.value = { tone: 'warn', key: 'noCameraPermission' };
+    } else if (result.kind === 'code') {
+      code.value = result.text;
+      await join();
+    }
+  } catch (error) {
+    setScanning(false);
+    joinNote.value = { tone: 'error', error };
+  }
+}
+
+function stopScan(): void {
+  void cancelScan().catch((error: unknown) => {
+    joinNote.value = { tone: 'error', error };
+  });
+}
+
 // --- Lifetime ---------------------------------------------------------------------
 
 onMounted(async () => {
@@ -210,6 +247,10 @@ onBeforeUnmount(() => {
   mounted = false;
   stopPolling();
   clearTimeout(copiedTimer);
+  if (scanning.value) {
+    stopScan();
+    setScanning(false);
+  }
 });
 </script>
 
@@ -271,6 +312,23 @@ onBeforeUnmount(() => {
     <p class="or" aria-hidden="true"><span>{{ t('or') }}</span></p>
 
     <!-- From this device: the code another one shows -->
+    <button
+      v-if="scannable"
+      type="button"
+      class="btn btn-primary btn-block scan"
+      :disabled="joining || scanning"
+      data-test="scan-code"
+      @click="scan"
+    >
+      <AppIcon name="qr" class="icon-s" />{{ t('scanCode') }}
+    </button>
+    <Teleport to="body">
+      <div v-if="scanning" class="scan-overlay" role="dialog" aria-modal="true" :aria-label="t('scanCode')" data-test="scan-overlay">
+        <p class="scan-text">{{ t('scanHint') }}</p>
+        <div class="scan-frame" aria-hidden="true" />
+        <button type="button" class="btn scan-cancel" data-test="scan-cancel" @click="stopScan">{{ t('cancel') }}</button>
+      </div>
+    </Teleport>
     <div class="field join">
       <label class="label" :for="codeId">{{ t('enterCode') }}</label>
       <textarea
@@ -299,6 +357,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.scan { margin-bottom: var(--s-5); }
+
 .grow { flex: 1; }
 
 .pair-actions { display: flex; gap: var(--s-2); width: 100%; }
@@ -407,4 +467,49 @@ onBeforeUnmount(() => {
 .waiting { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-3); color: var(--muted); }
 
 .small-spinner { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; border-width: 2px; }
+</style>
+
+<style>
+/* While the camera scans, its picture is behind the page: only the scan
+   overlay shows. */
+html.scanning,
+html.scanning body {
+  background: transparent !important;
+}
+
+html.scanning #app {
+  visibility: hidden;
+}
+
+.scan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--s-7) + env(safe-area-inset-top)) var(--s-5) calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+
+.scan-text {
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: var(--fs-s);
+  text-align: center;
+}
+
+.scan-frame {
+  width: min(70vw, 18rem);
+  aspect-ratio: 1;
+  border: 3px solid rgb(255 255 255 / 0.9);
+  border-radius: var(--r-l);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);
+}
+
+.scan-cancel {
+  min-width: 10rem;
+}
 </style>

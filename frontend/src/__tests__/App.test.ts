@@ -831,6 +831,56 @@ describe('Settings', () => {
     }
   });
 
+  it('scans a code in the phone app only', async () => {
+    const { calls } = fakeServer(base(), {
+      'POST api/pairing/join': () =>
+        new Response(JSON.stringify({ outcome: 'paired', device: { id: 'f'.repeat(64), name: 'Laptop' } })),
+    });
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.find('[data-test="scan-code"]').exists()).toBe(false); // a browser cannot scan
+    w.unmount();
+    wrapper = null;
+
+    let finishScan: (value: unknown) => void = () => {};
+    const invoked: string[] = [];
+    const shell = {
+      invoke: (command: string) => {
+        invoked.push(command);
+        if (command.endsWith('|check_permissions')) return Promise.resolve({ camera: 'prompt' });
+        if (command.endsWith('|request_permissions')) return Promise.resolve({ camera: 'granted' });
+        if (command.endsWith('|scan')) return new Promise((resolve) => (finishScan = resolve));
+        return Promise.resolve(null);
+      },
+    };
+    vi.stubGlobal('__TAURI_INTERNALS__', shell);
+    const app = await mountApp();
+    await toggleSettings(app);
+    await click(app, 'scan-code');
+    expect(document.documentElement.classList.contains('scanning')).toBe(true);
+    expect(document.querySelector('[data-test="scan-overlay"]')).not.toBeNull();
+    finishScan({ content: 'YUEYUN1SCANNED' });
+    await flushPromises();
+    expect(document.documentElement.classList.contains('scanning')).toBe(false);
+    expect(invoked.map((c) => c.split('|')[1])).toEqual(['check_permissions', 'request_permissions', 'scan']);
+    expect(calls.find((c) => c.url === 'api/pairing/join')?.body).toEqual({ code: 'YUEYUN1SCANNED' });
+    expect(app.get('[data-test="join-outcome"]').text()).toContain('Laptop');
+
+    // Cancelled: the plugin rejects with { message: 'cancelled' }; nothing to tell.
+    const rejectScan = invoked.length;
+    shell.invoke = (command: string) => {
+      invoked.push(command);
+      if (command.endsWith('|check_permissions')) return Promise.resolve({ camera: 'granted' });
+      if (command.endsWith('|scan')) return Promise.reject({ message: 'cancelled' });
+      return Promise.resolve(null);
+    };
+    await click(app, 'scan-code');
+    await flushPromises();
+    expect(invoked.length).toBeGreaterThan(rejectScan);
+    expect(document.documentElement.classList.contains('scanning')).toBe(false);
+    expect(app.find('[data-test="join-outcome"]').exists()).toBe(false);
+  });
+
   it('enters a code and tells each outcome', async () => {
     let answer: () => Response | Promise<Response> = () => new Response('');
     const { calls } = fakeServer(base(), { 'POST api/pairing/join': () => answer() });

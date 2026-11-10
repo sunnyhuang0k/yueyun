@@ -24,6 +24,8 @@ rand = "0.10"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 data-encoding = "2"
 postcard = { version = "1", default-features = false, features = ["use-std"] }
+iroh-mdns-address-lookup = "0.6"
+n0-future = "0.3.2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -16,7 +16,11 @@ const MAIN_WINDOW: &str = "main";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     init_logging();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Scanning a pairing QR code with the camera (the page asks through IPC).
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let addr = start_server(Arc::new(App::open(&data_dir)?))?;

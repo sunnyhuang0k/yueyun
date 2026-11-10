@@ -80,6 +80,49 @@ pub struct PeerStatus {
     pub error: Option<String>,
 }
 
+/// mDNS service name: devices running Yueyun find each other on the
+/// local network (no relay, no internet needed), and only them.
+const MDNS_SERVICE: &str = "yueyun";
+
+/// Advertise this device on the local network and tell `found` of the
+/// devices seen there.  Without multicast (some networks, a phone without
+/// Wi-Fi), the relays still work: only logged.
+fn watch_local_network(endpoint: &Endpoint, found: tokio::sync::mpsc::UnboundedSender<DeviceId>) {
+    let mdns = match iroh_mdns_address_lookup::MdnsAddressLookup::builder()
+        .service_name(MDNS_SERVICE)
+        .build(endpoint.id())
+    {
+        Ok(mdns) => mdns,
+        Err(error) => {
+            log::warn!("no local network discovery: {error}");
+            return;
+        }
+    };
+    match endpoint.address_lookup() {
+        Ok(lookup) => lookup.add(mdns.clone()),
+        Err(error) => {
+            log::warn!("no local network discovery: {error}");
+            return;
+        }
+    }
+    tokio::spawn(async move {
+        use n0_future::StreamExt;
+        let mut events = mdns.subscribe().await;
+        while let Some(event) = events.next().await {
+            if let iroh_mdns_address_lookup::DiscoveryEvent::Discovered { endpoint_info, .. } =
+                event
+            {
+                if found
+                    .send(DeviceId::from(endpoint_info.endpoint_id))
+                    .is_err()
+                {
+                    return;
+                }
+            }
+        }
+    });
+}
+
 /// When to sync next with one paired device.
 struct Plan {
     next: Instant,
@@ -88,6 +131,8 @@ struct Plan {
     running: bool,
     /// The records changed during the running exchange: go again after.
     again: bool,
+    /// Seen on the local network (logged once).
+    local: bool,
 }
 
 impl Plan {
@@ -97,6 +142,7 @@ impl Plan {
             retry: None,
             running: false,
             again: false,
+            local: false,
         }
     }
 
@@ -157,6 +203,8 @@ pub struct Syncer {
     /// The relays in use (none when the network is local only).
     relays: tokio::sync::Mutex<Vec<RelayUrl>>,
     errors: Mutex<HashMap<DeviceId, String>>,
+    /// Devices found on the local network: sync with them now.
+    found_rx: Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<DeviceId>>>,
 }
 
 /// The relays for the custom URLs of the settings (none: n0's).
@@ -192,6 +240,10 @@ impl Syncer {
             .bind()
             .await
             .map_err(|error| format!("cannot start the sync endpoint: {error}"))?;
+        let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
+        if network == Network::Public {
+            watch_local_network(&endpoint, found);
+        }
         let exchange = Exchange {
             store: Arc::clone(&store),
             peers: Arc::clone(&peers),
@@ -211,6 +263,7 @@ impl Syncer {
             network,
             relays: tokio::sync::Mutex::new(relays),
             errors: Mutex::new(HashMap::new()),
+            found_rx: Mutex::new(Some(found_rx)),
         })
     }
 
@@ -347,6 +400,12 @@ impl Syncer {
     /// time anyway.
     pub async fn run(self: Arc<Self>) {
         let mut changes = self.store.subscribe();
+        let mut found = self
+            .found_rx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .expect("the sync loop runs once");
         changes.mark_unchanged();
         let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
         let mut plans: HashMap<DeviceId, Plan> = HashMap::new();
@@ -389,6 +448,18 @@ impl Syncer {
                 Some((peer, result)) = finished.recv() => {
                     if let Some(plan) = plans.get_mut(&peer.id) {
                         plan.finished(&peer, &result, Instant::now());
+                    }
+                }
+                Some(id) = found.recv() => {
+                    if let Some(plan) = plans.get_mut(&id) {
+                        if !plan.local {
+                            plan.local = true;
+                            log::info!("{} is on the local network", id.short());
+                        }
+                        // It was unreachable: try again now.
+                        if plan.retry.is_some() {
+                            plan.changed(Instant::now());
+                        }
                     }
                 }
                 () = tokio::time::sleep_until(wake) => {}

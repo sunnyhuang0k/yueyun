@@ -23,6 +23,8 @@ pub const NOISY_LOG_TARGETS: &[(&str, log::LevelFilter)] = &[
     ("iroh_dns", log::LevelFilter::Warn),
     ("n0_dns_resolver", log::LevelFilter::Warn),
     ("netwatch", log::LevelFilter::Warn),
+    ("swarm_discovery", log::LevelFilter::Warn),
+    ("iroh_mdns_address_lookup", log::LevelFilter::Warn),
     ("noq", log::LevelFilter::Warn),
     ("portmapper", log::LevelFilter::Warn),
     ("tracing", log::LevelFilter::Warn),
