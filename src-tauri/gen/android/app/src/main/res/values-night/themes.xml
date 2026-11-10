@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The app has a light design only: system bars take the colours of
+         its header and tab bar, with dark icons, also in night mode. -->
+    <style name="Theme.yueyun_ng_app" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFF6F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FAF8F7</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

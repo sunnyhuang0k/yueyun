@@ -2,7 +2,7 @@
 /frontend/node_modules
 /frontend/dist
 /src-tauri/target
-/src-tauri/gen
+/src-tauri/gen/schemas
 
 # Development copy of the user's cycle records: health data, never committed.
 /dev-data/

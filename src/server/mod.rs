@@ -360,10 +360,16 @@ async fn api_not_found() -> (StatusCode, &'static str) {
 }
 
 pub async fn serve(addr: SocketAddr, store: Arc<Store>) -> Result<(), String> {
-    let app = router(store)?;
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(|error| format!("cannot listen on {addr}: {error}"))?;
+    serve_on(listener, store).await
+}
+
+/// Serve on an already bound listener (the app shell binds a free port
+/// first, so it knows the address before the server runs).
+pub async fn serve_on(listener: tokio::net::TcpListener, store: Arc<Store>) -> Result<(), String> {
+    let app = router(store)?;
     let bound = listener
         .local_addr()
         .map_err(|error| format!("cannot read bound address: {error}"))?;

@@ -1,0 +1,31 @@
+[package]
+name = "yueyun-ng-app"
+version = "0.1.0"
+edition = "2021"
+description = "Yueyun as a phone (and desktop) app: the same server and frontend in a Tauri 2 window"
+license = "MIT"
+
+# The Tauri shell is a separate crate so that the web build (the parent
+# crate) never needs Tauri, the Android toolchain or WebKitGTK.
+
+[lib]
+name = "yueyun_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+yueyun-ng = { path = ".." }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["rt-multi-thread", "net"] }
+log = "0.4"
+# Debug builds of rust-embed read the frontend from disk at run time,
+# which does not exist on the phone: always embed it.
+rust-embed = { version = "8", features = ["debug-embed"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+
+[profile.release]
+strip = true

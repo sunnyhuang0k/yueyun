@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#
+# Build the Android app (debug APK, arm64) and install it on the phone
+# connected over USB with USB debugging on.
+#
+#   bin/android            # build + install
+#   bin/android --no-install
+#
+# Needs (user-level, see doc/admin.md): JDK 21 through sdkman, the
+# Android SDK + NDK under ~/Android/Sdk, cargo-tauri, the Rust Android
+# targets.  The phone keeps its records across reinstalls (adb install -r).
+
+set -euo pipefail
+
+die()  { echo "Error: $*" >&2; exit 1; }
+info() { echo "$*" >&2; }
+
+NDK_VERSION=27.3.13750724
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+install=1
+case "${1:-}" in
+    "") ;;
+    --no-install) install=0 ;;
+    *) die "unknown argument: $1 (expected --no-install or nothing)" ;;
+esac
+
+export JAVA_HOME=${JAVA_HOME:-$HOME/.sdkman/candidates/java/current}
+export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
+export NDK_HOME=${NDK_HOME:-$ANDROID_HOME/ndk/$NDK_VERSION}
+[ -x "$JAVA_HOME/bin/java" ] || die "no JDK in $JAVA_HOME"
+[ -d "$NDK_HOME" ] || die "no Android NDK in $NDK_HOME"
+# shellcheck disable=SC1091
+source "$HOME/.cargo/env"
+
+info "Building the frontend..."
+(cd "$root/frontend" && source "$HOME/.nvm/nvm.sh" >/dev/null && nvm use >/dev/null && npm run build)
+
+info "Building the APK..."
+(cd "$root/src-tauri" && cargo tauri android build --debug --target aarch64 --apk)
+apk=$root/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+[ -f "$apk" ] || die "APK not found: $apk"
+info "APK: $apk"
+
+[ "$install" = 1 ] || exit 0
+[ "$(adb devices | grep -c 'device$')" = 1 ] || die "expected exactly one phone in 'adb devices'"
+info "Installing (unlock the phone and accept the MIUI prompt)..."
+adb install -r "$apk"

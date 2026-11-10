@@ -54,4 +54,8 @@ cargo build --release
 ## Platforms
 
 Web first; Android (and desktop) by wrapping this same server + frontend
-with Tauri 2 behind an optional cargo feature, never a second code base.
+with Tauri 2, never a second code base.  `src-tauri/` is a separate crate
+depending on this one (the web build never needs Tauri): it serves the
+app on a free loopback port and opens a window on it.  `src-tauri/gen/android`
+is committed (edited `MainActivity.kt`, `themes.xml`).  `bin/android`
+builds the debug APK and installs it on the USB-connected phone.
