@@ -17,7 +17,6 @@
 
 mod static_files;
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
@@ -359,16 +358,7 @@ async fn api_not_found() -> (StatusCode, &'static str) {
     (StatusCode::NOT_FOUND, "unknown API endpoint")
 }
 
-pub async fn serve(addr: SocketAddr, store: Arc<Store>) -> Result<(), String> {
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .map_err(|error| format!("cannot listen on {addr}: {error}"))?;
-    serve_on(listener, store).await
-}
-
-/// Serve on an already bound listener (the app shell binds a free port
-/// first, so it knows the address before the server runs).
-pub async fn serve_on(listener: tokio::net::TcpListener, store: Arc<Store>) -> Result<(), String> {
+pub async fn serve(listener: tokio::net::TcpListener, store: Arc<Store>) -> Result<(), String> {
     let app = router(store)?;
     let bound = listener
         .local_addr()

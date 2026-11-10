@@ -16,11 +16,19 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
     devices: every cycle with a version vector + stamp, deletions kept as
     tombstones, merge (causal first, then newest wins; the losing version
     of concurrent edits kept as a local conflict note; two live cycles on
-    the same day: the newest shown, the other hidden).  Merge must stay
+    the same day: the newest shown, the other hidden).  Conflict notes
+    travel with the records.  Merge must stay
     commutative, idempotent and convergent (randomized test).
   - `device.rs` — this device's identity: an iroh secret key
     (`device.key` in the data directory); its public key names the
     device in versions.
+  - `sync/` — sync with the paired devices (`peers.yaml`) over iroh,
+    protocol `yueyun/sync/1`: one exchange = send our replica, the other
+    merges and answers with the result, we merge.  Like Syncthing: no
+    background service; while the app runs it syncs with the peers it can
+    reach.  Unpaired devices are refused.
+  - `app.rs` — the app on one device (identity, store, peers, syncer,
+    web server), shared by the CLI and `src-tauri`.
   - `stats.rs` / `forecast.rs` / `phase.rs` — cycle statistics,
     next-period and yearly predictions, current phase.  PORTED UNCHANGED
     from the desktop app's `app_compiled.js` (`calculateStats`,

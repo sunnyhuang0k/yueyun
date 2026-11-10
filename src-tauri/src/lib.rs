@@ -1,13 +1,13 @@
-//! Yueyun as an app: the web server of the parent crate runs inside the
-//! app on a free loopback port, with the records in the app's private
-//! data directory, and the app's single window shows it.  Same server,
+//! Yueyun as an app: the app of the parent crate (records, sync with the
+//! paired devices, web server) runs inside on a free loopback port, with
+//! its files in the app's private data directory, and the app's single
+//! window shows it.  Same server,
 //! same frontend as the browser version: no second code base.
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
-use std::sync::Arc;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-use yueyun_ng::{cycles::Store, device::Device, server};
+use yueyun_ng::app::App;
 
 const MAIN_WINDOW: &str = "main";
 
@@ -17,14 +17,7 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            let device = Device::open(&data_dir)?;
-            let store = Store::open(&data_dir, device.id())?;
-            log::info!(
-                "loaded {} cycles from {}",
-                store.records().cycles.len(),
-                data_dir.display()
-            );
-            let addr = start_server(store)?;
+            let addr = start_server(App::open(&data_dir)?)?;
             let url = format!("http://{addr}/").parse()?;
             let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External(url));
             #[cfg(desktop)]
@@ -39,7 +32,7 @@ pub fn run() {
 }
 
 /// Bind a free loopback port, then serve on it from a thread of its own.
-fn start_server(store: Store) -> Result<SocketAddr, String> {
+fn start_server(app: App) -> Result<SocketAddr, String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .map_err(|error| format!("cannot bind a loopback port: {error}"))?;
     listener
@@ -56,7 +49,7 @@ fn start_server(store: Store) -> Result<SocketAddr, String> {
         let result = runtime.block_on(async move {
             let listener = tokio::net::TcpListener::from_std(listener)
                 .map_err(|error| format!("cannot use the listener: {error}"))?;
-            server::serve_on(listener, Arc::new(store)).await
+            app.serve(listener).await
         });
         if let Err(error) = result {
             log::error!("server stopped: {error}");
@@ -67,9 +60,15 @@ fn start_server(store: Store) -> Result<SocketAddr, String> {
 
 #[cfg(target_os = "android")]
 fn init_logging() {
+    let mut filter = android_logger::FilterBuilder::new();
+    filter.filter_level(log::LevelFilter::Info);
+    for (target, level) in yueyun_ng::app::NOISY_LOG_TARGETS {
+        filter.filter_module(target, *level);
+    }
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
+            .with_filter(filter.build())
             .with_tag("yueyun"),
     );
 }

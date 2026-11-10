@@ -13,9 +13,10 @@
 //!   most recently changed is shown, the other is hidden until the user
 //!   deletes one of them.
 //!
-//! Conflict notes stay on this device (they are not sent); one disappears
-//! when its cycle is changed again, here or on another device, after the
-//! conflict.  The age follows the same rules, without notes.
+//! Conflict notes travel with the records, so the user sees them on every
+//! device; one disappears once its cycle is changed again after the
+//! conflict, on any device.  The age follows the same rules, without
+//! notes.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -285,9 +286,10 @@ impl Replica {
         self.age_modified = Some(Stamp::after(self.age_modified.as_ref(), by, now));
     }
 
-    /// Take in another device's replica (its conflict notes are its own).
+    /// Take in another device's replica.
     pub fn merge(&mut self, theirs: &Replica) {
         self.merge_age(theirs);
+        self.conflicts.extend(theirs.conflicts.iter().cloned());
         for their_entry in &theirs.cycles {
             match self
                 .cycles
@@ -376,13 +378,6 @@ mod tests {
         let mut result = a.clone();
         result.merge(b);
         result
-    }
-
-    fn shared(replica: &Replica) -> Replica {
-        Replica {
-            conflicts: Vec::new(),
-            ..replica.clone()
-        }
     }
 
     #[test]
@@ -589,14 +584,10 @@ mod tests {
             }
             for (index, replica) in replicas.iter_mut().enumerate() {
                 replica.merge(&everything);
-                assert_eq!(
-                    shared(replica),
-                    shared(&everything),
-                    "seed {seed}, device {index}"
-                );
+                assert_eq!(replica, &everything, "seed {seed}, device {index}");
             }
             let (x, y) = (&replicas[0], &replicas[1]);
-            assert_eq!(shared(&merged(x, y)), shared(&merged(y, x)), "seed {seed}");
+            assert_eq!(merged(x, y), merged(y, x), "seed {seed}");
             conflicts += replicas.iter().map(|r| r.conflicts.len()).sum::<usize>();
             hidden += everything.hidden().len();
             tombstones += everything.cycles.iter().filter(|e| e.deleted).count();

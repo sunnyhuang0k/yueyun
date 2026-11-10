@@ -6,7 +6,7 @@ use std::path::Path;
 
 use iroh::SecretKey;
 
-use crate::cycles::write_atomically;
+use crate::files::write_atomically;
 use crate::version::DeviceId;
 
 pub const KEY_FILE: &str = "device.key";
@@ -24,7 +24,7 @@ impl Device {
         let path = dir.join(KEY_FILE);
         if !path.exists() {
             let secret = SecretKey::generate();
-            write_atomically(&path, &secret.to_bytes()).map_err(|error| error.to_string())?;
+            write_atomically(&path, &secret.to_bytes())?;
             log::info!("created the device key {}", path.display());
             return Ok(Self { secret });
         }

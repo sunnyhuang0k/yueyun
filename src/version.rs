@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 const DEVICE_ID_LENGTH: usize = 64;
+const SHORT_LENGTH: usize = 10;
 
 /// A device, named by its iroh public key in lowercase hex.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -22,6 +23,18 @@ pub struct DeviceId(String);
 impl DeviceId {
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// The iroh key this id names (not every 64-digit hex string is one).
+    pub fn public_key(&self) -> Result<iroh::PublicKey, String> {
+        self.0
+            .parse()
+            .map_err(|error| format!("device id {self} is not a public key: {error}"))
+    }
+
+    /// The first digits, enough to tell devices apart in logs.
+    pub fn short(&self) -> &str {
+        &self.0[..SHORT_LENGTH]
     }
 }
 
@@ -173,7 +186,10 @@ mod tests {
         assert!(DeviceId::try_from("abc".to_string()).is_err());
         assert!(DeviceId::try_from("A".repeat(64)).is_err());
         let key = iroh::SecretKey::from_bytes(&[7; 32]).public();
-        assert_eq!(DeviceId::from(key).as_str().len(), 64);
+        let id = DeviceId::from(key);
+        assert_eq!(id.as_str().len(), 64);
+        assert_eq!(id.public_key().expect("key"), key);
+        assert_eq!(id.short(), &id.as_str()[..10]);
         let yaml = serde_yaml::to_string(&test_device('c')).expect("yaml");
         let back: DeviceId = serde_yaml::from_str(&yaml).expect("parse");
         assert_eq!(back, test_device('c'));

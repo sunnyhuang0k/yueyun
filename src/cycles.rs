@@ -6,19 +6,17 @@
 //! whole, written atomically, then kept.
 
 use std::collections::HashSet;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
+use crate::files::write_atomically;
 use crate::replica::{Entry, Replica};
 use crate::version::DeviceId;
 
 pub const RECORDS_FILE: &str = "records.yaml";
-#[cfg(unix)]
-const OWNER_ONLY: u32 = 0o600;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -280,7 +278,7 @@ impl Store {
     fn write(&self, replica: &Replica) -> StoreResult<()> {
         let yaml = serde_yaml::to_string(replica)
             .map_err(|error| StoreError::Io(format!("cannot serialize records: {error}")))?;
-        write_atomically(&self.dir.join(RECORDS_FILE), yaml.as_bytes())
+        write_atomically(&self.dir.join(RECORDS_FILE), yaml.as_bytes()).map_err(StoreError::Io)
     }
 }
 
@@ -307,28 +305,6 @@ fn check(replica: &Replica, new: &NewCycle, id: Option<u64>) -> StoreResult<()> 
         )));
     }
     Ok(())
-}
-
-/// Written whole or not at all, readable by the owner only (health data,
-/// device key).
-pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> StoreResult<()> {
-    let io =
-        |error: std::io::Error| StoreError::Io(format!("cannot write {}: {error}", path.display()));
-    let temporary = path.with_extension("tmp");
-    let result = (|| {
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, OWNER_ONLY);
-        let mut file = options.open(&temporary).map_err(io)?;
-        file.write_all(bytes).map_err(io)?;
-        file.sync_all().map_err(io)?;
-        std::fs::rename(&temporary, path).map_err(io)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
-    result
 }
 
 #[cfg(test)]
@@ -395,7 +371,7 @@ mod tests {
                 .expect("metadata")
                 .permissions()
                 .mode();
-            assert_eq!(mode & 0o777, OWNER_ONLY);
+            assert_eq!(mode & 0o777, crate::files::OWNER_ONLY);
         }
     }
 
