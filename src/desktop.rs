@@ -69,6 +69,7 @@ pub fn import(data: DesktopData) -> Result<Records, String> {
     }
     let mut records = Records {
         age: data.user_age,
+        birth: None,
         cycles,
     };
     records.sort();
@@ -127,6 +128,7 @@ mod tests {
     fn exported_records_import_without_change() {
         let records = Records {
             age: 44,
+            birth: None,
             cycles: vec![Cycle {
                 id: 42,
                 start: NaiveDate::from_ymd_opt(2026, 11, 5).expect("test date"),

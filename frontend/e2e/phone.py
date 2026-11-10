@@ -53,6 +53,8 @@ TEXT = {
         "normal": "正常",
         "long": "较长",
         "late": "月经已推迟 {n} 天，如持续推迟建议关注",
+        "stage": {"not-enough": "记录还不够，暂时无法判断阶段", "no-change": "暂未出现围绝经期变化",
+                  "early": "围绝经期早期", "late": "围绝经期晚期", "post": "可能已经绝经"},
         "lateLabel": "已推迟(天)",
         "untilLabel": "距下次月经(天)",
         "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
@@ -87,6 +89,8 @@ TEXT = {
         "normal": "Normal",
         "long": "Long",
         "late": "Your period is {n} days late; keep an eye on it if the delay continues",
+        "stage": {"not-enough": "Not enough records yet to tell the stage", "no-change": "No perimenopausal change yet",
+                  "early": "Early perimenopause", "late": "Late perimenopause", "post": "Possibly menopause"},
         "lateLabel": "Days late",
         "untilLabel": "Days to next period",
         "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
@@ -271,6 +275,8 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     k = phases[phase["phase"]]
     equal(text_of(page, '[data-test="today-date"]'), fmt(today, lang, "weekday"), "today date")
     equal(text_of(page, '[data-test="phase-name"]'), k["name"][lang], "phase name")
+    # The stage of the transition, as the API judges it.
+    equal(text_of(page, '[data-test="stage"] summary'), tx["stage"][info["stage"]["stage"]], "stage")
     equal(text_of(page, '[data-test="phase-description"]'), k["description"][lang], "phase description")
     equal(text_of(page, '[data-test="cycle-day"]'), str(phase["cycle-day"]), "cycle day")
     late = phase["is-late"]

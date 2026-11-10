@@ -104,6 +104,13 @@ pub struct Replica {
     pub age_version: Version,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_modified: Option<Stamp>,
+    /// The user's date of birth, when given (her age follows from it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub birth: Option<NaiveDate>,
+    #[serde(default, skip_serializing_if = "Version::is_empty")]
+    pub birth_version: Version,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub birth_modified: Option<Stamp>,
     #[serde(default)]
     pub cycles: Vec<Entry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -118,6 +125,9 @@ impl Default for Replica {
             age: DEFAULT_AGE,
             age_version: Version::default(),
             age_modified: None,
+            birth: None,
+            birth_version: Version::default(),
+            birth_modified: None,
             cycles: Vec::new(),
             conflicts: Vec::new(),
         }
@@ -179,6 +189,7 @@ impl Replica {
 
     pub fn validate(&self) -> Result<(), String> {
         self.age_version.validate()?;
+        self.birth_version.validate()?;
         let mut ids = HashSet::new();
         for entry in &self.cycles {
             if !ids.insert(entry.id) {
@@ -244,6 +255,7 @@ impl Replica {
             .collect();
         Records {
             age: self.age,
+            birth: self.birth,
             cycles,
         }
     }
@@ -280,6 +292,12 @@ impl Replica {
         self.settle_conflicts();
     }
 
+    pub fn set_birth(&mut self, by: &DeviceId, now: i64, birth: Option<NaiveDate>) {
+        self.birth = birth;
+        self.birth_version = self.birth_version.bumped(by);
+        self.birth_modified = Some(Stamp::after(self.birth_modified.as_ref(), by, now));
+    }
+
     pub fn set_age(&mut self, by: &DeviceId, now: i64, age: u8) {
         self.age = age;
         self.age_version = self.age_version.bumped(by);
@@ -289,6 +307,14 @@ impl Replica {
     /// Take in another device's replica.
     pub fn merge(&mut self, theirs: &Replica) {
         self.merge_age(theirs);
+        merge_value(
+            (
+                &mut self.birth,
+                &mut self.birth_version,
+                &mut self.birth_modified,
+            ),
+            (&theirs.birth, &theirs.birth_version, &theirs.birth_modified),
+        );
         self.conflicts.extend(theirs.conflicts.iter().cloned());
         for their_entry in &theirs.cycles {
             match self
@@ -339,6 +365,28 @@ impl Replica {
         });
         self.conflicts.sort();
         self.conflicts.dedup();
+    }
+}
+
+/// Merge one versioned value (like the age): causal first, then newest.
+fn merge_value<T: Clone + Ord>(
+    mine: (&mut T, &mut Version, &mut Option<Stamp>),
+    theirs: (&T, &Version, &Option<Stamp>),
+) {
+    let (value, version, modified) = mine;
+    match version.compare(theirs.1) {
+        Causality::After => {}
+        Causality::Before => {
+            *value = theirs.0.clone();
+            *version = theirs.1.clone();
+            *modified = theirs.2.clone();
+        }
+        Causality::Same | Causality::Concurrent => {
+            let newest =
+                (modified.clone(), value.clone()).max((theirs.2.clone(), theirs.0.clone()));
+            (*modified, *value) = newest;
+            *version = version.merged(theirs.1);
+        }
     }
 }
 
@@ -524,6 +572,28 @@ mod tests {
     }
 
     #[test]
+    fn the_date_of_birth_travels_and_the_newest_wins() {
+        let (a, b) = (test_device('a'), test_device('b'));
+        let (mut on_a, mut on_b) = (Replica::default(), Replica::default());
+        on_a.set_birth(&a, 10, Some(day(-15_000)));
+        let mut on_b2 = merged(&on_b, &on_a);
+        assert_eq!(on_b2.records().birth, Some(day(-15_000)));
+        on_b2.set_birth(&b, 20, Some(day(-15_100)));
+        assert_eq!(
+            merged(&on_a, &on_b2).birth,
+            Some(day(-15_100)),
+            "a later change wins"
+        );
+        on_b.set_birth(&b, 5, Some(day(-14_000)));
+        assert_eq!(merged(&on_a, &on_b), merged(&on_b, &on_a));
+        assert_eq!(
+            merged(&on_a, &on_b).birth,
+            Some(day(-15_000)),
+            "concurrent: newest"
+        );
+    }
+
+    #[test]
     fn concurrent_ages_take_the_newest() {
         let (a, b) = (test_device('a'), test_device('b'));
         let (mut on_a, mut on_b) = (Replica::default(), Replica::default());
@@ -567,6 +637,9 @@ mod tests {
                         replica.edit(&devices[d], now, cycle(id, start, end), false);
                     } else if rng.random_bool(0.2) {
                         replica.set_age(&devices[d], now, rng.random_range(40..55));
+                    } else if rng.random_bool(0.1) {
+                        let birth = day(-rng.random_range(14_000..20_000));
+                        replica.set_birth(&devices[d], now, Some(birth));
                     }
                 }
                 let replica = &replicas[d];

@@ -41,6 +41,9 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
     from the desktop app's `app_compiled.js` (`calculateStats`,
     `predictNextPeriod`, `predictYearlyPeriods`, `calculateCurrentPhase`).
     "Today" always comes from the client (`?today=YYYY-MM-DD`).
+  - `stage.rs` — the stage of the menopausal transition from the records
+    (STRAW+10 bleeding criteria).  NOT in the desktop app (decision in
+    `doc/admin.md`).
   - `desktop.rs` — import/export of the desktop app's `data.json`.
   - `server/` — JSON API under `api/` + the embedded frontend
     (`rust-embed` of `frontend/dist`, SPA fallback); `cli/` — clap + kal-log.
@@ -82,5 +85,6 @@ Web first; Android (and desktop) by wrapping this same server + frontend
 with Tauri 2, never a second code base.  `src-tauri/` is a separate crate
 depending on this one (the web build never needs Tauri): it serves the
 app on a free loopback port and opens a window on it.  `src-tauri/gen/android`
-is committed (edited `MainActivity.kt`, `themes.xml`).  `bin/android`
+is committed (edited `MainActivity.kt`, `themes.xml`, the adaptive launcher
+icon: `cargo tauri icon` overwrites it, see `doc/admin.md`).  `bin/android`
 builds the debug APK and installs it on the USB-connected phone.

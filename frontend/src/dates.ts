@@ -53,3 +53,9 @@ export function formatDay(day: string, lang: Lang, style: DayStyle = 'full'): st
   if (!date) return day;
   return new Intl.DateTimeFormat(LOCALES[lang], OPTIONS[style]).format(date);
 }
+
+/** Whole years from `from` to `to` (both `YYYY-MM-DD`): an age. */
+export function yearsBetween(from: string, to: string): number {
+  const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
+  return to.slice(5) < from.slice(5) ? years - 1 : years;
+}

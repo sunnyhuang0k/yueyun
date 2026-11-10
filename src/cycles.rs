@@ -37,6 +37,7 @@ impl Cycle {
 #[serde(rename_all = "kebab-case")]
 pub struct Records {
     pub age: u8,
+    pub birth: Option<NaiveDate>,
     pub cycles: Vec<Cycle>,
 }
 
@@ -246,7 +247,8 @@ impl Store {
         Ok(Mutation { id, records })
     }
 
-    /// Make the records exactly `records` (an import): changed and new
+    /// Make the records exactly `records` (an import; the date of birth,
+    /// which desktop files do not have, is kept): changed and new
     /// cycles are written, the others deleted, unchanged ones kept as they
     /// are (so the same import on two devices does not conflict).
     pub fn replace(&self, mut records: Records) -> StoreResult<Records> {
@@ -315,6 +317,17 @@ impl Store {
             Ok(id)
         })?;
         Ok(Mutation { id, records })
+    }
+
+    /// The user's date of birth (None: not given).
+    pub fn set_birth(&self, birth: Option<NaiveDate>) -> StoreResult<Records> {
+        let ((), records) = self.mutate(|replica, device, now| {
+            if replica.birth != birth {
+                replica.set_birth(device, now, birth);
+            }
+            Ok(())
+        })?;
+        Ok(records)
     }
 
     /// Take in another device's replica; true if anything changed here.
@@ -396,6 +409,7 @@ mod tests {
         assert_eq!(cycle.length(), Some(6));
         let mut records = Records {
             age: 44,
+            birth: None,
             cycles: vec![cycle.clone(), Cycle { id: 2, ..cycle }],
         };
         assert!(records
@@ -490,6 +504,7 @@ mod tests {
         let old = store.add(new("2026-01-01", None)).expect("add").id;
         let imported = Records {
             age: 44,
+            birth: None,
             cycles: vec![Cycle {
                 id: 7,
                 start: date("2026-02-01"),

@@ -12,6 +12,7 @@ import LoadState from './LoadState.vue';
 import SettingsData from './SettingsData.vue';
 import SettingsDevices from './SettingsDevices.vue';
 import SettingsPairing from './SettingsPairing.vue';
+import SettingsProfile from './SettingsProfile.vue';
 import SettingsRelays from './SettingsRelays.vue';
 import SettingsThisDevice from './SettingsThisDevice.vue';
 
@@ -86,6 +87,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       @retry="loadAll"
     >
       <div v-if="settings.value && devices.value" class="stack">
+        <SettingsProfile />
         <SettingsThisDevice :settings="settings.value" @saved="saved" />
         <SettingsDevices :devices="devices.value" @update="devicesLeft" @synced="synced" />
         <SettingsPairing @paired="paired" />

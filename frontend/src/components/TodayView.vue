@@ -3,24 +3,18 @@
 // the phase means (hormones, symptoms, precautions, relief), the latter
 // folded by default so the page opens on the phase and the bar only.
 import { computed } from 'vue';
-import { formatDay } from '../dates';
-import { lang, localList, localText, phaseBarName, t } from '../i18n';
+import { formatDay, yearsBetween } from '../dates';
+import { lang, localList, localText, phaseBarName, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
-import { PHASE_IDS, type CurrentPhase, type PhaseId } from '../types';
-import AppIcon, { type IconName } from './AppIcon.vue';
+import { PHASE_IDS, type CurrentPhase, type PhaseId, type StageId } from '../types';
+import AppIcon from './AppIcon.vue';
 import LoadState from './LoadState.vue';
+import PhaseIcon from './PhaseIcon.vue';
 
 defineEmits<{ add: [] }>();
 
 const store = useStore();
 const data = store.data;
-
-const PHASE_ICONS: Record<PhaseId, IconName> = {
-  menstruation: 'drop',
-  follicular: 'sun',
-  ovulation: 'heart',
-  luteal: 'moon',
-};
 
 const info = computed(() => data.todayInfo.value);
 const phase = computed<CurrentPhase | null>(() => info.value?.phase ?? null);
@@ -28,6 +22,48 @@ const knowledge = computed(() => (phase.value && data.phases.value ? data.phases
 const ready = computed(() => info.value !== null && data.phases.value !== null);
 const error = computed(() => data.todayInfo.error ?? data.phases.error);
 const loading = computed(() => data.todayInfo.loading || data.phases.loading);
+
+const STAGE_NAMES: Record<StageId, MessageKey> = {
+  'not-enough': 'stageNotEnough',
+  'no-change': 'stageNoChange',
+  early: 'stageEarly',
+  late: 'stageLate',
+  post: 'stagePost',
+};
+
+const stage = computed(() => info.value?.stage ?? null);
+
+const stageWhy = computed(() => {
+  const s = stage.value;
+  if (!s) return '';
+  const params = { n: s.cycles, k: s['variable-pairs'], days: s.stage === 'post' ? s['since-last'] : s['longest-gap'] };
+  switch (s.stage) {
+    case 'not-enough':
+      return t('stageWhyNotEnough');
+    case 'no-change':
+      return t('stageWhyNoChange', params);
+    case 'early':
+      return t('stageWhyEarly', params);
+    case 'late':
+      return t('stageWhyLate', params);
+    case 'post':
+      return t('stageWhyPost', params);
+  }
+});
+
+/** Under this age, changes of the cycle may well have other causes. */
+const YOUNG_AGE = 40;
+
+/** The user's age, if she gave her date of birth (Settings). */
+const age = computed(() => {
+  const birth = data.records.value?.birth;
+  return birth ? yearsBetween(birth, data.today) : null;
+});
+
+/** Changes seen while young: worth a doctor's opinion. */
+const youngWithChanges = computed(
+  () => age.value !== null && age.value < YOUNG_AGE && ['early', 'late', 'post'].includes(stage.value?.stage ?? ''),
+);
 
 const lateBy = computed(() => (phase.value ? Math.abs(phase.value['days-until-next']) : 0));
 
@@ -73,7 +109,7 @@ const retry = () => void store.load();
         <article class="card hero rise" style="--i: 0">
           <p class="hero-date" data-test="today-date">{{ formatDay(data.today, lang, 'weekday') }}</p>
           <div class="hero-orb" aria-hidden="true">
-            <span class="hero-emoji">{{ knowledge.emoji }}</span>
+            <PhaseIcon :phase="phase.phase" class="hero-icon" data-test="phase-icon" />
           </div>
           <h2 class="hero-name" data-test="phase-name">{{ localText(knowledge.name) }}</h2>
           <p class="hero-desc" data-test="phase-description">{{ localText(knowledge.description) }}</p>
@@ -116,7 +152,7 @@ const retry = () => void store.load();
                 :data-segment="s.id"
                 :aria-current="s.id === phase.phase ? 'step' : undefined"
               >
-                <span>{{ phaseBarName(s.id) }}</span>
+                <span class="visually-hidden">{{ phaseBarName(s.id) }}</span>
               </div>
             </div>
           </div>
@@ -125,8 +161,23 @@ const retry = () => void store.load();
           </p>
         </article>
 
+        <!-- The stage of the transition (folded like the cards below: why, and what it is worth) -->
+        <details v-if="stage" class="card fold rise" style="--i: 3" :data-stage="stage.stage" data-test="stage">
+          <summary class="card-head">
+            <span class="chip-icon tint-rose"><AppIcon name="trend" /></span>
+            <h3>{{ t(STAGE_NAMES[stage.stage]) }}</h3>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
+          <p class="body-text" data-test="stage-why">{{ stageWhy }}</p>
+          <p v-if="age !== null" class="body-text stage-age" data-test="stage-age">{{ t('stageAge', { n: age }) }}</p>
+          <p v-if="youngWithChanges" class="notice notice-amber stage-young" data-test="stage-young">
+            <AppIcon name="alert" class="icon-s" />{{ t('stageYoung') }}
+          </p>
+          <p class="stage-note">{{ t('stageDisclaimer') }}</p>
+        </details>
+
         <!-- What the phase means: folded, opened on demand, never remembered -->
-        <details class="card fold rise" style="--i: 3" data-test="hormones">
+        <details class="card fold rise" style="--i: 4" data-test="hormones">
           <summary class="card-head">
             <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
             <h3>{{ t('hormones') }}</h3>
@@ -135,9 +186,9 @@ const retry = () => void store.load();
           <p class="body-text">{{ localText(knowledge['hormone-info']) }}</p>
         </details>
 
-        <details class="card fold rise" style="--i: 4" data-test="symptoms">
+        <details class="card fold rise" style="--i: 5" data-test="symptoms">
           <summary class="card-head">
-            <span class="chip-icon phase-chip"><AppIcon :name="PHASE_ICONS[phase.phase]" /></span>
+            <span class="chip-icon phase-chip"><PhaseIcon :phase="phase.phase" class="chip-phase-icon" /></span>
             <h3>{{ t('symptoms') }}</h3>
             <AppIcon name="chevron" class="fold-arrow" />
           </summary>
@@ -146,7 +197,7 @@ const retry = () => void store.load();
           </ul>
         </details>
 
-        <details class="card fold rise" style="--i: 5" data-test="precautions">
+        <details class="card fold rise" style="--i: 6" data-test="precautions">
           <summary class="card-head">
             <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
             <h3>{{ t('precautions') }}</h3>
@@ -159,7 +210,7 @@ const retry = () => void store.load();
           </ol>
         </details>
 
-        <details class="card fold rise" style="--i: 6" data-test="relief">
+        <details class="card fold rise" style="--i: 7" data-test="relief">
           <summary class="card-head">
             <span class="chip-icon tint-teal"><AppIcon name="heart" /></span>
             <h3>{{ t('relief') }}</h3>
@@ -177,7 +228,7 @@ const retry = () => void store.load();
 <style scoped>
 .hero { position: relative; overflow: hidden; text-align: center; padding-top: var(--s-6); }
 
-/* A soft moon of the phase colour rising behind the emoji. */
+/* A soft moon of the phase colour rising behind the phase icon. */
 .hero::before {
   content: '';
   position: absolute;
@@ -206,7 +257,9 @@ const retry = () => void store.load();
   box-shadow: 0 0 0 0.375rem var(--card-edge), 0 12px 32px var(--phase-soft);
 }
 
-.hero-emoji { font-size: var(--fs-3xl); line-height: 1; }
+/* In the colour of the phase's part of the bar below: no words needed
+   there, the colour says which phase it is. */
+.hero-icon { width: 3rem; height: 3rem; }
 
 .hero-name { color: var(--phase-ink); font-size: var(--fs-xl); letter-spacing: 0.04em; }
 
@@ -266,7 +319,7 @@ const retry = () => void store.load();
   transform: translateX(-50%);
 }
 
-.bar { display: flex; height: 1.75rem; overflow: hidden; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px var(--card-edge); }
+.bar { display: flex; height: 1.25rem; overflow: hidden; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px var(--card-edge); }
 
 .segment {
   display: flex;
@@ -275,15 +328,15 @@ const retry = () => void store.load();
   justify-content: center;
   min-width: 0;
   background: var(--phase);
-  color: var(--on-phase);
-  font-size: var(--fs-xs);
 }
 
-.segment span { overflow: hidden; padding: 0 var(--s-1); text-overflow: ellipsis; white-space: nowrap; }
-
-.segment[aria-current] { box-shadow: inset 0 -0.2rem 0 var(--phase-ink); }
-
 .late-notice { margin-top: var(--s-4); }
+
+.stage-age { margin-top: var(--s-2); }
+
+.stage-young { margin-top: var(--s-3); font-size: var(--fs-xs-plus); }
+
+.stage-note { margin-top: var(--s-2); color: var(--muted); font-size: var(--fs-xs); }
 
 /* Folded knowledge cards: the head is the toggle. */
 .fold > .card-head {
@@ -315,6 +368,8 @@ const retry = () => void store.load();
 .body-text { color: var(--ink); font-size: var(--fs-s); line-height: 1.7; }
 
 .phase-chip { --tint: var(--phase-ink); --tint-soft: var(--phase-soft); }
+
+.chip-phase-icon { width: 1.25rem; height: 1.25rem; }
 
 .badges { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 

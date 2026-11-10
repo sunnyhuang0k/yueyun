@@ -96,6 +96,8 @@ export async function exportDesktop(today: string): Promise<ExportFile> {
 // --- This device, paired devices, pairing ---------------------------------
 
 export const fetchSettings = (): Promise<Settings> => request('GET', 'api/settings');
+/** Set (or clear, with null) the user's date of birth; answers the records. */
+export const saveBirth = (birth: string | null): Promise<Records> => request('PUT', 'api/birth', { birth });
 export const saveSettings = (settings: SettingsUpdate): Promise<Settings> => request('PUT', 'api/settings', settings);
 
 const devicePath = (id: string): string => `api/devices/${encodeURIComponent(id)}`;

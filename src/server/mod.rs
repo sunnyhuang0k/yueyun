@@ -9,12 +9,13 @@
 //! |---|---|---|---|
 //! | GET | `api/revision` | – | `{"revision":"8301…-12"}`: changes whenever the records change (also by sync) |
 //! | GET | `api/records` | – | `{"age":44,"cycles":[{"id":1,"start":"2026-11-05","end":"2026-11-10","length":6}],"conflicts":[{"id":1,"current":{"start":"2026-11-05","end":"2026-11-10","deleted":false,"at":1794330000000,"by":"Laptop"},"other":{…}}],"duplicates":[{"shown":{"id":1,"start":…,…},"hidden":{"id":2,…}}]}` |
+//! | PUT | `api/birth` | `{"birth":"1982-05-14"}` (or `null`) | the records, as GET `api/records` (`"birth":"1982-05-14"`) |
 //! | POST | `api/conflicts/{id}/keep` | – | as a cycle change: the current version stays, the notes go |
 //! | POST | `api/conflicts/{id}/take` | `{"start":"2026-11-05","end":"2026-11-08","deleted":false}` (a noted version) | as a cycle change |
 //! | POST | `api/cycles` | `{"start":"2026-11-05","end":null}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | PUT | `api/cycles/{id}` | `{"start":"2026-11-05","end":"2026-11-10"}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | DELETE | `api/cycles/{id}` | – | `{"id":1,"records":{"age":44,"cycles":[]}}` |
-//! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null}` |
+//! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null,"stage":{"stage":"not-enough","cycles":0,"variable-pairs":0,"longest-gap":0,"since-last":0}}` (stage: `not-enough`, `no-change`, `early`, `late`, `post`) |
 //! | GET | `api/forecast?today=YYYY-MM-DD` | – | `{"stats":null,"predictions":null}` |
 //! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation"},…},…}` |
 //! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
@@ -52,6 +53,8 @@ use crate::replica::Entry;
 use crate::version::Stamp;
 
 pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
+/// Earliest date of birth accepted.
+const MIN_BIRTH: NaiveDate = NaiveDate::from_ymd_opt(1900, 1, 1).expect("valid date");
 
 #[derive(Clone)]
 struct AppState {
@@ -157,6 +160,7 @@ pub fn router(app: Arc<App>) -> Result<Router, String> {
         .route("/api/revision", get(get_revision))
         .route("/api/cycles", post(add_cycle))
         .route("/api/cycles/{id}", put(update_cycle).delete(delete_cycle))
+        .route("/api/birth", put(put_birth))
         .route("/api/conflicts/{id}/keep", post(keep_current))
         .route("/api/conflicts/{id}/take", post(take_other))
         .route("/api/today", get(get_today))
@@ -228,6 +232,8 @@ struct ApiCycle {
 #[serde(rename_all = "kebab-case")]
 struct ApiRecords {
     age: u8,
+    /// The user's date of birth, if given (synced like the records).
+    birth: Option<NaiveDate>,
     cycles: Vec<ApiCycle>,
     /// Cycles changed differently on two devices: the version kept and
     /// the other one, for the user to choose.
@@ -346,6 +352,7 @@ fn api_records(app: &App) -> ApiRecords {
         .collect();
     ApiRecords {
         age: records.age,
+        birth: records.birth,
         cycles: records.cycles.iter().map(ApiCycle::from).collect(),
         conflicts,
         duplicates,
@@ -424,6 +431,27 @@ async fn delete_cycle(
     Ok(Json(mutation(&state, done)))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+struct Birth {
+    birth: Option<NaiveDate>,
+}
+
+async fn put_birth(
+    State(state): State<AppState>,
+    body: Result<Json<Birth>, JsonRejection>,
+) -> ApiResult<Json<ApiRecords>> {
+    let birth = json_body(body)?.birth;
+    if let Some(date) = birth {
+        let today = chrono::Utc::now().date_naive();
+        if date > today || date < MIN_BIRTH {
+            return Err(invalid(format!("unlikely date of birth {date}")));
+        }
+    }
+    state.app.store.set_birth(birth).map_err(ApiError)?;
+    Ok(Json(api_records(&state.app)))
+}
+
 async fn keep_current(
     State(state): State<AppState>,
     Path(id): Path<u64>,
@@ -479,6 +507,9 @@ struct TodayResponse {
     stats: Option<crate::stats::Stats>,
     prediction: Option<crate::forecast::Prediction>,
     phase: Option<crate::phase::CurrentPhase>,
+    /// Where in the menopausal transition, from the records (not in the
+    /// desktop app).
+    stage: crate::stage::Stage,
 }
 
 async fn get_today(
@@ -491,6 +522,7 @@ async fn get_today(
         stats: crate::stats::calculate(&records.cycles),
         prediction: crate::forecast::predict_next(&records.cycles),
         phase: crate::phase::calculate(&records.cycles, today),
+        stage: crate::stage::judge(&records.cycles, today),
     }))
 }
 
@@ -542,7 +574,12 @@ async fn export_desktop(
     Query(query): Query<TodayQuery>,
 ) -> ApiResult<Response> {
     let today = today(query)?;
-    let value = crate::desktop::export(&state.app.store.records()).map_err(invalid)?;
+    let mut records = state.app.store.records();
+    // The desktop app keeps an age: the one of the date of birth, if given.
+    if let Some(age) = records.birth.and_then(|birth| today.years_since(birth)) {
+        records.age = u8::try_from(age).map_err(|_| invalid(format!("age {age} out of range")))?;
+    }
+    let value = crate::desktop::export(&records).map_err(invalid)?;
     let body = serde_json::to_vec(&value)
         .map_err(|error| invalid(format!("cannot serialize export: {error}")))?;
     Ok((

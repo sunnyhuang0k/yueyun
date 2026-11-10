@@ -154,7 +154,12 @@ export function createStore(now: () => Date = () => new Date()) {
     following = undefined;
   }
 
-  return { data, load, refreshDay, add, update, remove, keepCurrent, takeOther, importFile, exportFile, start, stopFollowing, checkRevision };
+  /** The user's date of birth (null: forget it). */
+  async function setBirth(birth: string | null): Promise<void> {
+    await setRecords(await api.saveBirth(birth));
+  }
+
+  return { data, load, refreshDay, add, update, remove, keepCurrent, takeOther, importFile, exportFile, setBirth, start, stopFollowing, checkRevision };
 }
 
 export type Store = ReturnType<typeof createStore>;

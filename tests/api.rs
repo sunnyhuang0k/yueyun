@@ -76,7 +76,7 @@ async fn records_and_all_cycle_mutations_are_atomic_and_sorted() {
     let app = App::new().await;
     assert_eq!(
         app.json(Method::GET, "/api/records", None).await,
-        json!({"age": 44, "cycles": [], "conflicts": [], "duplicates": []})
+        json!({"age": 44, "birth": null, "cycles": [], "conflicts": [], "duplicates": []})
     );
     let older = app
         .json(
@@ -441,4 +441,38 @@ async fn conflicts_and_duplicates_are_shown_and_settled() {
         .request(Method::POST, &format!("/api/conflicts/{id}/keep"), None)
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "nothing left to settle");
+}
+
+#[tokio::test]
+async fn the_date_of_birth_is_kept_and_gives_the_exported_age() {
+    let app = App::new().await;
+    let records = app
+        .json(
+            Method::PUT,
+            "/api/birth",
+            Some(json!({"birth": "1982-05-14"})),
+        )
+        .await;
+    assert_eq!(records["birth"], "1982-05-14");
+    assert_eq!(
+        app.json(Method::GET, "/api/records", None).await["birth"],
+        "1982-05-14"
+    );
+    let (_, _, text) = app
+        .request(Method::GET, "/api/export?today=2026-11-10", None)
+        .await;
+    let exported: Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(exported["userAge"], 44);
+    for bad in [
+        json!({"birth": "2999-01-01"}),
+        json!({"birth": "1800-01-01"}),
+        json!({"birth": "x"}),
+    ] {
+        let (status, _, _) = app.request(Method::PUT, "/api/birth", Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let cleared = app
+        .json(Method::PUT, "/api/birth", Some(json!({"birth": null})))
+        .await;
+    assert_eq!(cleared["birth"], Value::Null);
 }

@@ -16,6 +16,8 @@ export interface Cycle {
 
 export interface Records {
   age: number;
+  /** The user's date of birth, `YYYY-MM-DD`, if given (synced). */
+  birth: string | null;
   /** Newest first. */
   cycles: Cycle[];
   /** Records changed differently on two devices before they synced. */
@@ -119,10 +121,25 @@ export interface CurrentPhase {
   'show-ongoing-hint': boolean;
 }
 
+export type StageId = 'not-enough' | 'no-change' | 'early' | 'late' | 'post';
+
+/** Where in the menopausal transition, judged from the records (STRAW+10). */
+export interface Stage {
+  stage: StageId;
+  /** Recent cycle lengths looked at. */
+  cycles: number;
+  /** Times consecutive recent cycles differed by 7 days or more. */
+  'variable-pairs': number;
+  /** Longest stretch without a period within the last year, in days. */
+  'longest-gap': number;
+  'since-last': number;
+}
+
 export interface TodayInfo {
   stats: Stats | null;
   prediction: Prediction | null;
   phase: CurrentPhase | null;
+  stage: Stage;
 }
 
 export interface ForecastInfo {

@@ -21,6 +21,7 @@ import type {
   RecordVersion,
   Settings,
   SettingsUpdate,
+  Stage,
   Stats,
   TakenVersion,
   TodayInfo,
@@ -63,6 +64,7 @@ const CYCLES: Cycle[] = [
 /** Records as the server answers them; no sync conflict or duplicate unless given. */
 const recordsOf = (cycles: Cycle[], extra: Partial<Records> = {}): Records => ({
   age: 44,
+  birth: null,
   cycles,
   conflicts: [],
   duplicates: [],
@@ -100,7 +102,13 @@ const prediction = (n: number, date: string, confidence: YearlyPrediction['confi
   'cycle-number': n,
 });
 
-const EMPTY_TODAY: TodayInfo = { stats: null, prediction: null, phase: null };
+const STAGE: Stage = { stage: 'early', cycles: 2, 'variable-pairs': 1, 'longest-gap': 31, 'since-last': 7 };
+const EMPTY_TODAY: TodayInfo = {
+  stats: null,
+  prediction: null,
+  phase: null,
+  stage: { stage: 'not-enough', cycles: 0, 'variable-pairs': 0, 'longest-gap': 0, 'since-last': 0 },
+};
 const EMPTY_FORECAST: ForecastInfo = { stats: null, predictions: null };
 
 interface Call {
@@ -139,6 +147,9 @@ function fakeServer(initial: Backend, overrides: Record<string, () => Response |
     if (override) return override();
     switch (key) {
       case 'GET api/records':
+        return json(state.records);
+      case 'PUT api/birth':
+        state.records = { ...state.records, birth: (body as { birth: string | null }).birth };
         return json(state.records);
       case 'GET api/phases':
         return json(PHASES);
@@ -332,7 +343,7 @@ describe('Sync', () => {
 
 describe('Today', () => {
   it('shows the phase, the bar and the knowledge', async () => {
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="phase-name"]').text()).toBe('卵期');
     expect(w.get('[data-test="cycle-day"]').text()).toBe('8');
@@ -351,7 +362,7 @@ describe('Today', () => {
   });
 
   it('folds the knowledge cards on every visit', async () => {
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST });
     const folds = ['hormones', 'symptoms', 'precautions', 'relief'];
     const isOpen = (w: VueWrapper, name: string) => (w.get(`[data-test="${name}"]`).element as HTMLDetailsElement).open;
     const w = await mountApp();
@@ -363,9 +374,42 @@ describe('Today', () => {
     expect(folds.map((name) => isOpen(again, name))).toEqual([false, false, false, false]);
   });
 
+  it('tells the stage of the transition, and why when tapped', async () => {
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST });
+    const w = await mountApp();
+    const stage = w.get('[data-test="stage"]');
+    expect(stage.attributes('data-stage')).toBe('early');
+    expect(stage.get('summary').text()).toBe('围绝经期早期');
+    expect(stage.classes()).toContain('card'); // its own folded card, like the ones below
+    expect((stage.element as HTMLDetailsElement).open).toBe(false);
+    await stage.get('summary').trigger('click');
+    expect((stage.element as HTMLDetailsElement).open).toBe(true);
+    expect(w.get('[data-test="stage-why"]').text()).toContain('最近 2 个周期里，相邻两个周期长度相差 7 天以上的情况有 1 次');
+    expect(stage.text()).toContain('仅供参考，不是诊断。');
+  });
+
+  it('adds the age to the stage, and a doctor hint when young', async () => {
+    const year = Number(todayLocal().slice(0, 4));
+    const today = { stats: STATS, prediction: null, phase: phase(), stage: STAGE };
+    fakeServer({ records: recordsOf(CYCLES, { birth: `${year - 45}-01-01` }), today, forecast: EMPTY_FORECAST });
+    let w = await mountApp();
+    expect(w.get('[data-test="stage-age"]').text()).toBe('你今年 45 岁。围绝经期通常在 40 多岁开始。');
+    expect(w.find('[data-test="stage-young"]').exists()).toBe(false);
+    w.unmount();
+    wrapper = null;
+    fakeServer({ records: recordsOf(CYCLES, { birth: `${year - 36}-01-01` }), today, forecast: EMPTY_FORECAST });
+    w = await mountApp();
+    expect(w.get('[data-test="stage-young"]').text()).toContain('建议咨询医生');
+    w.unmount();
+    wrapper = null;
+    fakeServer({ records: recordsOf(CYCLES), today, forecast: EMPTY_FORECAST });
+    w = await mountApp();
+    expect(w.find('[data-test="stage-age"]').exists()).toBe(false);
+  });
+
   it('shows the ongoing-period hint', async () => {
     const p = phase({ phase: 'menstruation', 'cycle-day': 2, 'is-ongoing-period': true, 'show-ongoing-hint': true });
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p, stage: STAGE }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="ongoing-hint"]').text()).toContain('经期进行中');
     expect(w.get('[data-phase]').attributes('data-phase')).toBe('menstruation');
@@ -373,7 +417,7 @@ describe('Today', () => {
 
   it('shows a late period', async () => {
     const p = phase({ phase: 'luteal', 'cycle-day': 34, 'days-until-next': -4, 'is-late': true });
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p }, forecast: EMPTY_FORECAST });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: p, stage: STAGE }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="days-until-next"]').text()).toBe('+4');
     expect(w.text()).toContain('已推迟(天)');
@@ -397,7 +441,7 @@ describe('Today', () => {
 
 describe('Records', () => {
   it('lists records with lengths, prefills the end from the average and deletes after confirmation', async () => {
-    const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST });
     localStorage.setItem('yueyun.tab', 'records');
     const w = await mountApp();
     const rows = w.findAll('[data-test="record"]');
@@ -428,7 +472,7 @@ describe('Records', () => {
 
   it('shows the server refusal inside the form after a translated label', async () => {
     fakeServer(
-      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST },
+      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST },
       { 'POST api/cycles': () => new Response('cycle 7: something the server refuses', { status: 400 }) },
     );
     localStorage.setItem('yueyun.tab', 'records');
@@ -459,7 +503,7 @@ describe('Sync decisions on Records', () => {
   const conflict = (current: RecordVersion, other: RecordVersion): Conflict => ({ id: 3, current, other });
 
   async function openRecords(records: Records, overrides: Record<string, () => Response | Promise<Response>> = {}) {
-    const server = fakeServer({ records, today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST }, overrides);
+    const server = fakeServer({ records, today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST }, overrides);
     localStorage.setItem('yueyun.tab', 'records');
     const w = await mountApp();
     return { w, ...server };
@@ -588,7 +632,7 @@ describe('Form validation (nothing is sent)', () => {
   const writes = (calls: Call[]) => calls.filter((c) => c.method === 'POST' || c.method === 'PUT');
 
   async function openForm(edit?: number) {
-    const server = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST });
+    const server = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST });
     localStorage.setItem('yueyun.tab', 'records');
     const w = await mountApp();
     if (edit === undefined) await w.get('[data-test="add"]').trigger('click');
@@ -663,7 +707,7 @@ describe('Forecast', () => {
       stats: STATS,
       predictions: [prediction(1, '2026-10-31', 'high'), prediction(2, '2026-12-01', 'medium'), prediction(3, '2027-01-01', 'low')],
     };
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast });
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast });
     localStorage.setItem('yueyun.tab', 'forecast');
     const w = await mountApp();
     const items = w.findAll('[data-test="prediction"]');
@@ -703,7 +747,7 @@ describe('Import and export in Settings', () => {
 
   async function openData(overrides: Record<string, () => Response | Promise<Response>> = {}) {
     const server = fakeServer(
-      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase() }, forecast: EMPTY_FORECAST },
+      { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE }, forecast: EMPTY_FORECAST },
       overrides,
     );
     localStorage.setItem('yueyun.tab', 'records');
@@ -818,7 +862,7 @@ describe('Import and export in Settings', () => {
 describe('Settings', () => {
   const base = (extra: Partial<Backend> = {}): Backend => ({
     records: recordsOf(CYCLES),
-    today: { stats: STATS, prediction: null, phase: phase() },
+    today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE },
     forecast: EMPTY_FORECAST,
     ...extra,
   });
@@ -1139,6 +1183,21 @@ describe('Settings', () => {
     } finally {
       Reflect.deleteProperty(navigator, 'clipboard');
     }
+  });
+
+  it('keeps the date of birth and tells the age', async () => {
+    const { calls } = fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-test="age"]').text()).toBe('还没有填写出生日期');
+    expect(w.get('[data-test="save-birth"]').attributes('disabled')).toBeDefined();
+    await w.get('[data-test="birth"]').setValue('1982-05-14');
+    await click(w, 'save-birth');
+    await flushPromises();
+    expect(calls.find((c) => c.url === 'api/birth')?.body).toEqual({ birth: '1982-05-14' });
+    const [y, md] = [Number(todayLocal().slice(0, 4)), todayLocal().slice(5)];
+    const age = y - 1982 - (md < '05-14' ? 1 : 0);
+    expect(w.get('[data-test="age"]').text()).toBe(`${age} 岁`);
   });
 
   it('scans a code in the phone app only', async () => {
