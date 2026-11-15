@@ -74,7 +74,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 </script>
 
 <template>
-  <section class="settings" :aria-label="t('settings')" data-test="settings">
+  <section class="settings compact" :aria-label="t('settings')" data-test="settings">
     <header class="screen-head">
       <h2 class="screen-title">{{ t('settings') }}</h2>
       <p class="screen-sub">{{ t('settingsSubtitle') }}</p>
@@ -124,11 +124,13 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 
 .lang-card .card-head { margin-bottom: 0; }
 
-.langs { display: flex; flex: none; margin-left: auto; padding: var(--s-1); border-radius: var(--r-full); background: var(--accent-soft); }
+.langs { display: flex; flex: none; margin-left: auto; padding: 0.1875rem; border-radius: var(--r-full); background: var(--accent-soft); }
 
+/* Looks --tap-compact high (see .compact); the finger target stays --tap. */
 .langs button {
-  min-width: var(--tap);
-  min-height: var(--tap);
+  position: relative;
+  min-width: var(--tap-compact);
+  min-height: calc(var(--tap-compact) - 0.375rem);
   padding: 0 var(--s-3);
   border: 0;
   border-radius: var(--r-full);
@@ -138,6 +140,8 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   font-weight: 600;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
+
+.langs button::after { content: ''; position: absolute; inset: calc((var(--tap-compact) - 0.375rem - var(--tap)) / 2) 0; }
 
 .langs button[aria-pressed='true'] { background: var(--card-solid); color: var(--ink-strong); box-shadow: var(--shadow-1); }
 </style>

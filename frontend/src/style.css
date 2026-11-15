@@ -437,6 +437,48 @@ button:disabled { cursor: default; opacity: 0.5; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
 
+/* --- Compact screens (Settings) ------------------------------------ */
+
+/* Denser cards for screens of many small sections: smaller titles,
+   icons, labels and buttons, tighter spacing.  Small notes (.tiny,
+   .hint) and input text (≥ 16 px, no zoom-on-focus) keep their size.
+   Buttons look --tap-compact high; an invisible margin keeps the
+   finger target at --tap. */
+
+.compact { --tap-compact: 2.25rem; }
+
+.compact .screen-title { font-size: var(--fs-l); }
+
+.compact .screen-head { margin-bottom: var(--s-4); }
+
+.compact .card { padding: var(--s-4); }
+
+.compact .card + .card, .compact .stack > * + * { margin-top: var(--s-3); }
+
+.compact .card-head { margin-bottom: var(--s-3); }
+
+.compact .card-head h3 { font-size: var(--fs-m); }
+
+.compact .chip-icon { width: 2rem; height: 2rem; }
+
+.compact .chip-icon .icon { width: 1.125rem; height: 1.125rem; }
+
+.compact .field > .label { font-size: var(--fs-xs-plus); }
+
+.compact .btn { position: relative; min-height: var(--tap-compact); padding: 0 var(--s-4); font-size: var(--fs-s); }
+
+.compact .btn .icon { width: 1.125rem; height: 1.125rem; }
+
+.compact .btn-small { padding: 0 var(--s-3); }
+
+.compact .btn-icon { width: var(--tap-compact); padding: 0; }
+
+.compact .btn::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--tap-compact) - var(--tap)) / 2) 0;
+}
+
 /* --- Wider screens: same layout, centred --------------------------- */
 
 @media (min-width: 48rem) {

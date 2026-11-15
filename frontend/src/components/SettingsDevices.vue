@@ -169,13 +169,13 @@ async function confirmUnpair(): Promise<void> {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: var(--r-full);
   background: var(--accent-wash);
   color: var(--accent-deep);
   font-family: var(--font-display);
-  font-size: var(--fs-l);
+  font-size: var(--fs-m);
   font-weight: 600;
   box-shadow: 0 0 0 2px var(--card-edge);
 }
