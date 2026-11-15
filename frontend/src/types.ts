@@ -135,11 +135,21 @@ export interface Stage {
   'since-last': number;
 }
 
+export type SignId = 'bleeding-after-menopause' | 'frequent-periods' | 'long-bleeding';
+
+/** A bleeding pattern in the records worth a doctor's opinion. */
+export interface Sign {
+  sign: SignId;
+  /** Days without a period before the last one, the last cycle's length, or the last period's length. */
+  days: number;
+}
+
 export interface TodayInfo {
   stats: Stats | null;
   prediction: Prediction | null;
   phase: CurrentPhase | null;
   stage: Stage;
+  signs: Sign[];
 }
 
 export interface ForecastInfo {

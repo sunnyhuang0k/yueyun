@@ -15,7 +15,7 @@
 //! | POST | `api/cycles` | `{"start":"2026-11-05","end":null}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | PUT | `api/cycles/{id}` | `{"start":"2026-11-05","end":"2026-11-10"}` | `{"id":1,"records":{"age":44,"cycles":[…]}}` |
 //! | DELETE | `api/cycles/{id}` | – | `{"id":1,"records":{"age":44,"cycles":[]}}` |
-//! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null,"stage":{"stage":"not-enough","cycles":0,"variable-pairs":0,"longest-gap":0,"since-last":0}}` (stage: `not-enough`, `no-change`, `early`, `late`, `post`) |
+//! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null,"stage":{"stage":"not-enough","cycles":0,"variable-pairs":0,"longest-gap":0,"since-last":0},"signs":[]}` (stage: `not-enough`, `no-change`, `early`, `late`, `post`; signs: `{"sign":"bleeding-after-menopause"\|"frequent-periods"\|"long-bleeding","days":N}`) |
 //! | GET | `api/forecast?today=YYYY-MM-DD` | – | `{"stats":null,"predictions":null}` |
 //! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation"},…},…}` |
 //! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
@@ -510,6 +510,8 @@ struct TodayResponse {
     /// Where in the menopausal transition, from the records (not in the
     /// desktop app).
     stage: crate::stage::Stage,
+    /// Bleeding patterns worth a doctor's opinion (not in the desktop app).
+    signs: Vec<crate::signs::Sign>,
 }
 
 async fn get_today(
@@ -523,6 +525,7 @@ async fn get_today(
         prediction: crate::forecast::predict_next(&records.cycles),
         phase: crate::phase::calculate(&records.cycles, today),
         stage: crate::stage::judge(&records.cycles, today),
+        signs: crate::signs::find(&records.cycles),
     }))
 }
 

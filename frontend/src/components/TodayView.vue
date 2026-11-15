@@ -6,7 +6,7 @@ import { computed } from 'vue';
 import { formatDay, yearsBetween } from '../dates';
 import { lang, localList, localText, phaseBarName, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
-import { PHASE_IDS, type CurrentPhase, type PhaseId, type StageId } from '../types';
+import { PHASE_IDS, type CurrentPhase, type PhaseId, type SignId, type StageId } from '../types';
 import AppIcon from './AppIcon.vue';
 import LoadState from './LoadState.vue';
 import PhaseIcon from './PhaseIcon.vue';
@@ -32,6 +32,19 @@ const STAGE_NAMES: Record<StageId, MessageKey> = {
 };
 
 const stage = computed(() => info.value?.stage ?? null);
+
+const SIGN_TEXTS: Record<SignId, MessageKey> = {
+  'bleeding-after-menopause': 'signBleedingAfterMenopause',
+  'frequent-periods': 'signFrequentPeriods',
+  'long-bleeding': 'signLongBleeding',
+};
+
+/** Bleeding patterns worth a doctor's opinion; none most of the time. */
+const signs = computed(() => info.value?.signs ?? []);
+const urgent = computed(() => signs.value.some((s) => s.sign === 'bleeding-after-menopause'));
+
+/** What the records cannot show but also deserves a doctor. */
+const ALSO_KEYS: readonly MessageKey[] = ['signsAlsoHeavy', 'signsAlsoBetween', 'signsAlsoSex'];
 
 const stageWhy = computed(() => {
   const s = stage.value;
@@ -161,8 +174,29 @@ const retry = () => void store.load();
           </p>
         </article>
 
+        <!-- Worth a doctor's opinion: only when the records show it; why, when tapped -->
+        <details v-if="signs.length" class="card fold signs rise" style="--i: 3" data-test="signs">
+          <summary class="card-head">
+            <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
+            <div class="signs-head">
+              <h3>{{ t('signsTitle') }}</h3>
+              <p v-for="s in signs" :key="s.sign" class="sign" :data-sign="s.sign">{{ t(SIGN_TEXTS[s.sign], { days: s.days }) }}</p>
+            </div>
+            <AppIcon name="chevron" class="fold-arrow" />
+          </summary>
+          <p v-if="urgent" class="notice notice-amber signs-urgent" data-test="signs-urgent">
+            <AppIcon name="alert" class="icon-s" />{{ t('signsUrgent') }}
+          </p>
+          <p class="body-text">{{ t('signsWhy') }}</p>
+          <p class="body-text signs-also">{{ t('signsAlso') }}</p>
+          <ul class="dotted">
+            <li v-for="key in ALSO_KEYS" :key="key">{{ t(key) }}</li>
+          </ul>
+          <p class="stage-note">{{ t('signsSource') }}</p>
+        </details>
+
         <!-- The stage of the transition (folded like the cards below: why, and what it is worth) -->
-        <details v-if="stage" class="card fold rise" style="--i: 3" :data-stage="stage.stage" data-test="stage">
+        <details v-if="stage" class="card fold rise" style="--i: 4" :data-stage="stage.stage" data-test="stage">
           <summary class="card-head">
             <span class="chip-icon tint-rose"><AppIcon name="trend" /></span>
             <h3>{{ t(STAGE_NAMES[stage.stage]) }}</h3>
@@ -177,7 +211,7 @@ const retry = () => void store.load();
         </details>
 
         <!-- What the phase means: folded, opened on demand, never remembered -->
-        <details class="card fold rise" style="--i: 4" data-test="hormones">
+        <details class="card fold rise" style="--i: 5" data-test="hormones">
           <summary class="card-head">
             <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
             <h3>{{ t('hormones') }}</h3>
@@ -186,7 +220,7 @@ const retry = () => void store.load();
           <p class="body-text">{{ localText(knowledge['hormone-info']) }}</p>
         </details>
 
-        <details class="card fold rise" style="--i: 5" data-test="symptoms">
+        <details class="card fold rise" style="--i: 6" data-test="symptoms">
           <summary class="card-head">
             <span class="chip-icon phase-chip"><PhaseIcon :phase="phase.phase" class="chip-phase-icon" /></span>
             <h3>{{ t('symptoms') }}</h3>
@@ -197,7 +231,7 @@ const retry = () => void store.load();
           </ul>
         </details>
 
-        <details class="card fold rise" style="--i: 6" data-test="precautions">
+        <details class="card fold rise" style="--i: 7" data-test="precautions">
           <summary class="card-head">
             <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
             <h3>{{ t('precautions') }}</h3>
@@ -210,7 +244,7 @@ const retry = () => void store.load();
           </ol>
         </details>
 
-        <details class="card fold rise" style="--i: 7" data-test="relief">
+        <details class="card fold rise" style="--i: 8" data-test="relief">
           <summary class="card-head">
             <span class="chip-icon tint-teal"><AppIcon name="heart" /></span>
             <h3>{{ t('relief') }}</h3>
@@ -334,6 +368,24 @@ const retry = () => void store.load();
 
 .stage-age { margin-top: var(--s-2); }
 
+/* Amber like the other warnings, so it stands out among the folded cards. */
+.signs { background: var(--amber-wash); border-color: var(--amber-soft); }
+
+.signs .card-head { align-items: flex-start; }
+
+.signs-head { flex: 1; min-width: 0; }
+
+.signs-head h3 { color: var(--amber-ink); }
+
+/* Same text size as the other cards' explanations (.body-text). */
+.sign { margin-top: var(--s-1); color: var(--ink); font-size: var(--fs-s); line-height: 1.7; }
+
+.signs .dotted li { font-size: var(--fs-s); line-height: 1.7; }
+
+.signs-urgent { margin-bottom: var(--s-3); font-weight: 600; }
+
+.signs-also { margin-top: var(--s-3); }
+
 .stage-young { margin-top: var(--s-3); font-size: var(--fs-xs-plus); }
 
 .stage-note { margin-top: var(--s-2); color: var(--muted); font-size: var(--fs-xs); }
@@ -419,4 +471,6 @@ const retry = () => void store.load();
   border-radius: var(--r-full);
   background: var(--teal);
 }
+
+.signs .dotted li::before { background: var(--amber); }
 </style>

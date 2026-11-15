@@ -156,6 +156,23 @@ async fn today_forecast_and_phases_routes_have_the_contract_shape() {
     assert_eq!(today["stats"]["avg-cycle-length"], 28);
     assert_eq!(today["phase"]["phase"], "follicular");
     assert!(today["prediction"]["date"].is_string());
+    assert_eq!(today["signs"], serde_json::json!([]));
+    app.json(
+        Method::POST,
+        "/api/cycles",
+        Some(completed("2026-11-20", "2026-11-29")),
+    )
+    .await;
+    let today = app
+        .json(Method::GET, "/api/today?today=2026-11-30", None)
+        .await;
+    assert_eq!(
+        today["signs"],
+        serde_json::json!([
+            {"sign": "frequent-periods", "days": 19},
+            {"sign": "long-bleeding", "days": 10},
+        ])
+    );
     let forecast = app
         .json(Method::GET, "/api/forecast?today=2026-11-10", None)
         .await;

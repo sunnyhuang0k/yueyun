@@ -277,6 +277,8 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(text_of(page, '[data-test="phase-name"]'), k["name"][lang], "phase name")
     # The stage of the transition, as the API judges it.
     equal(text_of(page, '[data-test="stage"] summary'), tx["stage"][info["stage"]["stage"]], "stage")
+    # The doctor card: there exactly when the API finds signs, one line each.
+    equal(page.locator('[data-test="signs"] .sign').count(), len(info["signs"]), "doctor signs")
     equal(text_of(page, '[data-test="phase-description"]'), k["description"][lang], "phase description")
     equal(text_of(page, '[data-test="cycle-day"]'), str(phase["cycle-day"]), "cycle day")
     late = phase["is-late"]

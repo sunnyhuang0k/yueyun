@@ -11,6 +11,7 @@ pub mod phase;
 pub mod replica;
 pub mod server;
 pub mod settings;
+pub mod signs;
 pub mod stage;
 pub mod stats;
 pub mod sync;
