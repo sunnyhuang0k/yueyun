@@ -147,6 +147,7 @@ const MESSAGES = {
     trendLengthening: '周期在逐渐延长',
     trendShortening: '周期在逐渐缩短',
     trendStable: '周期基本稳定',
+    forecastNote: '月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。',
 
     settings: '设置',
     settingsSubtitle: '本机、配对设备与同步',
@@ -216,6 +217,12 @@ const MESSAGES = {
     relaysCustom: '我的中继服务器',
     relaysList: '中继服务器地址，每行一个',
     relaysRequired: '请至少填写一个中继服务器地址',
+    aboutTitle: '关于月韵',
+    aboutVersion: '版本 {version}',
+    aboutPurpose: '月韵只是记录月经的工具，不能代替医生的诊断和建议，也不能用来避孕。',
+    aboutPrivacy: '你的记录只保存在你自己的设备上，只在你配对的设备之间加密同步。我们收不到你的记录，也不收集任何数据。',
+    privacyPolicy: '隐私政策',
+    termsOfUse: '使用条款',
   },
   en: {
     appName: 'Yueyun',
@@ -350,6 +357,7 @@ const MESSAGES = {
     trendLengthening: 'cycles are gradually getting longer',
     trendShortening: 'cycles are gradually getting shorter',
     trendStable: 'cycles are mostly stable',
+    forecastNote: 'Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.',
 
     settings: 'Settings',
     settingsSubtitle: 'This device, paired devices and sync',
@@ -419,6 +427,12 @@ const MESSAGES = {
     relaysCustom: 'My relay servers',
     relaysList: 'Relay server URLs, one per line',
     relaysRequired: 'Enter at least one relay server URL',
+    aboutTitle: 'About Yueyun',
+    aboutVersion: 'Version {version}',
+    aboutPurpose: 'Yueyun is only a tool to record your periods: it does not replace the diagnosis or advice of a doctor, and it must not be used for contraception.',
+    aboutPrivacy: 'Your records stay on your own devices and sync, encrypted, only between the devices you pair. We never receive your records and collect no data.',
+    privacyPolicy: 'Privacy policy',
+    termsOfUse: 'Terms of use',
   },
 } as const satisfies Record<Lang, Record<string, string>>;
 

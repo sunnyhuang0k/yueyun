@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "opener",
+  "description": "The app page (served by the app itself on a loopback port) may open the pages of the app's website in the browser, and nothing else.",
+  "windows": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:*/*"] },
+  "permissions": [
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://yueyun.0k.io/*" }] }
+  ]
+}

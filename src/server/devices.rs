@@ -53,6 +53,8 @@ pub(super) struct SettingsView {
     /// Whether sync runs on this device.
     sync: bool,
     relay_connected: bool,
+    /// The program's version, shown in About.
+    version: &'static str,
 }
 
 fn settings_view(state: &AppState) -> SettingsView {
@@ -66,6 +68,7 @@ fn settings_view(state: &AppState) -> SettingsView {
         relays: settings.relays,
         sync: syncer.is_some(),
         relay_connected: syncer.is_some_and(|syncer| syncer.relay_connected()),
+        version: env!("CARGO_PKG_VERSION"),
     }
 }
 

@@ -131,7 +131,7 @@ interface Backend {
 const THIS_DEVICE: DeviceInfo = { id: 'a'.repeat(64), name: 'Test phone' };
 const LAPTOP: DeviceInfo = { id: 'b'.repeat(64), name: 'Laptop' };
 const TABLET: DeviceInfo = { id: 'c'.repeat(64), name: 'Tablet' };
-const SETTINGS: Settings = { device: THIS_DEVICE, relays: [], sync: true, 'relay-connected': true };
+const SETTINGS: Settings = { device: THIS_DEVICE, relays: [], sync: true, 'relay-connected': true, version: '0.1.0' };
 const CODE = 'YUEYUN1TESTCODE0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** A fake backend: answers by method + URL, records every request. */
@@ -762,6 +762,8 @@ describe('Forecast', () => {
     expect(w.find('[data-test="notes"]').exists()).toBe(false);
     expect(w.findAll('[data-test="trend"]')).toHaveLength(1);
     expect(w.get('.screen-head [data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长');
+    // For any age: no word of perimenopause.
+    expect(w.get('[data-test="forecast-note"]').text()).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
     await toggleSettings(w);
     await w.get('[data-lang="en"]').trigger('click');
     await toggleSettings(w);
@@ -777,6 +779,7 @@ describe('Forecast', () => {
     const w = await mountApp();
     expect(w.find('[data-test="forecast-empty"]').exists()).toBe(true);
     expect(w.find('[data-test="trend"]').exists()).toBe(false);
+    expect(w.find('[data-test="forecast-note"]').exists()).toBe(false);
     expect(w.find('[data-test="notes"]').exists()).toBe(false);
   });
 });
@@ -1267,6 +1270,48 @@ describe('Settings', () => {
     await flushPromises();
     expect(calls.map((c) => c.command)).toEqual(['plugin:dialog|save']);
     expect(w.find('[data-test="data-note"]').exists()).toBe(false);
+  });
+
+  it('tells what the app is not for, its version, and links the website in the language', async () => {
+    fakeServer(base());
+    const w = await mountApp();
+    await toggleSettings(w);
+    expect(w.get('[data-test="version"]').text()).toBe('版本 0.1.0');
+    expect(w.get('[data-test="about-purpose"]').text()).toContain('不能用来避孕');
+    expect(w.get('[data-test="about-privacy"]').text()).toContain('我们收不到你的记录');
+    const privacy = w.get('[data-test="link-privacy"]');
+    expect(privacy.text()).toBe('隐私政策');
+    expect(privacy.attributes('href')).toBe('https://yueyun.0k.io/privacy/?lang=zh');
+    expect(privacy.attributes('target')).toBe('_blank');
+    setLang('en');
+    await flushPromises();
+    expect(w.get('[data-test="link-terms"]').attributes('href')).toBe('https://yueyun.0k.io/terms/?lang=en');
+    expect(w.get('[data-test="version"]').text()).toBe('Version 0.1.0');
+  });
+
+  it('opens the website in the browser from the phone app', async () => {
+    fakeServer(base());
+    const opened: unknown[] = [];
+    let answer: Promise<unknown> = Promise.resolve(null);
+    vi.stubGlobal('__TAURI_INTERNALS__', {
+      invoke: (command: string, args: unknown) => {
+        opened.push([command, args]);
+        return answer;
+      },
+    });
+    const w = await mountApp();
+    await toggleSettings(w);
+    const event = new MouseEvent('click', { cancelable: true });
+    w.get('[data-test="link-privacy"]').element.dispatchEvent(event);
+    await flushPromises();
+    expect(event.defaultPrevented).toBe(true); // not followed in the app's window
+    expect(opened).toEqual([['plugin:opener|open_url', { url: 'https://yueyun.0k.io/privacy/?lang=zh' }]]);
+    expect(w.find('[data-test="about"] [role="alert"]').exists()).toBe(false);
+    answer = Promise.reject(new Error('not allowed'));
+    answer.catch(() => {});
+    await w.get('[data-test="link-terms"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-test="about"] [role="alert"]').text()).toContain('not allowed');
   });
 
   it('scans a code in the phone app only', async () => {

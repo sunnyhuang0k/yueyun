@@ -26,6 +26,9 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init());
+    // The website's pages (privacy policy, terms), opened in the browser
+    // rather than in the app's window.
+    let builder = builder.plugin(tauri_plugin_opener::init());
     builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;

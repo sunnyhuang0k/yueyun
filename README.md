@@ -8,7 +8,8 @@ directly (like Syncthing) while the app is open on both.
 Screens: **Today** (cycle day, phase, advice, next period),
 **Records** (add, edit, delete periods), **Forecast**, and **Settings**
 (this device, paired devices and pairing by QR code, relay servers,
-import/export of the desktop app's `data.json`, language).  Interface in
+import/export of the desktop app's `data.json`, language, about: version,
+privacy policy and terms on https://yueyun.0k.io).  Interface in
 Chinese and English.
 
 ## Usage

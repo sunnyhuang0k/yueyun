@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings, opened by the header's menu button: this device, the paired
 // devices, pairing a new one, the relay servers, import and export of the
-// desktop app's data.json, the language.
+// desktop app's data.json, the language, about the app.
 import { onBeforeUnmount, onMounted, reactive } from 'vue';
 import * as api from '../api';
 import { LANG_NAMES, LANGS, lang, setLang, t } from '../i18n';
@@ -9,6 +9,7 @@ import { fill, loaded, useStore, type Loaded } from '../state';
 import type { PairedDevice, Settings } from '../types';
 import AppIcon from './AppIcon.vue';
 import LoadState from './LoadState.vue';
+import SettingsAbout from './SettingsAbout.vue';
 import SettingsData from './SettingsData.vue';
 import SettingsDevices from './SettingsDevices.vue';
 import SettingsPairing from './SettingsPairing.vue';
@@ -116,6 +117,8 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
         </div>
       </div>
     </section>
+
+    <SettingsAbout class="after-stack" :version="settings.value?.version ?? null" />
   </section>
 </template>
 

@@ -80,6 +80,7 @@ const retry = () => void store.load();
             </li>
           </ol>
         </article>
+        <p class="forecast-note tiny" data-test="forecast-note">{{ t('forecastNote') }}</p>
       </template>
     </LoadState>
   </section>
@@ -153,6 +154,8 @@ const retry = () => void store.load();
   font-weight: 500;
   animation: rise var(--slow) var(--ease) both;
 }
+
+.forecast-note { margin: var(--s-3) var(--s-2) 0; color: var(--faint); text-align: center; }
 
 .forecast .card { padding: var(--s-4); }
 

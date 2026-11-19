@@ -64,6 +64,7 @@ TEXT = {
         "confidence": {"high": "高置信度", "medium": "中置信度", "low": "低置信度"},
         "range": "可能范围：{a} - {b}",
         "trend": "当前周期趋势：{t}",
+        "forecastNote": "月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。",
         "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
         "importConfirm": "导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。",
         "imported": "已导入 {n} 条记录",
@@ -100,6 +101,7 @@ TEXT = {
         "confidence": {"high": "High confidence", "medium": "Medium confidence", "low": "Low confidence"},
         "range": "Possible range: {a} – {b}",
         "trend": "Cycle trend: {t}",
+        "forecastNote": "Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.",
         "trends": {
             "lengthening": "cycles are gradually getting longer",
             "shortening": "cycles are gradually getting shorter",
@@ -381,7 +383,9 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
     predictions = forecast["predictions"]
     if predictions is None:
         expect(page.locator('[data-test="forecast-empty"]')).to_contain_text(tx["forecastEmpty"])
+        expect(page.locator('[data-test="forecast-note"]')).to_have_count(0)
         return forecast
+    equal(text_of(page, '[data-test="forecast-note"]'), tx["forecastNote"], "forecast note")
     items = page.locator('[data-test="prediction"]')
     expect(items).to_have_count(len(predictions))
     equal(text_of(page, '[data-test="schedule-count"]'), tx["schedule"].format(n=len(predictions)), "schedule count")
@@ -609,10 +613,18 @@ def run(shots: Path, headed: bool) -> None:
                 assert box is not None
                 check(abs(box["y"] + box["height"] - VIEWPORT["height"]) < 1, "tab bar at the bottom")
                 def check_targets() -> None:
+                    # The finger target: the box, grown by an invisible ::after
+                    # margin where compact buttons have one.
                     for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice').all():
-                        b = target.bounding_box()
-                        if b:
-                            check(b["height"] >= 43.9, f"touch target too small: {norm(target.text_content())!r} {b}")
+                        if not target.is_visible():
+                            continue
+                        height = target.evaluate("""el => {
+                            const box = el.getBoundingClientRect().height;
+                            const after = getComputedStyle(el, '::after');
+                            if (after.content === 'none' || after.position !== 'absolute') return box;
+                            return Math.max(box, box - parseFloat(after.top) - parseFloat(after.bottom));
+                        }""")
+                        check(height >= 43.9, f"touch target too small: {norm(target.text_content())!r} {height}")
                     equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
 
                 check_targets()
@@ -620,6 +632,11 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-test="show-code"]')).to_be_visible()
                 shot(page, shots / "settings-zh.png")
                 check_targets()
+                # About: the running program's version, the website in the language.
+                version = server.get("api/settings")["version"]
+                equal(text_of(page, '[data-test="version"]'), f"版本 {version}", "version")
+                equal(page.get_attribute('[data-test="link-privacy"]', "href"),
+                      "https://yueyun.0k.io/privacy/?lang=zh", "privacy link")
                 tab(page, "records")
                 check(not errors, f"page errors: {errors}")
                 browser.close()

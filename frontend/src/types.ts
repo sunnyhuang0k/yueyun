@@ -185,6 +185,8 @@ export interface Settings {
   /** Whether sync runs on this device. */
   sync: boolean;
   'relay-connected': boolean;
+  /** The program's version. */
+  version: string;
 }
 
 export interface SettingsUpdate {

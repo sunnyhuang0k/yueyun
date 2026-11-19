@@ -283,6 +283,7 @@ async fn settings_are_validated_and_kept() {
         .is_empty());
     assert_eq!(settings["relays"], json!([]));
     assert_eq!(settings["sync"], true);
+    assert_eq!(settings["version"], env!("CARGO_PKG_VERSION"));
     let changed = json!({"name": "Phone", "relays": ["https://relay.example.org/"]});
     let saved = app.json(Method::PUT, "/api/settings", Some(changed)).await;
     assert_eq!(saved["device"]["name"], "Phone");
