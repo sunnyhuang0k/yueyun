@@ -1,0 +1,92 @@
+# Google Play 上架资料
+
+在 Play Console 里填表时对照用。规则核实日期：2026-11-20（Play Console 帮助）。
+
+## 安装包
+
+- `bin/android --aab` → `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`
+- 版本 1.0.0（versionCode 1000000），只有 arm64，targetSdk 37，约 17 MB。
+- **签名：Google Play 应用签名（她选的 A）。** 我们的 `release.jks` 只是「上传密钥」；应用签名密钥由 Google 生成、保管。
+  创建应用时选「让 Google 生成并保管应用签名密钥」（默认）。
+  后果：她手机上自己装的版本签名不同，第一次从商店安装前要先卸载（记录在电脑上，配对后同步回来）。
+- 每次上传都要更高的版本号：三个文件一起改（`Cargo.toml`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`）。
+
+## 商店信息（主要语言：中文（简体）zh-CN；另加 English (United States) en-US）
+
+| | 中文 | English |
+|---|---|---|
+| 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker |
+| 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Log periods, follow your cycle, forecast the next one. Your data stays with you. |
+
+### 完整说明（中文）
+
+```
+月韵是一个简单、私密的经期记录工具。打开就能记录，不需要注册账号。
+
+• 今日：现在是周期的第几天、处在哪个阶段、离下次月经还有几天。
+• 记录：只需记下每次月经开始和结束的日期，统计会自动更新。
+• 年度预测：根据你的记录，预测未来一年的月经，并给出可能的范围。
+• 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
+• 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
+• 多设备同步：在你自己的手机和电脑之间直接加密同步，不经过我们的服务器。
+• 中文、英文界面。
+
+隐私：你的记录只保存在你自己的设备上。没有账号，没有广告，没有统计追踪，我们收不到你的任何记录。
+
+请注意：月韵只是记录工具，不是医疗器械，不做诊断，不能用来避孕。月经周期和经期天数都可能受各种因素影响而变化，预测仅供参考。应用仅依据你记录的信息进行就医提醒，无法发现所有需要就医的情况；如对健康有任何疑问，请咨询医疗专业人员。
+```
+
+### Full description (English)
+
+```
+Yueyun is a simple, private period tracker. Open it and record: no account needed.
+
+• Today: your cycle day, your phase, and how many days until your next period.
+• Records: just the start and end date of each period; the statistics update by themselves.
+• Yearly forecast: your periods over the next twelve months, with a possible range, estimated from your records.
+• Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
+• Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
+• Sync between devices: direct, encrypted sync between your own phone and computer, never through our servers.
+• Chinese and English interface.
+
+Privacy: your records stay on your own devices. No account, no ads, no analytics; we never receive any of your records.
+
+Please note: Yueyun is only a tracking tool. It is not a medical device, does not make a diagnosis, and must not be used for contraception. Cycle length and period length can change for many reasons: the forecast is for information only. The doctor reminders are based only on the information you record and cannot detect every situation that needs medical care. For any question about your health, see a health professional.
+```
+
+## 图片（`doc/play/`）
+
+| 项目 | 文件 | 规格 |
+|---|---|---|
+| 应用图标 | `icon-512.png` | 512×512 PNG，满幅方形（Google 自己加圆角） |
+| 置顶大图 | `feature-zh.png` / `feature-en.png` | 1024×500 |
+| 手机截图 | `zh-1-today.png` … `zh-5-sync.png`，`en-…` 同 | 1080×1920（9:16），合成记录 |
+
+截图重新生成：`python3 frontend/e2e/store_shots.py --out DIR`（先 `npm run build` + `cargo build --release`）。
+大图：`cd doc/play && python3 feature.py`。
+
+## 商店设置
+
+- 应用类别：**健康与健身**（Health & Fitness）。
+- 联系邮箱：`yueyun@0k.io`；网站：`https://yueyun.0k.io`。
+- 隐私政策网址：`https://yueyun.0k.io/privacy/`
+- 免费；无广告（「包含广告」：否）。
+
+## 「应用内容」各表的答案
+
+- **隐私政策**：`https://yueyun.0k.io/privacy/`
+- **广告**：不含广告。
+- **应用访问权限**：所有功能都无需登录、无需特殊权限即可使用。
+- **目标受众**：**13 岁以上**（13–15、16–17、18+）。不选 13 岁以下（否则要遵守「家庭」政策，严格得多）。
+- **内容分级问卷**：类别选「全部其他应用类型」（不是游戏）；暴力、性、粗俗语言、受管制物品、赌博：全部「否」；用户之间互动 / 分享位置 / 购买数字商品：「否」。
+- **数据安全**：「是否收集或分享任何必需的用户数据类型？」→ **否**。
+  理由（Google 的规定）：只在设备上处理的数据不算收集；端到端加密、只有收发双方能读的数据也不算。月韵的记录只在设备上；设备间同步经 iroh 端到端加密，中继服务器读不到。
+  可以讨论的一点：同步时 n0 的公共中继和地址查询服务会看到设备的网络地址（IP）和设备的随机公钥；这不是 Google 表里的「用户数据类型」中我们收集的东西（我们没有服务器），隐私政策里已写明。
+- **健康类应用声明**：选「**经期追踪**」（Period Tracking）。不是医疗器械类。
+- **政府应用 / 金融功能 / 新闻应用**：都「否」。
+
+## 正式上架前：封闭测试（个人账号必须）
+
+- 2023-11-13 以后开的个人账号：封闭测试至少 **12 人**，**连续 14 天** opt-in，然后在「信息中心」申请正式版。
+- 测试者要有 Android 手机和 Google 账号；用测试链接加入后从 Play 商店安装。
+- 申请正式版时要回答关于测试情况的问题（测试者的反馈、做了哪些改进）：测试期间记下反馈。
