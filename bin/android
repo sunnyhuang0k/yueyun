@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 #
-# Build the Android app (debug APK, arm64) and install it on the phone
-# connected over USB with USB debugging on.
+# Build the Android app (arm64) and install it on the phone connected
+# over USB with USB debugging on; or build the bundle for Google Play.
 #
-#   bin/android                      # debug build + install
-#   bin/android --release            # signed release build + install
+#   bin/android                      # debug APK + install
+#   bin/android --release            # signed release APK + install
 #   bin/android [--release] --no-install
+#   bin/android --aab                # signed release bundle (.aab) for
+#                                    # Google Play, not installed
+#
+# Google Play needs a higher version for every upload: bump ``version``
+# in Cargo.toml, src-tauri/Cargo.toml and src-tauri/tauri.conf.json (the
+# Android versionCode comes from it: 1.2.3 -> 1002003).
 #
 # Needs (user-level, see doc/admin.md): JDK 21 through sdkman, the
 # Android SDK + NDK under ~/Android/Sdk, cargo-tauri, the Rust Android
@@ -23,11 +29,13 @@ NDK_VERSION=27.3.13750724
 root=$(cd "$(dirname "$0")/.." && pwd)
 install=1
 profile=debug
+format=apk
 for arg in "$@"; do
     case "$arg" in
         --no-install) install=0 ;;
         --release) profile=release ;;
-        *) die "unknown argument: $arg (expected --release, --no-install)" ;;
+        --aab) format=aab profile=release install=0 ;;
+        *) die "unknown argument: $arg (expected --release, --no-install, --aab)" ;;
     esac
 done
 if [ "$profile" = release ] && [ ! -f "$HOME/.config/yueyun-ng/keystore.properties" ]; then
@@ -45,10 +53,17 @@ source "$HOME/.cargo/env"
 info "Building the frontend..."
 (cd "$root/frontend" && source "$HOME/.nvm/nvm.sh" >/dev/null && nvm use >/dev/null && npm run build)
 
-info "Building the APK..."
-flags=(--target aarch64 --apk)
+info "Building the ${format^^}..."
+flags=(--target aarch64 "--$format")
 [ "$profile" = debug ] && flags+=(--debug)
 (cd "$root/src-tauri" && cargo tauri android build "${flags[@]}")
+if [ "$format" = aab ]; then
+    aab=$root/src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
+    [ -f "$aab" ] || die "bundle not found: $aab"
+    "$JAVA_HOME/bin/jarsigner" -verify "$aab" >/dev/null || die "bundle not signed: $aab"
+    info "AAB (signed with the upload key): $aab"
+    exit 0
+fi
 apk=$root/src-tauri/gen/android/app/build/outputs/apk/universal/$profile/app-universal-$profile.apk
 [ -f "$apk" ] || die "APK not found: $apk"
 info "APK: $apk"

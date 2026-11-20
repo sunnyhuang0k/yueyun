@@ -1,6 +1,6 @@
 [package]
 name = "yueyun-ng-app"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "Yueyun as a phone (and desktop) app: the same server and frontend in a Tauri 2 window"
 license = "MIT"
