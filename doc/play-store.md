@@ -6,17 +6,21 @@
 
 - `bin/android --aab` → `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`
 - 版本 1.0.0（versionCode 1000000），只有 arm64，targetSdk 37，约 17 MB。
-- **签名：Google Play 应用签名（她选的 A）。** 我们的 `release.jks` 只是「上传密钥」；应用签名密钥由 Google 生成、保管。
-  创建应用时选「让 Google 生成并保管应用签名密钥」（默认）。
-  后果：她手机上自己装的版本签名不同，第一次从商店安装前要先卸载（记录在电脑上，配对后同步回来）。
+- 上传前用 `bin/android --aab` 重新打包（2026-11-20 那次打的包还没有法文）。
+- **签名：用我们自己的钥匙（她选的 B，2026-11-20 从 A 改过来）。** 多平台发布（网站、GitHub、开源商店 + Google Play）必须所有渠道同一个签名，用户才能换渠道更新。
+  创建应用、第一次上传前，在「应用签名」里选**使用自己的应用签名密钥**（不是默认的「由 Google 生成」），按 Play Console 给的步骤（PEPK 工具）把 `release.jks` 里的钥匙加密上传给 Google。这一步只能在第一次发布前做。
+  好处：她手机上现在装的版本可以直接从商店更新，不用卸载。
+  钥匙绝不能外泄，也绝不能丢（丢了就再也不能更新）：备份见 `doc/admin.md`。
 - 每次上传都要更高的版本号：三个文件一起改（`Cargo.toml`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`）。
 
-## 商店信息（主要语言：中文（简体）zh-CN；另加 English (United States) en-US）
+## 商店信息（主要语言：中文（简体）zh-CN；另加 English (United States) en-US、Français (France) fr-FR）
 
-| | 中文 | English |
-|---|---|---|
-| 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker |
-| 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Log periods, follow your cycle, forecast the next one. Your data stays with you. |
+| | 中文 | English | Français |
+|---|---|---|---|
+| 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker | Yueyun : vos règles en privé |
+| 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Log periods, follow your cycle, forecast the next one. Your data stays with you. | Notez vos règles, suivez votre cycle et prévoyez la suite. Tout reste chez vous. |
+
+法文的商店文字要请 Valentin 审过再填。
 
 ### 完整说明（中文）
 
@@ -29,7 +33,7 @@
 • 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
 • 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
 • 多设备同步：在你自己的手机和电脑之间直接加密同步，不经过我们的服务器。
-• 中文、英文界面。
+• 中文、英文、法文界面。
 
 隐私：你的记录只保存在你自己的设备上。没有账号，没有广告，没有统计追踪，我们收不到你的任何记录。
 
@@ -47,11 +51,29 @@ Yueyun is a simple, private period tracker. Open it and record: no account neede
 • Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
 • Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
 • Sync between devices: direct, encrypted sync between your own phone and computer, never through our servers.
-• Chinese and English interface.
+• Chinese, English and French interface.
 
 Privacy: your records stay on your own devices. No account, no ads, no analytics; we never receive any of your records.
 
 Please note: Yueyun is only a tracking tool. It is not a medical device, does not make a diagnosis, and must not be used for contraception. Cycle length and period length can change for many reasons: the forecast is for information only. The doctor reminders are based only on the information you record and cannot detect every situation that needs medical care. For any question about your health, see a health professional.
+```
+
+### Description complète (français)
+
+```
+Yueyun est un outil simple et privé pour noter vos règles. Ouvrez l’application et notez : aucun compte n’est nécessaire.
+
+• Aujourd’hui : votre jour du cycle, votre phase et le nombre de jours avant vos prochaines règles.
+• Relevés : seulement la date de début et de fin de chaque période ; les statistiques se mettent à jour toutes seules.
+• Prévisions de l’année : vos règles des douze prochains mois, avec une fourchette possible, estimées à partir de vos relevés.
+• Stade : l’évolution de la régularité de vos règles, d’après vos relevés (selon la classification internationale STRAW+10).
+• Rappels de consultation : quand vos relevés montrent certains saignements, un rappel de consulter un médecin.
+• Synchronisation entre appareils : directe et chiffrée entre votre téléphone et votre ordinateur, sans passer par nos serveurs.
+• Interface en chinois, en anglais et en français.
+
+Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte, pas de publicité, pas de mesure d’audience ; nous ne recevons aucun de vos relevés.
+
+À noter : Yueyun n’est qu’un outil de suivi. Ce n’est pas un dispositif médical, il ne pose aucun diagnostic et ne doit pas être utilisé comme moyen de contraception. La durée du cycle et la durée des règles peuvent varier pour de nombreuses raisons : la prévision est donnée à titre indicatif. Les rappels de consultation reposent uniquement sur les informations que vous enregistrez et ne peuvent pas détecter toutes les situations qui nécessitent des soins. Pour toute question sur votre santé, consultez un professionnel de santé.
 ```
 
 ## 图片（`doc/play/`）
@@ -59,8 +81,8 @@ Please note: Yueyun is only a tracking tool. It is not a medical device, does no
 | 项目 | 文件 | 规格 |
 |---|---|---|
 | 应用图标 | `icon-512.png` | 512×512 PNG，满幅方形（Google 自己加圆角） |
-| 置顶大图 | `feature-zh.png` / `feature-en.png` | 1024×500 |
-| 手机截图 | `zh-1-today.png` … `zh-5-sync.png`，`en-…` 同 | 1080×1920（9:16），合成记录 |
+| 置顶大图 | `feature-zh.png` / `feature-en.png` / `feature-fr.png` | 1024×500 |
+| 手机截图 | `zh-1-today.png` … `zh-5-sync.png`，`en-…`、`fr-…` 同 | 1080×1920（9:16），合成记录 |
 
 截图重新生成：`python3 frontend/e2e/store_shots.py --out DIR`（先 `npm run build` + `cargo build --release`）。
 大图：`cd doc/play && python3 feature.py`。

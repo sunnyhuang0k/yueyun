@@ -4,7 +4,7 @@
 Starts the RELEASE binary (``npm run build`` then ``cargo build
 --release`` first) with a temporary data directory holding SYNTHETIC
 records (never the user's), then takes phone screenshots, 1080 x 1920
-(9:16), of each screen in Chinese and English.
+(9:16), of each screen in Chinese, English and French.
 
     python3 frontend/e2e/store_shots.py [--out DIR]
 
@@ -117,7 +117,7 @@ def main() -> int:
                 )
                 page = context.new_page()
                 page.goto(server.base)
-                for lang in ("zh", "en"):
+                for lang in ("zh", "en", "fr"):
                     capture(page, args.out, lang)
                 browser.close()
         finally:
