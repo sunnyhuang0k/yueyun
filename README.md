@@ -10,7 +10,7 @@ Screens: **Today** (cycle day, phase, advice, next period),
 (this device, paired devices and pairing by QR code, relay servers,
 import/export of the desktop app's `data.json`, language, about: version,
 privacy policy and terms on https://yueyun.0k.io).  Interface in
-Chinese and English.
+Chinese, English and French.
 
 ## Usage
 

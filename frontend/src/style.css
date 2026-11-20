@@ -118,6 +118,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Latin text (en, fr) in Latin fonts first: CJK fonts draw punctuation
+   such as ’ « » full-width, which opens gaps inside words (d’ une). */
+:root:lang(en), :root:lang(fr) {
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial,
+    'PingFang SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-display: 'Noto Serif', Georgia, 'Times New Roman', 'Noto Serif CJK SC', 'Source Han Serif SC',
+    'Songti SC', 'STSong', serif;
+}
+
 * { box-sizing: border-box; }
 
 html { min-height: 100%; }

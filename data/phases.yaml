@@ -1,56 +1,68 @@
 menstruation:
   emoji: "🩸"
-  name: {zh: "月经期", en: "Menstruation"}
-  description: {zh: "子宫内膜脱落，伴随出血", en: "The uterine lining sheds, accompanied by bleeding"}
-  hormone-info: {zh: "雌激素和孕酮处于最低水平，子宫内膜开始脱落。身体正在进行自然的排出与更新过程，免疫力相对较低，需要多加休息。", en: "Estrogen and progesterone are at their lowest levels and the uterine lining begins to shed. The body is undergoing a natural process of release and renewal; immunity is relatively low, so extra rest is needed."}
+  name: {zh: "月经期", en: "Menstruation", fr: "Phase menstruelle"}
+  description: {zh: "子宫内膜脱落，伴随出血", en: "The uterine lining sheds, accompanied by bleeding", fr: "La muqueuse utérine se détache, avec des saignements"}
+  hormone-info: {zh: "雌激素和孕酮处于最低水平，子宫内膜开始脱落。身体正在进行自然的排出与更新过程，免疫力相对较低，需要多加休息。", en: "Estrogen and progesterone are at their lowest levels and the uterine lining begins to shed. The body is undergoing a natural process of release and renewal; immunity is relatively low, so extra rest is needed.", fr: "Les œstrogènes et la progestérone sont à leur plus bas niveau et la muqueuse utérine commence à se détacher. Le corps vit un processus naturel d’élimination et de renouvellement ; l’immunité est relativement basse, il faut se reposer davantage."}
   symptoms:
     zh: [腹部痉挛或绞痛, 腰酸背痛, 疲劳倦怠, 腹胀, 情绪波动, 头痛, 食欲变化]
     en: [Abdominal cramps or spasms, Lower-back pain, Fatigue, Bloating, Mood swings, Headache, Changes in appetite]
+    fr: ["Crampes ou douleurs abdominales", "Douleurs dans le bas du dos", "Fatigue", "Ballonnements", "Sautes d’humeur", "Maux de tête", "Changements d’appétit"]
   precautions:
     zh: [注意保暖，避免受凉, 避免剧烈运动和重体力劳动, 保持充足睡眠, 注意经期卫生，勤换卫生用品, 避免生冷寒凉食物, 减少咖啡因摄入]
     en: [Keep warm and avoid getting chilled, Avoid strenuous exercise and heavy physical work, Get enough sleep, Maintain menstrual hygiene and change sanitary products often, Avoid raw and cold foods, Reduce caffeine intake]
+    fr: ["Restez au chaud, évitez de prendre froid", "Évitez les efforts intenses et les travaux physiques lourds", "Dormez suffisamment", "Veillez à l’hygiène intime et changez souvent de protection", "Évitez les aliments crus et froids", "Réduisez la caféine"]
   relief:
     zh: [热敷腹部或腰部缓解痉挛, 轻柔的瑜伽或散步, 补充铁质丰富的食物（红肉、菠菜、黑木耳）, 喝红糖姜茶或热牛奶, 腹部按摩（顺时针方向）, 充分休息，放松身心]
     en: [Apply heat to the abdomen or lower back to ease cramps, Try gentle yoga or walking, Eat iron-rich foods such as red meat spinach and wood ear mushrooms, Drink brown-sugar ginger tea or warm milk, Massage the abdomen clockwise, Rest well and relax body and mind]
+    fr: ["Appliquez de la chaleur sur le ventre ou le bas du dos contre les crampes", "Faites du yoga doux ou de la marche", "Mangez des aliments riches en fer (viande rouge, épinards, champignons noirs)", "Buvez une tisane au gingembre et au sucre brun, ou du lait chaud", "Massez le ventre dans le sens des aiguilles d’une montre", "Reposez-vous bien, détendez le corps et l’esprit"]
 follicular:
   emoji: "🌱"
-  name: {zh: "卵泡期", en: "Follicular phase"}
-  description: {zh: "卵泡发育成熟，身体活力恢复", en: "Follicles mature and the body's energy returns"}
-  hormone-info: {zh: "雌激素逐渐上升，FSH（促卵泡激素）刺激卵泡发育。身体能量和精力逐渐恢复，是整个周期中状态最好的时期。", en: "Estrogen gradually rises and FSH (follicle-stimulating hormone) stimulates follicle development. Energy and vitality gradually return; this is often the strongest part of the cycle."}
+  name: {zh: "卵泡期", en: "Follicular phase", fr: "Phase folliculaire"}
+  description: {zh: "卵泡发育成熟，身体活力恢复", en: "Follicles mature and the body's energy returns", fr: "Les follicules mûrissent et l’énergie du corps revient"}
+  hormone-info: {zh: "雌激素逐渐上升，FSH（促卵泡激素）刺激卵泡发育。身体能量和精力逐渐恢复，是整个周期中状态最好的时期。", en: "Estrogen gradually rises and FSH (follicle-stimulating hormone) stimulates follicle development. Energy and vitality gradually return; this is often the strongest part of the cycle.", fr: "Les œstrogènes augmentent progressivement et la FSH (hormone folliculo-stimulante) stimule le développement des follicules. L’énergie et la vitalité reviennent peu à peu : c’est souvent le meilleur moment du cycle."}
   symptoms:
     zh: [精力充沛，体力恢复, 心情变好，积极乐观, 皮肤状态改善, 思维敏捷，专注力增强, 代谢加快, 免疫力增强]
     en: [High energy and restored stamina, Improved mood and optimism, Improved skin, Sharper thinking and concentration, Faster metabolism, Stronger immunity]
+    fr: ["Énergie et endurance retrouvées", "Meilleure humeur, optimisme", "Peau plus belle", "Esprit vif, meilleure concentration", "Métabolisme plus rapide", "Immunité renforcée"]
   precautions:
     zh: [适合开始新的运动计划或增加运动强度, 是学习和工作效率最高的时期, 适合安排重要事项和社交活动, 注意均衡饮食，补充蛋白质, 保持规律作息]
     en: [A good time to start a new exercise plan or increase intensity, Often the most productive time for study and work, A good time for important tasks and social activities, Eat a balanced diet with enough protein, Keep a regular routine]
+    fr: ["Bon moment pour commencer un programme sportif ou en augmenter l’intensité", "Souvent la période la plus productive pour les études et le travail", "Bon moment pour les tâches importantes et les activités sociales", "Mangez équilibré, avec assez de protéines", "Gardez un rythme régulier"]
   relief:
     zh: [充分利用精力旺盛期进行有氧运动, 多吃富含蛋白质和维生素的食物, 保持积极的心态和社交, 尝试新的健身挑战, 注意补水]
     en: [Use this energetic period for aerobic exercise, Eat foods rich in protein and vitamins, Stay positive and socially connected, Try a new fitness challenge, Stay hydrated]
+    fr: ["Profitez de cette énergie pour faire du sport d’endurance", "Mangez des aliments riches en protéines et en vitamines", "Restez positive et entourée", "Essayez un nouveau défi sportif", "Hydratez-vous bien"]
 ovulation:
   emoji: "🥚"
-  name: {zh: "排卵期", en: "Ovulation"}
-  description: {zh: "卵子从卵巢排出，是受孕窗口期", en: "An egg is released from the ovary during the fertile window"}
-  hormone-info: {zh: "雌激素达到峰值，促黄体生成素（LH）激增触发排卵。体温可能略微升高0.3-0.5°C，宫颈粘液变得透明拉丝。", en: "Estrogen peaks and a surge in luteinizing hormone (LH) triggers ovulation. Body temperature may rise slightly by 0.3–0.5°C and cervical mucus becomes clear and stretchy."}
+  name: {zh: "排卵期", en: "Ovulation", fr: "Ovulation"}
+  description: {zh: "卵子从卵巢排出，是受孕窗口期", en: "An egg is released from the ovary during the fertile window", fr: "Un ovule est libéré par l’ovaire : c’est la fenêtre de fertilité"}
+  hormone-info: {zh: "雌激素达到峰值，促黄体生成素（LH）激增触发排卵。体温可能略微升高0.3-0.5°C，宫颈粘液变得透明拉丝。", en: "Estrogen peaks and a surge in luteinizing hormone (LH) triggers ovulation. Body temperature may rise slightly by 0.3–0.5°C and cervical mucus becomes clear and stretchy.", fr: "Les œstrogènes atteignent leur pic et une poussée d’hormone lutéinisante (LH) déclenche l’ovulation. La température du corps peut augmenter légèrement, de 0,3 à 0,5 °C, et la glaire cervicale devient claire et filante."}
   symptoms:
     zh: [下腹一侧轻微疼痛（排卵痛）, 宫颈粘液增多，呈透明蛋清状, 基础体温略微升高, 性欲可能增强, 乳房轻微胀痛, 少量点滴出血（部分人）]
     en: [Mild one-sided lower-abdominal pain (ovulation pain), More clear egg-white-like cervical mucus, Slight rise in basal body temperature, Possibly increased libido, Mild breast tenderness, Light spotting in some people]
+    fr: ["Légère douleur d’un côté du bas-ventre (douleur d’ovulation)", "Glaire cervicale plus abondante, claire comme du blanc d’œuf", "Légère hausse de la température basale", "Libido parfois plus forte", "Légère sensibilité des seins", "Petits saignements chez certaines personnes"]
   precautions:
     zh: [这是受孕几率最高的时期, 如需避孕请做好防护措施, 如备孕这是最佳时机, 注意观察宫颈粘液变化, 可以记录基础体温辅助判断]
     en: [This is the time with the highest chance of conception, Use protection if avoiding pregnancy, This is the best time when trying to conceive, Observe changes in cervical mucus, Track basal body temperature as an additional indicator]
+    fr: ["C’est la période où les chances de grossesse sont les plus élevées", "Protégez-vous si vous voulez éviter une grossesse", "C’est le meilleur moment si vous essayez de concevoir", "Observez les changements de la glaire cervicale", "Notez votre température basale comme indice supplémentaire"]
   relief:
     zh: [排卵痛可用热敷缓解, 保持心情放松, 适度运动, 如疼痛明显可适当休息, 多喝温水]
     en: [Use heat to ease ovulation pain, Stay relaxed, Exercise moderately, Rest if pain is noticeable, Drink plenty of warm water]
+    fr: ["Soulagez la douleur d’ovulation avec de la chaleur", "Restez détendue", "Faites une activité physique modérée", "Reposez-vous si la douleur est nette", "Buvez beaucoup d’eau tiède"]
 luteal:
   emoji: "🌙"
-  name: {zh: "黄体期", en: "Luteal phase"}
-  description: {zh: "黄体分泌孕酮，为可能的妊娠做准备", en: "The corpus luteum produces progesterone in preparation for a possible pregnancy"}
-  hormone-info: {zh: "孕酮显著升高，雌激素出现第二个小高峰。随后两者均逐渐下降，激素波动可能引发经前综合症（PMS），这是正常的生理现象。", en: "Progesterone rises significantly and estrogen has a second smaller peak. Both then gradually fall; these hormonal changes may cause premenstrual syndrome (PMS), a normal physiological response."}
+  name: {zh: "黄体期", en: "Luteal phase", fr: "Phase lutéale"}
+  description: {zh: "黄体分泌孕酮，为可能的妊娠做准备", en: "The corpus luteum produces progesterone in preparation for a possible pregnancy", fr: "Le corps jaune produit de la progestérone en vue d’une grossesse possible"}
+  hormone-info: {zh: "孕酮显著升高，雌激素出现第二个小高峰。随后两者均逐渐下降，激素波动可能引发经前综合症（PMS），这是正常的生理现象。", en: "Progesterone rises significantly and estrogen has a second smaller peak. Both then gradually fall; these hormonal changes may cause premenstrual syndrome (PMS), a normal physiological response.", fr: "La progestérone augmente nettement et les œstrogènes connaissent un second pic, plus petit. Puis les deux baissent progressivement ; ces variations hormonales peuvent provoquer un syndrome prémenstruel (SPM), une réaction physiologique normale."}
   symptoms:
     zh: [经前综合症（PMS）, 乳房胀痛, 腹胀、水肿, 情绪波动、易怒或低落, 食欲增加，渴望甜食, 痤疮或皮肤变差, 疲劳嗜睡, 注意力难以集中]
     en: [Premenstrual syndrome (PMS), Breast tenderness, Bloating and fluid retention, Mood swings irritability or low mood, Increased appetite and sweet cravings, Acne or poorer skin, Fatigue and sleepiness, Difficulty concentrating]
+    fr: ["Syndrome prémenstruel (SPM)", "Seins tendus et sensibles", "Ballonnements, rétention d’eau", "Sautes d’humeur, irritabilité ou déprime", "Appétit accru, envies de sucré", "Acné ou peau moins belle", "Fatigue et somnolence", "Difficultés de concentration"]
   precautions:
     zh: [注意情绪管理，对自己宽容一些, 减少盐分摄入，预防水肿, 避免过度安排日程, 准备经期用品, 保持规律作息, 减少咖啡因和酒精]
     en: [Manage emotions and be kind to yourself, Reduce salt to help prevent fluid retention, Avoid overscheduling, Prepare menstrual supplies, Keep a regular routine, Reduce caffeine and alcohol]
+    fr: ["Gérez vos émotions et soyez indulgente avec vous-même", "Réduisez le sel pour éviter la rétention d’eau", "Évitez de surcharger votre emploi du temps", "Préparez vos protections hygiéniques", "Gardez un rythme régulier", "Réduisez la caféine et l’alcool"]
   relief:
     zh: [补充钙、镁元素有助缓解PMS, 适度有氧运动可改善情绪, 深呼吸和冥想练习, 减少盐分和精制糖摄入, 泡热水澡放松身心, 补充维生素B6, 保持充足睡眠]
     en: [Calcium and magnesium may help relieve PMS, Moderate aerobic exercise can improve mood, Practice deep breathing and meditation, Reduce salt and refined sugar, Relax with a warm bath, Get enough vitamin B6, Get sufficient sleep]
+    fr: ["Le calcium et le magnésium peuvent aider à soulager le SPM", "Une activité d’endurance modérée peut améliorer l’humeur", "Pratiquez la respiration profonde et la méditation", "Réduisez le sel et le sucre raffiné", "Détendez-vous dans un bain chaud", "Prenez assez de vitamine B6", "Dormez suffisamment"]

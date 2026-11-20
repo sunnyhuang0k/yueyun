@@ -180,6 +180,7 @@ async fn today_forecast_and_phases_routes_have_the_contract_shape() {
     let phases = app.json(Method::GET, "/api/phases", None).await;
     assert_eq!(phases.as_object().unwrap().len(), 4);
     assert_eq!(phases["menstruation"]["name"]["zh"], "月经期");
+    assert_eq!(phases["menstruation"]["name"]["fr"], "Phase menstruelle");
 }
 
 #[tokio::test]

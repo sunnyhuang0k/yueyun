@@ -48,7 +48,7 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
   - `server/` — JSON API under `api/` + the embedded frontend
     (`rust-embed` of `frontend/dist`, SPA fallback); `cli/` — clap + kal-log.
 - `data/phases.yaml` — general knowledge about the four cycle phases
-  (hormones, symptoms, precautions, relief), zh + en.  Embedded in the
+  (hormones, symptoms, precautions, relief), zh + en + fr.  Embedded in the
   binary.  Knowledge, not user data.
 - `frontend/` — Vite + Vue 3 + TypeScript, mobile-first.
 - User records live in the data directory given by `--data-dir`
@@ -62,8 +62,8 @@ limited to three screens: **Today**, **Records**, **Yearly forecast**.
 - **The user's records are never in git** and never in test fixtures:
   tests use synthetic records.
 - **No display text in code.**  Every interface string goes through
-  `frontend/src/i18n.ts` (zh + en).  Text inside data carries
-  `{zh, en}`.
+  `frontend/src/i18n.ts` (zh + en + fr).  Text inside data carries
+  `{zh, en, fr}`.
 - **Relative URLs only in the frontend** (`fetch('api/cycles')`).
 - **Mobile-first.**  Base CSS targets a phone (touch targets ≥ 2.75rem,
   safe-area insets); wider screens are `min-width` media queries.

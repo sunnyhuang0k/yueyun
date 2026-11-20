@@ -17,7 +17,7 @@
 //! | DELETE | `api/cycles/{id}` | – | `{"id":1,"records":{"age":44,"cycles":[]}}` |
 //! | GET | `api/today?today=YYYY-MM-DD` | – | `{"stats":null,"prediction":null,"phase":null,"stage":{"stage":"not-enough","cycles":0,"variable-pairs":0,"longest-gap":0,"since-last":0},"signs":[]}` (stage: `not-enough`, `no-change`, `early`, `late`, `post`; signs: `{"sign":"bleeding-after-menopause"\|"frequent-periods"\|"long-bleeding","days":N}`) |
 //! | GET | `api/forecast?today=YYYY-MM-DD` | – | `{"stats":null,"predictions":null}` |
-//! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation"},…},…}` |
+//! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation","fr":…},…},…}` |
 //! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
 //! | GET | `api/export?today=YYYY-MM-DD` | – | desktop JSON attachment `{"cycles":[…],"userAge":44,…}` |
 //! | GET | `api/settings` | – | `{"device":{"id":"9f…","name":"Redmi Note 7"},"relays":[],"sync":true,"relay-connected":true}` |
@@ -69,6 +69,13 @@ struct AppState {
 pub struct Localized {
     zh: String,
     en: String,
+    fr: String,
+}
+
+impl Localized {
+    fn texts(&self) -> [&str; 3] {
+        [&self.zh, &self.en, &self.fr]
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -76,6 +83,7 @@ pub struct Localized {
 pub struct LocalizedList {
     zh: Vec<String>,
     en: Vec<String>,
+    fr: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -116,16 +124,11 @@ impl Phases {
 }
 
 fn validate_phase(id: &str, phase: &PhaseKnowledge) -> Result<(), String> {
-    let text = [
-        phase.emoji.as_str(),
-        phase.name.zh.as_str(),
-        phase.name.en.as_str(),
-        phase.description.zh.as_str(),
-        phase.description.en.as_str(),
-        phase.hormone_info.zh.as_str(),
-        phase.hormone_info.en.as_str(),
-    ];
-    if text.iter().any(|value| value.trim().is_empty()) {
+    let text = [&phase.name, &phase.description, &phase.hormone_info]
+        .into_iter()
+        .flat_map(Localized::texts)
+        .chain([phase.emoji.as_str()]);
+    if text.into_iter().any(|value| value.trim().is_empty()) {
         return Err(format!("phase {id}: text must not be empty"));
     }
     for (name, list) in [
@@ -133,14 +136,15 @@ fn validate_phase(id: &str, phase: &PhaseKnowledge) -> Result<(), String> {
         ("precautions", &phase.precautions),
         ("relief", &phase.relief),
     ] {
-        if list.zh.len() != list.en.len() {
-            return Err(format!("phase {id}: {name} zh/en lengths differ"));
+        if list.zh.len() != list.en.len() || list.zh.len() != list.fr.len() {
+            return Err(format!("phase {id}: {name} zh/en/fr lengths differ"));
         }
         if list.zh.is_empty()
             || list
                 .zh
                 .iter()
                 .chain(&list.en)
+                .chain(&list.fr)
                 .any(|value| value.trim().is_empty())
         {
             return Err(format!("phase {id}: {name} contains empty text"));
@@ -620,5 +624,15 @@ mod tests {
     #[test]
     fn shipped_phases_are_complete_and_balanced() {
         Phases::load().expect("valid embedded phases");
+    }
+
+    #[test]
+    fn a_missing_french_item_is_refused() {
+        let mut phases = Phases::load().expect("valid embedded phases");
+        phases.luteal.relief.fr.pop();
+        let error = validate_phase("luteal", &phases.luteal).expect_err("refused");
+        assert!(error.contains("lengths differ"), "{error}");
+        phases.luteal.relief.fr.push(" ".into());
+        assert!(validate_phase("luteal", &phases.luteal).is_err());
     }
 }

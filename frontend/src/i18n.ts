@@ -1,4 +1,4 @@
-// Interface texts, one table per language.  Program code never holds
+// Interface texts, one table per language (zh, en, fr).  Program code never holds
 // display text: adding a language means adding a table here (a missing
 // key is a type error thanks to `satisfies`).  The phase knowledge
 // (hormones, symptoms…) is data and comes from `api/phases`.
@@ -8,10 +8,10 @@ import { ApiError } from './api';
 import { formatDay } from './dates';
 import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Refusal, Trend } from './types';
 
-export const LANGS: readonly Lang[] = ['zh', 'en'];
+export const LANGS: readonly Lang[] = ['zh', 'en', 'fr'];
 
 /** Each language written in itself, for the language switch. */
-export const LANG_NAMES: Record<Lang, string> = { zh: '中文', en: 'EN' };
+export const LANG_NAMES: Record<Lang, string> = { zh: '中文', en: 'EN', fr: 'FR' };
 
 const MESSAGES = {
   zh: {
@@ -434,6 +434,216 @@ const MESSAGES = {
     privacyPolicy: 'Privacy policy',
     termsOfUse: 'Terms of use',
   },
+  fr: {
+    appName: 'Yueyun',
+    language: 'Langue',
+    screens: 'Écrans',
+    tabToday: 'Aujourd’hui',
+    tabRecords: 'Relevés',
+    tabForecast: 'Prévisions',
+    loading: 'Chargement…',
+    retry: 'Réessayer',
+    dismiss: 'Fermer le message',
+    errorTitle: 'Une erreur est survenue',
+    networkError: 'Impossible de joindre le service de l’application',
+    httpError: 'Erreur du serveur ({status})',
+    cancel: 'Annuler',
+    close: 'Fermer',
+    nDays: '{n} jours',
+    oneDay: '1 jour',
+
+    todayEmptyTitle: 'Aucun cycle enregistré',
+    todayEmptyText: 'Ajoutez d’abord des règles pour voir la phase actuelle de votre cycle',
+    addRecord: 'Ajouter',
+    cycleDay: 'Jour du cycle',
+    daysUntilNext: 'Jours avant les règles',
+    daysLate: 'Jours de retard',
+    nextPeriod: 'Prochaines règles prévues',
+    ongoingHint: 'Règles en cours — quand elles seront finies, ouvrez l’onglet Relevés et touchez « Ajouter la fin ».',
+    progressTitle: 'Progression des phases du cycle',
+    dayMarker: 'Jour {n}',
+    barMenstruation: 'Règles',
+    barFollicular: 'Folliculaire',
+    barOvulation: 'Ovulation',
+    barLuteal: 'Lutéale',
+    lateNotice: 'Vos règles ont {n} jours de retard ; surveillez si le retard se prolonge',
+    stageNotEnough: 'Pas encore assez de relevés pour connaître le stade',
+    stageNoChange: 'Pas encore de changement lié à la périménopause',
+    stageEarly: 'Début de périménopause',
+    stageLate: 'Fin de périménopause',
+    stagePost: 'Ménopause possible',
+    stageWhyNotEnough: 'Il faut au moins 4 règles enregistrées pour le dire.',
+    stageWhyNoChange: 'Sur les {n} derniers cycles, deux cycles consécutifs ont différé de 7 jours ou plus {k} fois (moins de 2), et il n’y a pas eu d’intervalle de 60 jours ou plus.',
+    stageWhyEarly: 'Sur les {n} derniers cycles, deux cycles consécutifs ont différé de 7 jours ou plus {k} fois. Selon la classification internationale STRAW+10, c’est le signe du début de la périménopause.',
+    stageWhyLate: 'Au cours de la dernière année, {days} jours sont passés sans règles (60 ou plus). Selon la classification STRAW+10, c’est le signe de la fin de la périménopause.',
+    stageWhyPost: 'Les dernières règles ont commencé il y a {days} jours, plus de 12 mois. Selon la définition habituelle, cela peut signifier la ménopause.',
+    stageDisclaimer: 'À titre indicatif, ce n’est pas un diagnostic.',
+    stageAge: 'Vous avez {n} ans. La périménopause commence en général après 40 ans.',
+    stageYoung: 'Vous avez moins de 40 ans : ces changements peuvent avoir d’autres causes ; il vaut la peine d’en parler à un médecin.',
+    signsTitle: 'À montrer à un médecin',
+    signBleedingAfterMenopause: 'Des saignements à nouveau après {days} jours (plus de 12 mois) sans règles.',
+    signFrequentPeriods: 'Votre dernier cycle n’a duré que {days} jours (moins de 21).',
+    signLongBleeding: 'Vos dernières règles ont duré {days} jours (plus de 7).',
+    signsWhy: 'Les changements des règles sont fréquents pendant la périménopause et la plupart des causes ne sont pas graves, mais ces situations méritent un examen par un médecin pour en trouver la cause.',
+    signsUrgent: 'Saignements après la ménopause : consultez un médecin rapidement.',
+    signsAlso: 'Les relevés ne peuvent pas montrer les situations suivantes ; consultez aussi un médecin si elles se produisent :',
+    signsAlsoHeavy: 'Saignements très abondants : changer de serviette toutes les heures pendant plusieurs heures',
+    signsAlsoBetween: 'Saignements ou petites pertes de sang entre les règles',
+    signsAlsoSex: 'Saignements après un rapport sexuel',
+    signsSource: 'D’après le Collège américain des obstétriciens et gynécologues (ACOG). À titre indicatif, ce n’est pas un diagnostic.',
+    hormones: 'Évolution des hormones',
+    symptoms: 'Symptômes fréquents',
+    precautions: 'Précautions',
+    relief: 'Soulagement',
+
+    recordsTitle: 'Relevés des règles',
+    noRecords: 'Aucun relevé — touchez le bouton ci-dessus pour en ajouter un',
+    ongoing: 'en cours',
+    recordOngoingMeta: 'En attente de la fin des règles · touchez « Ajouter la fin »',
+    periodDays: 'Règles {days}',
+    cycleDays: 'Cycle {days}',
+    lengthShort: 'Court',
+    lengthNormal: 'Normal',
+    lengthLong: 'Long',
+    addEndDate: 'Ajouter la fin',
+    edit: 'Modifier',
+    delete: 'Supprimer',
+    deleteConfirm: 'Supprimer ce relevé ?',
+    deleteRecord: 'Supprimer le relevé {range}',
+    editRecord: 'Modifier le relevé {range}',
+    formNewTitle: 'Nouveau cycle',
+    formEditTitle: 'Modifier le relevé',
+    startDate: 'Date de début',
+    endDate: 'Date de fin',
+    optional: 'facultatif',
+    clearEnd: 'Effacer',
+    endFilledHint: 'Date indiquée. Si les règles ne sont pas finies, effacez ce champ et enregistrez ; revenez la saisir à la fin.',
+    endEmptyHint: 'En cours · quand les règles seront finies, touchez « Modifier » dans la liste des relevés pour ajouter la date de fin.',
+    saveNew: 'Enregistrer',
+    saveEdit: 'Enregistrer les modifications',
+    saving: 'Enregistrement…',
+    startRequired: 'Indiquez la date de début',
+    endBeforeStart: 'La date de fin ne peut pas être avant la date de début',
+    duplicateStart: 'Un autre relevé commence déjà le {date}',
+    saveFailed: 'Enregistrement impossible : {message}',
+    dataTitle: 'Importer et exporter',
+    dataText: 'Compatible avec le fichier data.json de Yueyun pour ordinateur.',
+    export: 'Exporter',
+    import: 'Importer',
+    working: 'En cours…',
+    importConfirm: 'Importer « {name} » remplace les {n} relevés actuels par ceux du fichier. Impossible d’annuler.',
+    importReplace: 'Remplacer et importer',
+    importOk: '{n} relevés importés',
+    importFailed: 'Échec de l’import : {message}',
+    exportOk: '{name} exporté',
+    decisionsTitle: 'À vous de choisir',
+    decisionsText: 'Deux appareils ont modifié le même relevé avant de se synchroniser ; choisissez la version à garder',
+    conflictTitle: 'Ce relevé diffère entre deux appareils',
+    versionCurrent: 'Actuelle',
+    versionOther: 'Autre',
+    versionDeleted: 'Supprimé',
+    keepCurrent: 'Garder l’actuelle',
+    takeOther: 'Prendre l’autre',
+    duplicateTitle: 'Les mêmes règles ont été enregistrées deux fois',
+    versionShown: 'Affiché',
+    versionHidden: 'Autre saisie',
+    keepShown: 'Garder l’affiché',
+    keepHidden: 'Garder l’autre',
+    anotherDevice: 'un autre appareil',
+    versionMadeBy: '{device}, {when}',
+
+    forecastTitle: 'Prévisions des règles',
+    forecastSubtitle: 'Vos prochaines règles, d’après votre historique',
+    notEnoughTitle: 'Pas assez de données',
+    notEnoughText: 'Il faut au moins 3 relevés de règles pour une prévision. Ajoutez-en d’abord dans l’écran Relevés',
+    scheduleTitle: 'Calendrier prévu',
+    scheduleText: '{n} cycles prévus ; plus c’est loin, moins c’est sûr',
+    periodAbout: 'Règles d’environ {days}, jusqu’au {date}',
+    confidenceHigh: 'Confiance élevée',
+    confidenceMedium: 'Confiance moyenne',
+    confidenceLow: 'Confiance faible',
+    range: 'Fourchette possible : {from} – {to}',
+    trendLine: 'Tendance du cycle : {trend}',
+    trendLengthening: 'les cycles s’allongent peu à peu',
+    trendShortening: 'les cycles raccourcissent peu à peu',
+    trendStable: 'les cycles sont plutôt stables',
+    forecastNote: 'La durée du cycle et la durée des règles peuvent varier avec le stress, la maladie, l’âge et bien d’autres facteurs : la prévision est donnée à titre indicatif.',
+
+    settings: 'Réglages',
+    settingsSubtitle: 'Cet appareil, appareils associés et synchronisation',
+    save: 'Enregistrer',
+    saved: 'Enregistré',
+    thisDeviceTitle: 'Cet appareil',
+    profileTitle: 'Mon profil',
+    profileText: 'Synchronisé sur tous vos appareils',
+    birthLabel: 'Date de naissance',
+    birthHint: 'Pour calculer votre âge',
+    ageYears: '{n} ans',
+    noBirth: 'Pas encore de date de naissance',
+    deviceName: 'Nom de l’appareil',
+    deviceNameHint: 'Le nom affiché sur vos appareils associés',
+    syncRelayOn: 'Synchronisation active · connecté à un serveur relais',
+    syncRelayOff: 'Synchronisation active · pas encore de serveur relais connecté',
+    syncOff: 'La synchronisation n’a pas pu démarrer sur cet appareil',
+    devicesTitle: 'Appareils associés',
+    devicesText: 'Les appareils se synchronisent quand l’application est ouverte sur les deux ; les relevés restent sur chaque appareil.',
+    noDevices: 'Aucun appareil associé',
+    lastSynced: 'Dernière synchronisation {when}',
+    neverSynced: 'Jamais synchronisé',
+    syncNow: 'Synchroniser',
+    syncing: 'Synchronisation…',
+    syncWith: 'Synchroniser maintenant avec « {name} »',
+    syncDone: 'Synchronisé avec « {name} »',
+    syncNothingNew: 'Synchronisé avec « {name} » ; rien de nouveau',
+    syncUnreachable: 'Impossible de joindre « {name} »',
+    unpair: 'Dissocier',
+    unpairDevice: 'Dissocier « {name} »',
+    unpairConfirm: 'Dissocier « {name} » ? Les deux appareils ne se synchroniseront plus ; les relevés de cet appareil restent.',
+    pairTitle: 'Associer un appareil',
+    pairHint: 'Affichez le code sur un appareil et saisissez-le ou scannez-le sur l’autre. L’application doit être ouverte sur les deux.',
+    showCode: 'Afficher un code d’association',
+    codeLabel: 'Code d’association',
+    codeQr: 'QR code d’association',
+    copy: 'Copier',
+    copied: 'Copié',
+    copySelected: 'Code sélectionné ; copiez-le à la main',
+    validMinutes: 'Encore valable {n} minutes',
+    validLastMinute: 'Expire dans moins d’une minute',
+    pairRequest: 'Associer avec « {name} » ?',
+    pairRequestText: 'Acceptez seulement s’il s’agit de l’un de vos propres appareils.',
+    accept: 'Accepter',
+    refuse: 'Refuser',
+    pairedWith: 'Associé avec « {name} »',
+    refusedHere: 'Vous avez refusé « {name} »',
+    codeExpired: 'Le code a expiré',
+    showNewCode: 'Afficher un nouveau code',
+    scanCode: 'Scanner un code',
+    scanHint: 'Placez le QR code de l’autre appareil dans le cadre',
+    noCameraPermission: 'Pas d’accès à l’appareil photo, donc pas de scan. Autorisez-le dans les réglages du système, ou saisissez le code',
+    enterCode: 'Saisir un code',
+    enterCodeHint: 'Le code affiché sur l’autre appareil',
+    pair: 'Associer',
+    or: 'ou',
+    joinWaiting: 'En attente de l’accord de l’autre appareil…',
+    refusalExpired: 'Le code a expiré ou a été retiré ; affichez-en un nouveau sur l’autre appareil',
+    refusalInvalid: 'Ce code n’est pas valable ; vérifiez-le et réessayez',
+    refusalBusy: 'L’autre appareil traite une autre demande ; réessayez dans un instant',
+    refusalRefused: 'L’autre appareil a refusé l’association',
+    refusalNoAnswer: 'L’autre appareil n’a pas répondu à temps',
+    unreachable: 'Impossible de joindre l’autre appareil',
+    relaysTitle: 'Réseau et relais',
+    relaysHint: 'Quand les appareils ne peuvent pas se joindre directement, des serveurs relais transmettent leurs échanges chiffrés.',
+    relaysDefault: 'Relais publics de n0 (par défaut)',
+    relaysCustom: 'Mes serveurs relais',
+    relaysList: 'Adresses des serveurs relais, une par ligne',
+    relaysRequired: 'Indiquez au moins une adresse de serveur relais',
+    aboutTitle: 'À propos de Yueyun',
+    aboutVersion: 'Version {version}',
+    aboutPurpose: 'Yueyun n’est qu’un outil pour noter vos règles : il ne remplace pas le diagnostic ni les conseils d’un médecin, et ne doit pas être utilisé comme moyen de contraception.',
+    aboutPrivacy: 'Vos relevés restent sur vos propres appareils et ne se synchronisent, chiffrés, qu’entre les appareils que vous associez. Nous ne recevons jamais vos relevés et ne collectons aucune donnée.',
+    privacyPolicy: 'Politique de confidentialité',
+    termsOfUse: 'Conditions d’utilisation',
+  },
 } as const satisfies Record<Lang, Record<string, string>>;
 
 export type MessageKey = keyof (typeof MESSAGES)['zh'];
@@ -442,17 +652,27 @@ export type MessageKey = keyof (typeof MESSAGES)['zh'];
 export const ALL_MESSAGES: Record<Lang, Record<MessageKey, string>> = MESSAGES;
 
 const STORAGE_KEY = 'yueyun.lang';
-const DEFAULT_LANG: Lang = 'zh';
+/** For a phone in none of our languages. */
+const FALLBACK_LANG: Lang = 'en';
 
-function initialLang(): Lang {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return LANGS.includes(saved as Lang) ? (saved as Lang) : DEFAULT_LANG;
+/**
+ * The language chosen in Settings, else the first of the phone's (or
+ * browser's) languages we have, else English.
+ */
+export function initialLang(saved: string | null, preferred: readonly string[]): Lang {
+  for (const tag of [saved ?? '', ...preferred]) {
+    const base = tag.toLowerCase().split('-')[0] as Lang;
+    if (LANGS.includes(base)) return base;
+  }
+  return FALLBACK_LANG;
 }
 
-export const lang = ref<Lang>(initialLang());
+export const lang = ref<Lang>(initialLang(localStorage.getItem(STORAGE_KEY), navigator.languages ?? []));
+
+const HTML_LANGS: Record<Lang, string> = { zh: 'zh-CN', en: 'en', fr: 'fr' };
 
 function applyLang(value: Lang): void {
-  document.documentElement.lang = value === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = HTML_LANGS[value];
   document.title = MESSAGES[value].appName;
 }
 
@@ -514,7 +734,7 @@ const REFUSAL_KEYS: Record<Refusal, MessageKey> = {
 /** Why the device showing a code did not pair with us. */
 export const refusalKey = (refusal: Refusal): MessageKey => REFUSAL_KEYS[refusal];
 
-const RELATIVE_LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en' };
+const RELATIVE_LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en', fr: 'fr' };
 
 const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 86_400_000],

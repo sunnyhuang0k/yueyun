@@ -58,9 +58,10 @@ function follow(event: MouseEvent, url: string): void {
 <style scoped>
 .text { margin-bottom: var(--s-3); color: var(--ink); font-size: var(--fs-s); line-height: 1.6; }
 
-.actions { display: flex; gap: var(--s-2); }
+/* Side by side when both labels fit (zh, en), one under the other when not (fr). */
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
-.actions .btn { flex: 1; text-decoration: none; }
+.actions .btn { flex: 1 1 auto; text-decoration: none; }
 
 .note { margin-top: var(--s-3); }
 </style>

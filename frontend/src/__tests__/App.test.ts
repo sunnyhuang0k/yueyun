@@ -32,12 +32,12 @@ import type {
 // Synthetic records only.
 const knowledge = (zh: string, en: string, emoji: string): PhaseKnowledge => ({
   emoji,
-  name: { zh: `${zh}期`, en: `${en} phase` },
-  description: { zh: `${zh}说明`, en: `${en} description` },
-  'hormone-info': { zh: `${zh}激素`, en: `${en} hormones` },
-  symptoms: { zh: [`${zh}症状一`, `${zh}症状二`], en: [`${en} symptom 1`, `${en} symptom 2`] },
-  precautions: { zh: [`${zh}注意一`], en: [`${en} precaution 1`] },
-  relief: { zh: [`${zh}缓解一`], en: [`${en} relief 1`] },
+  name: { zh: `${zh}期`, en: `${en} phase`, fr: `Phase ${en}` },
+  description: { zh: `${zh}说明`, en: `${en} description`, fr: `Description ${en}` },
+  'hormone-info': { zh: `${zh}激素`, en: `${en} hormones`, fr: `Hormones ${en}` },
+  symptoms: { zh: [`${zh}症状一`, `${zh}症状二`], en: [`${en} symptom 1`, `${en} symptom 2`], fr: [`Symptôme ${en} 1`, `Symptôme ${en} 2`] },
+  precautions: { zh: [`${zh}注意一`], en: [`${en} precaution 1`], fr: [`Précaution ${en} 1`] },
+  relief: { zh: [`${zh}缓解一`], en: [`${en} relief 1`], fr: [`Soulagement ${en} 1`] },
 });
 
 const PHASES: Phases = {
@@ -771,6 +771,15 @@ describe('Forecast', () => {
     expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31, 2026');
     expect(w.get('.screen-head [data-test="trend"]').text()).toBe('Cycle trend: cycles are gradually getting longer');
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
+    // French: the third language of the switch.
+    await toggleSettings(w);
+    expect(w.findAll('.langs button').map((b) => b.text())).toEqual(['中文', 'EN', 'FR']);
+    await w.get('[data-lang="fr"]').trigger('click');
+    await toggleSettings(w);
+    expect(w.get('[data-tab="forecast"]').text()).toBe('Prévisions');
+    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('31 oct. 2026');
+    expect(w.findAll('[data-test="prediction-confidence"]')[0].text()).toBe('Confiance élevée');
+    expect(localStorage.getItem('yueyun.lang')).toBe('fr');
   });
 
   it('shows no trend line without statistics', async () => {

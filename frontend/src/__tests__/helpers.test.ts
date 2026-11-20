@@ -4,7 +4,7 @@ process.env.TZ = 'Europe/Paris';
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDay, isValidDay, localDate, todayLocal } from '../dates';
 import { dispositionFilename } from '../download';
-import { ALL_MESSAGES, LANGS, daysText, setLang, t } from '../i18n';
+import { ALL_MESSAGES, LANGS, daysText, initialLang, setLang, t } from '../i18n';
 
 describe('i18n', () => {
   const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -23,7 +23,7 @@ describe('i18n', () => {
 
   it('uses the same placeholders in every language', () => {
     for (const key of Object.keys(ALL_MESSAGES.zh) as (keyof (typeof ALL_MESSAGES)['zh'])[]) {
-      expect(placeholders(ALL_MESSAGES.en[key]), key).toEqual(placeholders(ALL_MESSAGES.zh[key]));
+      for (const l of LANGS) expect(placeholders(ALL_MESSAGES[l][key]), `${l}.${key}`).toEqual(placeholders(ALL_MESSAGES.zh[key]));
     }
   });
 
@@ -38,6 +38,20 @@ describe('i18n', () => {
     expect(t('importOk', { n: 3 })).toBe('已导入 3 条记录');
     expect(daysText(5)).toBe('5 天');
     expect(document.title).toBe('月韵');
+    setLang('fr');
+    expect(t('importOk', { n: 3 })).toBe('3 relevés importés');
+    expect(daysText(1)).toBe('1 jour');
+    expect(document.documentElement.lang).toBe('fr');
+    setLang('zh');
+  });
+
+  it('starts in the chosen language, else the phone’s, else English', () => {
+    expect(initialLang('en', ['fr-FR'])).toBe('en');
+    expect(initialLang(null, ['fr-FR', 'en'])).toBe('fr');
+    expect(initialLang(null, ['de-DE', 'zh-CN'])).toBe('zh');
+    expect(initialLang(null, ['zh-Hans-CN'])).toBe('zh');
+    expect(initialLang('xx', ['de', 'it'])).toBe('en');
+    expect(initialLang(null, [])).toBe('en');
   });
 });
 
@@ -89,6 +103,9 @@ describe('dates', () => {
     expect(formatDay('2026-10-25', 'zh')).toBe('2026年10月25日');
     expect(formatDay('2026-01-01', 'en', 'weekday')).toBe('Thursday, January 1, 2026');
     expect(formatDay('2026-01-01', 'zh', 'weekday')).toBe('2026年1月1日星期四');
+    expect(formatDay('2026-11-05', 'fr', 'short')).toBe('5 nov.');
+    expect(formatDay('2026-11-05', 'fr', 'full')).toBe('5 nov. 2026');
+    expect(formatDay('2026-01-01', 'fr', 'weekday')).toBe('jeudi 1 janvier 2026');
     expect(formatDay('not a day', 'en')).toBe('not a day');
   });
 });

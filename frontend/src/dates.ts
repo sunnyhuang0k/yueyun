@@ -33,7 +33,7 @@ export function addDays(day: string, n: number): string {
   return ymd(date);
 }
 
-const LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en-US' };
+const LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR' };
 
 export type DayStyle = 'short' | 'full' | 'weekday';
 
@@ -44,9 +44,9 @@ const OPTIONS: Record<DayStyle, Intl.DateTimeFormatOptions> = {
 };
 
 /**
- * Day written for reading: short "11月5日" / "Nov 5", full
- * "2026年11月5日" / "Nov 5, 2026", weekday
- * "2026年11月5日星期四" / "Thursday, November 5, 2026".
+ * Day written for reading: short "11月5日" / "Nov 5" / "5 nov.", full
+ * "2026年11月5日" / "Nov 5, 2026" / "5 nov. 2026", weekday
+ * "2026年11月5日星期四" / "Thursday, November 5, 2026" / "jeudi 5 novembre 2026".
  */
 export function formatDay(day: string, lang: Lang, style: DayStyle = 'full'): string {
   const date = localDate(day);

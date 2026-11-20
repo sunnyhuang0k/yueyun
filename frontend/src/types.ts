@@ -1,7 +1,7 @@
 // Shapes of the backend's JSON (see src/server/mod.rs).  Field names are
 // kebab-case, dates are `YYYY-MM-DD` local calendar days.
 
-export type Lang = 'zh' | 'en';
+export type Lang = 'zh' | 'en' | 'fr';
 
 export type Localized = Record<Lang, string>;
 export type LocalizedList = Record<Lang, string[]>;
