@@ -5,6 +5,7 @@
 //! no second code base.
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::path::Path;
 use std::sync::Arc;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -12,6 +13,8 @@ use yueyun_ng::app::App;
 use yueyun_ng::sync::Network;
 
 const MAIN_WINDOW: &str = "main";
+/// The loopback port the app served on last time (data directory).
+const PORT_FILE: &str = "loopback-port";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,7 +35,8 @@ pub fn run() {
     builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            let addr = start_server(Arc::new(App::open(&data_dir)?))?;
+            let listener = bind_loopback(&data_dir)?;
+            let addr = start_server(listener, Arc::new(App::open(&data_dir)?))?;
             let url = format!("http://{addr}/").parse()?;
             let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External(url));
             #[cfg(desktop)]
@@ -46,10 +50,38 @@ pub fn run() {
         .expect("error while running the Yueyun app");
 }
 
-/// Bind a free loopback port, then serve on it from a thread of its own.
-fn start_server(app: Arc<App>) -> Result<SocketAddr, String> {
+/// Bind the loopback port of last time, else a free one, kept for next
+/// time.  The page's address must stay the same across starts: the web
+/// view keeps what the page saves (the language, the last screen) per
+/// address, port included.
+fn bind_loopback(data_dir: &Path) -> Result<TcpListener, String> {
+    let file = data_dir.join(PORT_FILE);
+    let last = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| text.trim().parse::<u16>().ok())
+        .filter(|port| *port != 0);
+    if let Some(listener) =
+        last.and_then(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, port)).ok())
+    {
+        return Ok(listener);
+    }
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .map_err(|error| format!("cannot bind a loopback port: {error}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| format!("cannot read the bound address: {error}"))?
+        .port();
+    if let Some(previous) = last {
+        log::warn!("loopback port {previous} is taken: the page's saved language and screen start afresh on {port}");
+    }
+    std::fs::create_dir_all(data_dir)
+        .and_then(|()| std::fs::write(&file, port.to_string()))
+        .map_err(|error| format!("cannot write {}: {error}", file.display()))?;
+    Ok(listener)
+}
+
+/// Serve on `listener` from a thread of its own.
+fn start_server(listener: TcpListener, app: Arc<App>) -> Result<SocketAddr, String> {
     listener
         .set_nonblocking(true)
         .map_err(|error| format!("cannot make the listener non-blocking: {error}"))?;
