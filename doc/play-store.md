@@ -5,7 +5,7 @@
 ## 安装包
 
 - `bin/android --aab` → `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`
-- 版本 1.0.0（versionCode 1000000），只有 arm64，targetSdk 37，约 17 MB。
+- 版本 1.0.1（versionCode 1000001；1.0.0 记不住语言），只有 arm64，targetSdk 37，约 17 MB。
 - 上传前用 `bin/android --aab` 重新打包（2026-11-20 那次打的包还没有法文）。
 - **签名：用我们自己的钥匙（她选的 B，2026-11-20 从 A 改过来）。** 多平台发布（网站、GitHub、开源商店 + Google Play）必须所有渠道同一个签名，用户才能换渠道更新。
   创建应用、第一次上传前，在「应用签名」里选**使用自己的应用签名密钥**（不是默认的「由 Google 生成」），按 Play Console 给的步骤（PEPK 工具）把 `release.jks` 里的钥匙加密上传给 Google。这一步只能在第一次发布前做。
