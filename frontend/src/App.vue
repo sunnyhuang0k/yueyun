@@ -112,12 +112,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.app { min-height: 100dvh; }
+.app { position: relative; min-height: 100dvh; }
 
-/* Only the menu button, at the top right: no title, to leave the room
-   to the content. */
+/* Only the menu button, floating at the top right over the first line of
+   the screen's header (.screen-head keeps that corner free): no bar, no
+   title, the room goes to the content. */
 .top {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 10;
   padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-4) 0;
+  pointer-events: none;
 }
 
 .top-inner { display: flex; justify-content: flex-end; }
@@ -128,19 +133,20 @@ onBeforeUnmount(() => {
   flex: none;
   width: var(--tap);
   height: var(--tap);
-  border: 1px solid var(--line-soft);
+  border: var(--hairline) solid transparent;
   border-radius: var(--r-full);
-  background: var(--card);
-  color: var(--accent-deep);
+  background: transparent;
+  color: var(--ink);
+  pointer-events: auto;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 
 .menu:active { transform: scale(0.94); }
 
-.menu[aria-pressed='true'] { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--ink-strong); }
+.menu[aria-pressed='true'] { border-color: var(--accent-soft); background: var(--accent-wash); color: var(--accent-deep); }
 
 .main {
-  padding: var(--s-5) var(--s-4) calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s-6));
+  padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-4) calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s-6));
 }
 
 .tabs {
@@ -149,7 +155,7 @@ onBeforeUnmount(() => {
   z-index: 20;
   display: flex;
   padding: 0 var(--s-2) env(safe-area-inset-bottom);
-  border-top: 1px solid var(--line-soft);
+  border-top: var(--hairline) solid var(--line-soft);
   background: var(--bar-glass);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
@@ -178,14 +184,16 @@ onBeforeUnmount(() => {
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-.tab[aria-current='page'] { color: var(--accent-deep); font-weight: 600; }
+.tab[aria-current='page'] { color: var(--accent-deep); font-weight: var(--fw-semi); }
 
 .tab[aria-current='page'] .tab-icon { background: var(--accent-soft); }
 
 @media (min-width: 48rem) {
   .top-inner, .main { max-width: var(--content-max); margin: 0 auto; }
 
-  .main { padding-top: var(--s-7); }
+  .top { padding-top: calc(var(--s-7) + env(safe-area-inset-top)); }
+
+  .main { padding-top: calc(var(--s-7) + env(safe-area-inset-top)); }
 
   .tabs { justify-content: center; }
 

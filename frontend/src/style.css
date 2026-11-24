@@ -1,72 +1,84 @@
 /* Mobile-first: base rules target a phone (390 × 844); wider screens
    only centre the content (see the min-width query at the end).
 
-   Look: a quiet moon diary — the desktop app's dawn wash of rose, amber
-   and teal, frosted cards, wine-rose ink, serif numerals.  Every colour,
-   space, size and radius below is a token; components use the tokens,
-   never raw values. */
+   Look: soft minimalism, editorial.  A pale dawn wash of rose, amber and
+   sage on warm paper; light surfaces drawn by a hairline rather than a
+   shadow; wine ink; serif for titles and the one big number, sans-serif
+   for everything one reads or taps.  Every colour, space, size, radius
+   and weight below is a token; components use the tokens, never raw
+   values. */
 
 :root {
-  /* Palette */
-  --dawn-rose: #fff1f2;
-  --dawn-amber: #fef6e4;
-  --dawn-teal: #e3faf4;
-  --glow-rose: rgb(251 113 133 / 0.22);
-  --glow-amber: rgb(251 191 36 / 0.18);
-  --glow-teal: rgb(45 212 191 / 0.18);
+  /* Paper and dawn wash (the brand's rose / amber / green morning, quieted) */
+  --paper: #fcf7f5;
+  --dawn-rose: #fbefee;
+  --dawn-amber: #fbf5ea;
+  --dawn-teal: #eff6f2;
+  --glow-rose: rgb(237 120 145 / 0.12);
+  --glow-amber: rgb(233 193 109 / 0.12);
+  --glow-teal: rgb(117 190 167 / 0.12);
 
-  --ink: #701a35;
-  --ink-strong: #4c0519;
-  --muted: #9b5269;
-  --faint: #c98a9c;
-  --line: #fbd3dc;
-  --line-soft: rgb(251 211 220 / 0.55);
+  /* Ink */
+  --ink: #401e2b; /* main text */
+  --ink-strong: #2f1520; /* titles, the big number */
+  --muted: #85636e; /* secondary text: 4.9:1 on the paper */
+  --faint: #9c7d88; /* tertiary marks, never alone for meaning */
+  --line: #ead9da; /* hairlines of controls */
+  --line-soft: #f1e6e5; /* hairlines between rows */
 
-  --accent: #e11d48;
-  --accent-deep: #be123c;
-  --accent-soft: #ffe4e6;
-  --accent-wash: rgb(255 228 230 / 0.55);
+  /* Brand */
+  --accent: #b52950;
+  --accent-deep: #96203f;
+  --accent-soft: #f6e1e6;
+  --accent-wash: #fbf0f2;
   --on-accent: #ffffff;
-  --title-from: #be185d;
-  --title-to: #831843;
 
-  --amber: #f59e0b;
-  --amber-ink: #b45309;
-  --amber-soft: #fef3c7;
-  --amber-wash: rgb(254 243 199 / 0.5);
-  --teal: #2dd4bf;
-  --teal-ink: #0f766e;
-  --teal-soft: #ccfbf1;
-  --teal-wash: rgb(204 251 241 / 0.45);
-  --purple-ink: #7e22ce;
-  --purple-soft: #f3e8ff;
-  --emerald-ink: #047857;
-  --emerald-soft: #d1fae5;
+  /* Supporting tones (warnings, sync states, chips) */
+  --amber: #e9c16d;
+  --amber-ink: #8f5a0f; /* "late": 5.6:1 on the paper */
+  --amber-soft: #f6e7c8;
+  --amber-wash: #fcf4e5;
+  --teal: #75bea7;
+  --teal-ink: #2f6b5a;
+  --teal-soft: #dcefe7;
+  --teal-wash: #eef7f3;
+  --purple-ink: #6a4c93;
+  --purple-soft: #eee6f7;
+  --emerald-ink: #2f6b5a;
+  --emerald-soft: #dcefe7;
 
-  --card: rgb(255 255 255 / 0.74);
-  --card-solid: #fffafa;
-  --card-edge: rgb(255 255 255 / 0.65);
-  --marker: #3b1020;
+  /* Surfaces */
+  --card: rgb(255 255 255 / 0.78);
+  --card-solid: #fffdfc;
+  --card-edge: #f0e3e2;
+  --marker: #401e2b;
   --on-marker: #ffffff;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --scrim: rgb(76 5 25 / 0.32);
-  --bar-glass: rgb(255 248 248 / 0.86);
+  --danger: #a3262f;
+  --danger-soft: #fbe8e8;
+  --scrim: rgb(47 21 32 / 0.28);
+  --bar-glass: rgb(252 247 245 / 0.9);
   --qr-paper: #ffffff; /* QR codes scan best black on white */
 
-  /* The four phases (ids of api/phases) */
-  --menstruation: #fb7185;
-  --menstruation-soft: #ffe4e6;
-  --menstruation-ink: #be123c;
-  --follicular: #34d399;
-  --follicular-soft: #d1fae5;
-  --follicular-ink: #047857;
-  --ovulation: #fbbf24;
-  --ovulation-soft: #fef3c7;
-  --ovulation-ink: #b45309;
-  --luteal: #c084fc;
-  --luteal-soft: #f3e8ff;
-  --luteal-ink: #7e22ce;
+  /* The four phases (ids of api/phases): base, light (gradients), soft
+     (backgrounds), ink (text on soft) */
+  --menstruation: #ed7891;
+  --menstruation-light: #f6b3c2;
+  --menstruation-soft: #fbe5ea;
+  --menstruation-ink: #a3324f;
+  --follicular: #75bea7;
+  --follicular-light: #b3dccf;
+  --follicular-soft: #e3f2ec;
+  --follicular-ink: #2f6b5a;
+  --follicular-stem: #4f9a83;
+  --ovulation: #e9c16d;
+  --ovulation-light: #f5dfac;
+  --ovulation-soft: #faf0d9;
+  --ovulation-ink: #85590f;
+  --luteal: #af91d5;
+  --luteal-light: #dccdef;
+  --luteal-soft: #f0e9f8;
+  --luteal-ink: #634689;
+  --luteal-deep: #8c6ab9;
   --on-phase: #ffffff;
 
   /* Spacing (4 px steps) */
@@ -82,39 +94,57 @@
   --tabbar: 4rem; /* tab bar height above the safe area */
   --content-max: 40rem;
 
-  /* Type: system fonts only (the app works offline) */
+  /* Type: system fonts only (the app works offline).  Serif: titles and
+     the big number only. */
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC',
     'Source Han Sans SC', 'Microsoft YaHei', sans-serif;
   --font-display: 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Noto Sans Mono', 'DejaVu Sans Mono', Menlo, monospace;
-  --fs-xs: 0.75rem;
-  --fs-xs-plus: 0.8125rem;
-  --fs-s: 0.875rem;
-  --fs-m: 1rem;
-  --fs-l: 1.125rem;
-  --fs-xl: 1.375rem;
-  --fs-2xl: 1.75rem;
+  --fs-xs: 0.75rem; /* captions, legends */
+  --fs-xs-plus: 0.8125rem; /* secondary lines */
+  --fs-s: 0.875rem; /* body of cards */
+  --fs-m: 1rem; /* reading text, rows */
+  --fs-l: 1.125rem; /* section titles */
+  --fs-xl: 1.375rem; /* screen titles */
+  --fs-2xl: 1.75rem; /* emphasised dates */
   --fs-3xl: 2.25rem;
-  --fs-hero: 3.25rem;
+  --fs-hero: 4.5rem; /* the one big number of Today */
+  --lh-tight: 1.05;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+  --lh-loose: 1.7;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semi: 600;
+  --track-wide: 0.06em; /* small labels */
 
-  /* Shape and depth */
-  --r-s: 0.625rem;
-  --r-m: 1rem;
-  --r-l: 1.5rem;
+  /* Icons */
+  --icon-s: 1rem;
+  --icon-m: 1.25rem;
+  --icon-l: 1.5rem;
+  --chip: 2.25rem; /* icon in a tinted square */
+  --dot: 0.5rem; /* legend and list dots */
+
+  /* Shape and depth: hairlines first, shadows only for what floats */
+  --hairline: 1px;
+  --stroke: 2px; /* markers drawn over a bar or an axis */
+  --r-s: 0.5rem;
+  --r-m: 0.875rem;
+  --r-l: 1.25rem;
   --r-full: 999px;
-  --shadow-1: 0 1px 3px rgb(136 19 55 / 0.08);
-  --shadow-2: 0 10px 30px rgb(190 24 93 / 0.12);
-  --shadow-3: 0 -12px 40px rgb(76 5 25 / 0.18);
-  --blur: blur(18px);
+  --shadow-1: 0 1px 2px rgb(64 30 43 / 0.04);
+  --shadow-2: 0 10px 30px rgb(64 30 43 / 0.12);
+  --shadow-3: 0 -10px 36px rgb(64 30 43 / 0.14);
+  --blur: blur(16px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 160ms;
   --slow: 320ms;
 
   font-family: var(--font-body);
   font-size: var(--fs-m);
-  line-height: 1.55;
+  line-height: var(--lh-body);
   color: var(--ink);
-  background-color: var(--dawn-rose);
+  background-color: var(--paper);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -135,14 +165,20 @@ body {
   margin: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(60rem 40rem at -10% -10%, var(--glow-rose), transparent 60%),
-    radial-gradient(40rem 30rem at 110% 35%, var(--glow-amber), transparent 60%),
+    radial-gradient(60rem 36rem at -10% -12%, var(--glow-rose), transparent 60%),
+    radial-gradient(40rem 30rem at 115% 35%, var(--glow-amber), transparent 60%),
     radial-gradient(50rem 30rem at 30% 115%, var(--glow-teal), transparent 60%),
-    linear-gradient(160deg, var(--dawn-rose) 0%, var(--dawn-amber) 52%, var(--dawn-teal) 100%);
+    linear-gradient(165deg, var(--dawn-rose) 0%, var(--paper) 38%, var(--dawn-amber) 70%, var(--dawn-teal) 100%);
   background-attachment: fixed;
 }
 
-h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.25; margin: 0; color: var(--ink-strong); }
+h1, h2, h3 {
+  margin: 0;
+  color: var(--ink-strong);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semi);
+  line-height: var(--lh-snug);
+}
 
 p { margin: 0; }
 
@@ -169,23 +205,38 @@ button:disabled { cursor: default; opacity: 0.5; }
   white-space: nowrap;
 }
 
-.icon { width: 1.25rem; height: 1.25rem; flex: none; }
+.icon { width: var(--icon-m); height: var(--icon-m); flex: none; }
 
-.icon-s { width: 1rem; height: 1rem; }
+.icon-s { width: var(--icon-s); height: var(--icon-s); }
+
+/* Small spaced-out label above a value: "NEXT PERIOD IN". */
+.eyebrow {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-wide);
+  line-height: var(--lh-snug);
+}
+
+:root:lang(en) .eyebrow, :root:lang(fr) .eyebrow { text-transform: uppercase; }
 
 /* --- Cards --------------------------------------------------------- */
 
+/* A light sheet of paper drawn by its hairline; no blur, almost no shadow. */
 .card {
   padding: var(--s-5);
-  border: 1px solid var(--card-edge);
+  border: var(--hairline) solid var(--card-edge);
   border-radius: var(--r-l);
   background: var(--card);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
   box-shadow: var(--shadow-1);
 }
 
-.card + .card, .stack > * + * { margin-top: var(--s-4); }
+.card + .card, .stack > * + * { margin-top: var(--s-3); }
+
+/* A card holding rows edge to edge, a hairline between them. */
+.card-flush { padding: 0; }
+
+.hairlines > * + * { border-top: var(--hairline) solid var(--line-soft); }
 
 .card-head {
   display: flex;
@@ -201,8 +252,8 @@ button:disabled { cursor: default; opacity: 0.5; }
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--chip);
+  height: var(--chip);
   border-radius: var(--r-s);
   background: var(--tint-soft, var(--accent-soft));
   color: var(--tint, var(--accent));
@@ -220,11 +271,20 @@ button:disabled { cursor: default; opacity: 0.5; }
 .phase-ovulation { --phase: var(--ovulation); --phase-soft: var(--ovulation-soft); --phase-ink: var(--ovulation-ink); }
 .phase-luteal { --phase: var(--luteal); --phase-soft: var(--luteal-soft); --phase-ink: var(--luteal-ink); }
 
-.screen-title { font-size: var(--fs-xl); }
+/* Screen header: its first line shares the top row with the menu button
+   (App.vue), which floats at its right. */
+.screen-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--tap);
+  margin-bottom: var(--s-5);
+  padding-right: calc(var(--tap) + var(--s-2));
+}
+
+.screen-title { font-size: var(--fs-xl); letter-spacing: 0.01em; }
 
 .screen-sub { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
-
-.screen-head { margin-bottom: var(--s-5); }
 
 /* Empty / insufficient-data card */
 .empty { padding: var(--s-7) var(--s-5); text-align: center; }
@@ -232,15 +292,15 @@ button:disabled { cursor: default; opacity: 0.5; }
 .empty .orb {
   display: grid;
   place-items: center;
-  width: 4rem;
-  height: 4rem;
+  width: 3.5rem;
+  height: 3.5rem;
   margin: 0 auto var(--s-4);
   border-radius: var(--r-full);
-  background: var(--accent-soft);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
-.empty .orb .icon { width: 2rem; height: 2rem; }
+.empty .orb .icon { width: var(--icon-l); height: var(--icon-l); }
 
 .empty h2, .empty h3 { margin-bottom: var(--s-2); font-size: var(--fs-xl); }
 
@@ -257,26 +317,25 @@ button:disabled { cursor: default; opacity: 0.5; }
   gap: var(--s-2);
   min-height: var(--tap);
   padding: 0 var(--s-5);
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: var(--r-full);
   background: var(--card-solid);
   color: var(--ink);
   font-size: var(--fs-m);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   white-space: nowrap;
-  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 
 .btn:active:not(:disabled) { transform: scale(0.97); }
 
-.btn-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: 0 6px 18px rgb(225 29 72 / 0.28);
-}
+.btn-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
+.btn-primary:active:not(:disabled) { background: var(--accent-deep); }
 
 .btn-quiet { border-color: transparent; background: transparent; color: var(--accent-deep); }
+
+.btn-soft { border-color: var(--accent-soft); background: var(--accent-wash); color: var(--accent-deep); }
 
 .btn-danger { border-color: var(--danger); background: var(--danger); color: var(--on-accent); }
 
@@ -296,9 +355,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .field { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); }
 
-.field > .label { color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
+.field > .label { color: var(--muted); font-size: var(--fs-s); font-weight: var(--fw-semi); }
 
-.field .optional { margin-left: var(--s-2); color: var(--faint); font-size: var(--fs-xs); font-weight: 400; }
+.field .optional { margin-left: var(--s-2); color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 
 .field .hint { color: var(--muted); font-size: var(--fs-xs); }
 
@@ -309,7 +368,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   width: 100%;
   min-height: var(--tap);
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: var(--r-s);
   background: var(--card-solid);
   color: var(--ink-strong);
@@ -350,7 +409,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .notice .icon { margin-top: 0.1rem; }
 
-.notice-rose { background: var(--accent-wash); color: var(--ink); border: 1px solid var(--line); }
+.notice-rose { background: var(--accent-wash); color: var(--ink); border: var(--hairline) solid var(--accent-soft); }
 .notice-rose .icon { color: var(--accent); }
 .notice-amber { background: var(--amber-wash); color: var(--amber-ink); }
 .notice-teal { background: var(--teal-wash); color: var(--teal-ink); }
@@ -435,11 +494,11 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* Cards appear one after another (index in --i). */
 .rise {
   animation: rise var(--slow) var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  animation-delay: calc(var(--i, 0) * 50ms);
 }
 
 @keyframes rise {
-  from { transform: translateY(0.75rem); opacity: 0; }
+  from { transform: translateY(0.5rem); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

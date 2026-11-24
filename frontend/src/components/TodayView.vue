@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Today: the current cycle phase, where today sits in the cycle, and what
-// the phase means (hormones, symptoms, precautions, relief), the latter
-// folded by default so the page opens on the phase and the bar only.
+// Today: one main card — the days until the next period (or late by), the
+// day it is expected, then the phase, the cycle day and where today sits
+// among the four phases — and below it, folded, what deserves a doctor,
+// the stage of the transition and what the phase means (hormones,
+// symptoms, precautions, relief).
 import { computed } from 'vue';
 import { showKnowledge } from '../prefs';
 import { formatDay, yearsBetween } from '../dates';
-import { lang, localList, localText, phaseBarName, t, type MessageKey } from '../i18n';
+import { daysAround, lang, localList, localText, phaseBarName, t, textAround, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import { PHASE_IDS, type CurrentPhase, type PhaseId, type SignId, type StageId } from '../types';
 import AppIcon from './AppIcon.vue';
@@ -82,6 +84,19 @@ const youngWithChanges = computed(() => stage.value !== null && age.value !== nu
 
 const lateBy = computed(() => (phase.value ? Math.abs(phase.value['days-until-next']) : 0));
 
+/** The big number: days until the next period, or days late (never negative). */
+const countdown = computed(() => {
+  const p = phase.value;
+  if (!p) return 0;
+  return p['is-late'] ? lateBy.value : p['days-until-next'];
+});
+
+/** "天" / "days" after the big number. */
+const countdownUnit = computed(() => daysAround(countdown.value)[1]);
+
+/** "周期第 " and " 天" around the cycle day. */
+const cycleDayText = computed(() => textAround('cycleDayN', 'n'));
+
 /** Share of the average cycle (in %) between two cycle days. */
 const share = (from: number, to: number, avg: number): number => Math.max(0, ((to - from) / avg) * 100);
 
@@ -109,6 +124,10 @@ const retry = () => void store.load();
 
 <template>
   <section class="today" :aria-label="t('tabToday')">
+    <header class="screen-head">
+      <h2 class="screen-title today-date" data-test="today-date">{{ formatDay(data.today, lang, 'weekday') }}</h2>
+    </header>
+
     <LoadState :loading="loading" :error="error" :ready="ready" @retry="retry">
       <div v-if="!phase" class="card empty rise" data-test="today-empty">
         <div class="orb"><AppIcon name="calendar" /></div>
@@ -120,358 +139,357 @@ const retry = () => void store.load();
       </div>
 
       <div v-else-if="knowledge" class="stack" :class="`phase-${phase.phase}`" :data-phase="phase.phase">
-        <!-- Hero: today's date, the phase, three numbers -->
-        <article class="card hero rise" style="--i: 0">
-          <p class="hero-date" data-test="today-date">{{ formatDay(data.today, lang, 'weekday') }}</p>
-          <div class="hero-orb" aria-hidden="true">
-            <PhaseIcon :phase="phase.phase" class="hero-icon" data-test="phase-icon" />
+        <!-- The main card: the countdown first, then the expected day, then
+             the phase and the cycle, quieter -->
+        <article class="card hero rise" :class="{ late: phase['is-late'] }" style="--i: 0" data-test="hero">
+          <p class="eyebrow hero-label" data-test="countdown-label">{{ phase['is-late'] ? t('daysLate') : t('daysUntilNext') }}</p>
+          <p class="hero-count">
+            <span class="hero-number" data-test="days-until-next">{{ countdown }}</span><span class="hero-unit">{{ countdownUnit }}</span>
+          </p>
+          <p class="hero-next">
+            <span class="hero-next-label">{{ t('nextPeriod') }}</span> <span class="hero-next-date" data-test="next-period">{{ formatDay(phase['next-period-date'], lang, 'short') }}</span>
+          </p>
+
+          <div class="phase-row">
+            <PhaseIcon :phase="phase.phase" class="phase-mark" data-test="phase-icon" />
+            <div class="phase-text">
+              <p class="phase-line">
+                <span class="phase-name" data-test="phase-name">{{ localText(knowledge.name) }}</span>
+                <span class="phase-day">{{ cycleDayText[0] }}<span class="phase-day-n" data-test="cycle-day">{{ phase['cycle-day'] }}</span>{{ cycleDayText[1] }}</span>
+              </p>
+              <p class="phase-desc" data-test="phase-description">{{ localText(knowledge.description) }}</p>
+            </div>
           </div>
-          <h2 class="hero-name" data-test="phase-name">{{ localText(knowledge.name) }}</h2>
-          <p class="hero-desc" data-test="phase-description">{{ localText(knowledge.description) }}</p>
-          <dl class="figures">
-            <div class="figure">
-              <dt>{{ t('cycleDay') }}</dt>
-              <dd class="figure-value" data-test="cycle-day">{{ phase['cycle-day'] }}</dd>
+
+          <!-- Where today sits among the four phases -->
+          <div class="progress" role="group" :aria-label="t('progressTitle')" data-test="progress">
+            <div class="track">
+              <div class="bar">
+                <div
+                  v-for="s in segments"
+                  :key="s.id"
+                  class="segment"
+                  :class="`phase-${s.id}`"
+                  :style="{ width: `${s.width}%` }"
+                  :data-segment="s.id"
+                  :aria-current="s.id === phase.phase ? 'step' : undefined"
+                />
+              </div>
+              <span class="marker" :style="{ '--at': `${markerAt}%` }" data-test="marker"><span class="marker-tip" /></span>
             </div>
-            <div class="figure" :class="{ late: phase['is-late'] }">
-              <dt>{{ phase['is-late'] ? t('daysLate') : t('daysUntilNext') }}</dt>
-              <dd class="figure-value" data-test="days-until-next">
-                {{ phase['is-late'] ? `+${lateBy}` : phase['days-until-next'] }}
-              </dd>
-            </div>
-            <div class="figure">
-              <dt>{{ t('nextPeriod') }}</dt>
-              <dd class="figure-date" data-test="next-period">{{ formatDay(phase['next-period-date'], lang, 'short') }}</dd>
-            </div>
-          </dl>
+            <ul class="legend" data-test="legend">
+              <li v-for="id in PHASE_IDS" :key="id" :class="[`phase-${id}`, { current: id === phase.phase }]" :data-legend="id">
+                <span class="legend-dot" aria-hidden="true" />{{ phaseBarName(id) }}
+              </li>
+            </ul>
+          </div>
+
+          <p v-if="phase['is-late']" class="notice notice-amber late-notice" data-test="late-notice">
+            <AppIcon name="alert" class="icon-s" />{{ t('lateNotice', { n: lateBy }) }}
+          </p>
         </article>
 
         <p v-if="phase['show-ongoing-hint']" class="notice notice-rose rise" style="--i: 1" data-test="ongoing-hint">
           <AppIcon name="drop" class="icon-s" />{{ t('ongoingHint') }}
         </p>
 
-        <!-- Where today sits among the four phases -->
-        <article class="card progress rise" style="--i: 2" :aria-label="t('progressTitle')" data-test="progress">
-          <div class="track">
-            <div class="marker" :style="{ '--at': `${markerAt}%` }" data-test="marker">
-              <span class="marker-label">{{ t('dayMarker', { n: phase['cycle-day'] }) }}</span>
-              <span class="marker-tip" />
-            </div>
-            <div class="bar">
-              <div
-                v-for="s in segments"
-                :key="s.id"
-                class="segment"
-                :class="`phase-${s.id}`"
-                :style="{ width: `${s.width}%` }"
-                :data-segment="s.id"
-                :aria-current="s.id === phase.phase ? 'step' : undefined"
-              >
-                <span class="visually-hidden">{{ phaseBarName(s.id) }}</span>
-              </div>
-            </div>
-          </div>
-          <p v-if="phase['is-late']" class="notice notice-amber late-notice" data-test="late-notice">
-            <AppIcon name="alert" class="icon-s" />{{ t('lateNotice', { n: lateBy }) }}
-          </p>
-        </article>
-
         <!-- Worth a doctor's opinion: only when the records show it; why, when tapped -->
-        <details v-if="signs.length" class="card fold signs rise" style="--i: 3" data-test="signs">
-          <summary class="card-head">
-            <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
+        <details v-if="signs.length" class="card fold signs rise" style="--i: 2" data-test="signs">
+          <summary class="fold-head">
+            <AppIcon name="alert" class="fold-icon tone-amber" />
             <div class="signs-head">
               <h3>{{ t('signsTitle') }}</h3>
               <p v-for="s in signs" :key="s.sign" class="sign" :data-sign="s.sign">{{ t(SIGN_TEXTS[s.sign], { days: s.days }) }}</p>
             </div>
             <AppIcon name="chevron" class="fold-arrow" />
           </summary>
-          <p v-if="urgent" class="notice notice-amber signs-urgent" data-test="signs-urgent">
-            <AppIcon name="alert" class="icon-s" />{{ t('signsUrgent') }}
-          </p>
-          <p class="body-text">{{ t('signsWhy') }}</p>
-          <p class="body-text signs-also">{{ t('signsAlso') }}</p>
-          <ul class="dotted">
-            <li v-for="key in ALSO_KEYS" :key="key">{{ t(key) }}</li>
-          </ul>
-          <p class="stage-note">{{ t('signsSource') }}</p>
+          <div class="fold-body">
+            <p v-if="urgent" class="notice notice-amber signs-urgent" data-test="signs-urgent">
+              <AppIcon name="alert" class="icon-s" />{{ t('signsUrgent') }}
+            </p>
+            <p class="body-text">{{ t('signsWhy') }}</p>
+            <p class="body-text signs-also">{{ t('signsAlso') }}</p>
+            <ul class="dotted">
+              <li v-for="key in ALSO_KEYS" :key="key">{{ t(key) }}</li>
+            </ul>
+            <p class="fold-note">{{ t('signsSource') }}</p>
+          </div>
         </details>
 
         <!-- The stage of the transition, only once the records show a change
-             (folded like the cards below: why, and what it is worth) -->
-        <details v-if="stage" class="card fold rise" style="--i: 4" :data-stage="stage.stage" data-test="stage">
-          <summary class="card-head">
-            <span class="chip-icon tint-rose"><AppIcon name="trend" /></span>
+             (folded: why, and what it is worth) -->
+        <details v-if="stage" class="card fold rise" style="--i: 3" :data-stage="stage.stage" data-test="stage">
+          <summary class="fold-head">
+            <AppIcon name="trend" class="fold-icon tone-rose" />
             <h3>{{ t(STAGE_NAMES[stage.stage]) }}</h3>
             <AppIcon name="chevron" class="fold-arrow" />
           </summary>
-          <p class="body-text" data-test="stage-why">{{ stageWhy }}</p>
-          <p v-if="age !== null" class="body-text stage-age" data-test="stage-age">{{ t('stageAge', { n: age }) }}</p>
-          <p v-if="youngWithChanges" class="notice notice-amber stage-young" data-test="stage-young">
-            <AppIcon name="alert" class="icon-s" />{{ t('stageYoung') }}
-          </p>
-          <p class="stage-note">{{ t('stageDisclaimer') }}</p>
+          <div class="fold-body">
+            <p class="body-text" data-test="stage-why">{{ stageWhy }}</p>
+            <p v-if="age !== null" class="body-text stage-age" data-test="stage-age">{{ t('stageAge', { n: age }) }}</p>
+            <p v-if="youngWithChanges" class="notice notice-amber stage-young" data-test="stage-young">
+              <AppIcon name="alert" class="icon-s" />{{ t('stageYoung') }}
+            </p>
+            <p class="fold-note">{{ t('stageDisclaimer') }}</p>
+          </div>
         </details>
 
-        <!-- What the phase means: folded, opened on demand, never remembered;
-             all four hidden when turned off in Settings -->
-        <template v-if="knowledgeShown">
-        <details class="card fold rise" style="--i: 5" data-test="hormones">
-          <summary class="card-head">
-            <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
-            <h3>{{ t('hormones') }}</h3>
-            <AppIcon name="chevron" class="fold-arrow" />
-          </summary>
-          <p class="body-text">{{ localText(knowledge['hormone-info']) }}</p>
-        </details>
+        <!-- What the phase means: one card, four folded rows, opened on
+             demand, never remembered; hidden when turned off in Settings -->
+        <section v-if="knowledgeShown" class="card card-flush hairlines knowledge rise" style="--i: 4" data-test="knowledge">
+          <details class="fold" data-test="hormones">
+            <summary class="fold-head">
+              <AppIcon name="activity" class="fold-icon tone-purple" />
+              <h3>{{ t('hormones') }}</h3>
+              <AppIcon name="chevron" class="fold-arrow" />
+            </summary>
+            <div class="fold-body">
+              <p class="body-text">{{ localText(knowledge['hormone-info']) }}</p>
+            </div>
+          </details>
 
-        <details class="card fold rise" style="--i: 6" data-test="symptoms">
-          <summary class="card-head">
-            <span class="chip-icon phase-chip"><PhaseIcon :phase="phase.phase" class="chip-phase-icon" /></span>
-            <h3>{{ t('symptoms') }}</h3>
-            <AppIcon name="chevron" class="fold-arrow" />
-          </summary>
-          <ul class="badges">
-            <li v-for="(s, i) in localList(knowledge.symptoms)" :key="i" class="badge">{{ s }}</li>
-          </ul>
-        </details>
+          <details class="fold" data-test="symptoms">
+            <summary class="fold-head">
+              <PhaseIcon :phase="phase.phase" class="fold-icon" />
+              <h3>{{ t('symptoms') }}</h3>
+              <AppIcon name="chevron" class="fold-arrow" />
+            </summary>
+            <ul class="fold-body badges">
+              <li v-for="(s, i) in localList(knowledge.symptoms)" :key="i" class="badge">{{ s }}</li>
+            </ul>
+          </details>
 
-        <details class="card fold rise" style="--i: 7" data-test="precautions">
-          <summary class="card-head">
-            <span class="chip-icon tint-amber"><AppIcon name="alert" /></span>
-            <h3>{{ t('precautions') }}</h3>
-            <AppIcon name="chevron" class="fold-arrow" />
-          </summary>
-          <ol class="numbered">
-            <li v-for="(item, i) in localList(knowledge.precautions)" :key="i">
-              <span class="num" aria-hidden="true">{{ i + 1 }}</span><span>{{ item }}</span>
-            </li>
-          </ol>
-        </details>
+          <details class="fold" data-test="precautions">
+            <summary class="fold-head">
+              <AppIcon name="alert" class="fold-icon tone-amber" />
+              <h3>{{ t('precautions') }}</h3>
+              <AppIcon name="chevron" class="fold-arrow" />
+            </summary>
+            <ol class="fold-body numbered">
+              <li v-for="(item, i) in localList(knowledge.precautions)" :key="i">
+                <span class="num" aria-hidden="true">{{ i + 1 }}</span><span>{{ item }}</span>
+              </li>
+            </ol>
+          </details>
 
-        <details class="card fold rise" style="--i: 8" data-test="relief">
-          <summary class="card-head">
-            <span class="chip-icon tint-teal"><AppIcon name="heart" /></span>
-            <h3>{{ t('relief') }}</h3>
-            <AppIcon name="chevron" class="fold-arrow" />
-          </summary>
-          <ul class="dotted">
-            <li v-for="(item, i) in localList(knowledge.relief)" :key="i">{{ item }}</li>
-          </ul>
-        </details>
-        </template>
+          <details class="fold" data-test="relief">
+            <summary class="fold-head">
+              <AppIcon name="heart" class="fold-icon tone-teal" />
+              <h3>{{ t('relief') }}</h3>
+              <AppIcon name="chevron" class="fold-arrow" />
+            </summary>
+            <ul class="fold-body dotted">
+              <li v-for="(item, i) in localList(knowledge.relief)" :key="i">{{ item }}</li>
+            </ul>
+          </details>
+        </section>
       </div>
     </LoadState>
   </section>
 </template>
 
 <style scoped>
-.hero { position: relative; overflow: hidden; text-align: center; padding-top: var(--s-6); }
+/* Today's date: the screen's title, quieter than the countdown. */
+.today-date { font-size: var(--fs-l); font-weight: var(--fw-medium); }
 
-/* A soft moon of the phase colour rising behind the phase icon. */
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -6rem;
-  left: 50%;
-  width: 18rem;
-  height: 18rem;
-  border-radius: var(--r-full);
-  background: radial-gradient(circle, var(--phase-soft) 0%, transparent 68%);
-  transform: translateX(-50%);
-  pointer-events: none;
+/* --- Main card ------------------------------------------------------ */
+
+.hero { padding: var(--s-5) var(--s-5) var(--s-5); }
+
+.hero-label { color: var(--muted); }
+
+.hero-count { margin-top: var(--s-1); color: var(--ink-strong); white-space: pre; }
+
+/* The one big number of the app. */
+.hero-number {
+  font-family: var(--font-display);
+  font-size: var(--fs-hero);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
 }
 
-.hero > * { position: relative; }
+.hero-unit { color: var(--muted); font-size: var(--fs-l); }
 
-.hero-date { color: var(--muted); font-size: var(--fs-s); }
+.hero-next { margin-top: var(--s-1); }
 
-.hero-orb {
-  display: grid;
-  place-items: center;
-  width: 5.5rem;
-  height: 5.5rem;
-  margin: var(--s-4) auto var(--s-3);
-  border-radius: var(--r-full);
-  background: radial-gradient(circle at 35% 30%, var(--card-solid), var(--phase-soft) 70%);
-  box-shadow: 0 0 0 0.375rem var(--card-edge), 0 12px 32px var(--phase-soft);
-}
+.hero-next-label { color: var(--muted); font-size: var(--fs-s); }
 
-/* In the colour of the phase's part of the bar below: no words needed
-   there, the colour says which phase it is. */
-.hero-icon { width: 3rem; height: 3rem; }
+.hero-next-date { color: var(--ink-strong); font-size: var(--fs-l); font-weight: var(--fw-semi); }
 
-.hero-name { color: var(--phase-ink); font-size: var(--fs-xl); letter-spacing: 0.04em; }
+/* Late: the number and its label in amber, the words say it. */
+.hero.late .hero-label, .hero.late .hero-number, .hero.late .hero-unit { color: var(--amber-ink); }
 
-.hero-desc { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
-
-.figures {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: var(--s-6) 0 0;
+/* Phase and cycle day: secondary, under a hairline. */
+.phase-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
   padding-top: var(--s-4);
-  border-top: 1px solid var(--line-soft);
+  border-top: var(--hairline) solid var(--line-soft);
 }
 
-.figure { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--s-1); padding: 0 var(--s-1); }
+.phase-mark { width: var(--icon-l); height: var(--icon-l); margin-top: 0.0625rem; }
 
-.figure + .figure { border-left: 1px solid var(--line); }
+.phase-text { flex: 1; min-width: 0; }
 
-.figure dt { color: var(--muted); font-size: var(--fs-xs); line-height: 1.3; }
+.phase-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s-3); }
 
-.figure dd { margin: 0; color: var(--ink-strong); }
+.phase-name { color: var(--phase-ink); font-size: var(--fs-m); font-weight: var(--fw-semi); }
 
-.figure-value { font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 600; line-height: 1.2; }
+.phase-day { color: var(--muted); font-size: var(--fs-s); }
 
-.figure-date { display: flex; align-items: center; justify-content: center; min-height: 2.1rem; font-weight: 600; }
+.phase-day-n { color: var(--ink-strong); font-weight: var(--fw-semi); }
 
-.figure.late dd, .figure.late dt { color: var(--amber-ink); }
+.phase-desc { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); line-height: var(--lh-snug); }
 
-/* Phase bar with the "day n" marker above it: the card's own top padding
-   is the marker's room. */
-.progress { padding: var(--s-2) var(--s-4) var(--s-4); }
+/* Phase bar, today's marker on it, the legend under it. */
+.progress { margin-top: var(--s-4); }
 
-.track { position: relative; margin-top: var(--s-7); }
+.track { position: relative; padding: var(--s-1) 0; }
 
-.marker { position: absolute; bottom: calc(100% + var(--s-1)); left: 0; right: 0; height: 1.75rem; }
+.bar { display: flex; height: var(--dot); overflow: hidden; border-radius: var(--r-full); }
 
-.marker-label {
+/* A hairline of paper between two phases (inside the box: widths stay exact). */
+.segment { flex: none; min-width: 0; background: var(--phase); }
+
+.segment + .segment { border-left: var(--stroke) solid var(--card-solid); }
+
+.marker {
   position: absolute;
-  bottom: 0.3rem;
-  left: clamp(1.75rem, var(--at), calc(100% - 1.75rem));
-  padding: 0.0625rem var(--s-2);
-  border-radius: var(--r-full);
-  background: var(--marker);
-  color: var(--on-marker);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  transform: translateX(-50%);
+  top: 50%;
+  left: var(--at);
+  transform: translate(-50%, -50%);
   transition: left var(--slow) var(--ease);
 }
 
 .marker-tip {
-  position: absolute;
-  bottom: 0;
-  left: var(--at);
-  border: 0.3rem solid transparent;
-  border-bottom: 0;
-  border-top-color: var(--marker);
-  transform: translateX(-50%);
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: var(--stroke) solid var(--marker);
+  border-radius: var(--r-full);
+  background: var(--card-solid);
 }
 
-.bar { display: flex; height: 1.25rem; overflow: hidden; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px var(--card-edge); }
-
-.segment {
+.legend {
   display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  background: var(--phase);
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
+
+.legend li { display: inline-flex; align-items: center; gap: var(--s-1); }
+
+.legend li.current { color: var(--ink-strong); font-weight: var(--fw-semi); }
+
+.legend-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--phase); }
 
 .late-notice { margin-top: var(--s-4); }
 
-.stage-age { margin-top: var(--s-2); }
+/* --- Folded cards ---------------------------------------------------- */
 
-/* Amber like the other warnings, so it stands out among the folded cards. */
-.signs { background: var(--amber-wash); border-color: var(--amber-soft); }
+.fold { padding: 0; }
 
-.signs .card-head { align-items: flex-start; }
-
-.signs-head { flex: 1; min-width: 0; }
-
-.signs-head h3 { color: var(--amber-ink); }
-
-/* Same text size as the other cards' explanations (.body-text). */
-.sign { margin-top: var(--s-1); color: var(--ink); font-size: var(--fs-s); line-height: 1.7; }
-
-.signs .dotted li { font-size: var(--fs-s); line-height: 1.7; }
-
-.signs-urgent { margin-bottom: var(--s-3); font-weight: 600; }
-
-.signs-also { margin-top: var(--s-3); }
-
-.stage-young { margin-top: var(--s-3); font-size: var(--fs-xs-plus); }
-
-.stage-note { margin-top: var(--s-2); color: var(--muted); font-size: var(--fs-xs); }
-
-/* Folded knowledge cards: the head is the toggle. */
-.fold > .card-head {
-  min-height: 2.75rem;
-  margin: 0;
+.fold-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: calc(var(--tap) + var(--s-2));
+  padding: var(--s-2) var(--s-4);
   cursor: pointer;
   list-style: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.fold > .card-head::-webkit-details-marker { display: none; }
+.fold-head::-webkit-details-marker { display: none; }
 
-.fold[open] > .card-head { margin-bottom: var(--s-3); }
+.fold-head h3 { flex: 1; min-width: 0; color: var(--ink); font-family: var(--font-body); font-size: var(--fs-m); font-weight: var(--fw-medium); }
 
-.fold[open] { padding-bottom: var(--s-4); }
+.fold-icon { width: var(--icon-m); height: var(--icon-m); flex: none; }
 
-/* Smaller cards, heads and icons than elsewhere: four of them in a row. */
-.fold { padding: var(--s-3) var(--s-4); }
+.tone-amber { color: var(--amber-ink); }
+.tone-rose { color: var(--accent); }
+.tone-purple { color: var(--purple-ink); }
+.tone-teal { color: var(--teal-ink); }
 
-
-.fold > .card-head h3 { font-size: var(--fs-m); }
-
-.fold > .card-head .chip-icon { width: 2rem; height: 2rem; }
-
-.fold-arrow { margin-left: auto; color: var(--muted); transition: transform var(--slow) var(--ease); }
+.fold-arrow { flex: none; margin-left: auto; color: var(--faint); transition: transform var(--slow) var(--ease); }
 
 .fold[open] .fold-arrow { transform: rotate(180deg); }
 
-.body-text { color: var(--ink); font-size: var(--fs-s); line-height: 1.7; }
+.fold-body { margin: 0; padding: 0 var(--s-4) var(--s-4) calc(var(--s-4) + var(--icon-m) + var(--s-3)); }
 
-.phase-chip { --tint: var(--phase-ink); --tint-soft: var(--phase-soft); }
+.fold-note { margin-top: var(--s-3); color: var(--muted); font-size: var(--fs-xs); }
 
-.chip-phase-icon { width: 1.25rem; height: 1.25rem; }
+.body-text { color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-loose); }
 
-.badges { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.stage-age { margin-top: var(--s-2); }
+
+.stage-young { margin-top: var(--s-3); font-size: var(--fs-xs-plus); }
+
+/* Amber like the other warnings, so it stands out above the folded cards. */
+.signs { border-color: var(--amber-soft); background: var(--amber-wash); }
+
+.signs .fold-head { align-items: flex-start; padding-top: var(--s-3); padding-bottom: var(--s-3); }
+
+.signs .fold-icon, .signs .fold-arrow { margin-top: 0.125rem; }
+
+.signs-head { flex: 1; min-width: 0; }
+
+.signs-head h3 { color: var(--amber-ink); font-weight: var(--fw-semi); }
+
+.sign { margin-top: var(--s-1); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-loose); }
+
+.signs-urgent { margin-bottom: var(--s-3); font-weight: var(--fw-semi); }
+
+.signs-also { margin-top: var(--s-3); }
+
+.signs .dotted { margin-top: var(--s-2); }
+
+.signs .dotted li { font-size: var(--fs-s); line-height: var(--lh-loose); }
+
+/* Knowledge contents */
+.badges { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; }
 
 .badge {
-  padding: var(--s-2) var(--s-4);
+  padding: var(--s-1) var(--s-3);
   border-radius: var(--r-full);
   background: var(--phase-soft);
   color: var(--phase-ink);
   font-size: var(--fs-xs-plus);
 }
 
-.numbered, .dotted { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.numbered, .dotted { display: flex; flex-direction: column; gap: var(--s-2); list-style: none; }
 
-.numbered li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  padding: var(--s-3);
-  border-radius: var(--r-m);
-  background: var(--amber-wash);
-  font-size: var(--fs-xs-plus);
-}
+.numbered li { display: flex; align-items: flex-start; gap: var(--s-3); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-body); }
 
 .num {
   display: grid;
   place-items: center;
   flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: 0.1rem;
+  width: var(--icon-m);
+  height: var(--icon-m);
+  margin-top: 0.0625rem;
   border-radius: var(--r-full);
   background: var(--amber-soft);
   color: var(--amber-ink);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semi);
 }
 
-.dotted li { position: relative; padding-left: var(--s-5); color: var(--ink); font-size: var(--fs-xs-plus); }
+.dotted li { position: relative; padding-left: var(--s-4); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-body); }
 
 .dotted li::before {
   content: '';
   position: absolute;
-  top: 0.55rem;
-  left: var(--s-1);
+  top: 0.6em;
+  left: 0;
   width: 0.375rem;
   height: 0.375rem;
   border-radius: var(--r-full);

@@ -2,9 +2,9 @@
 process.env.TZ = 'Europe/Paris';
 
 import { describe, expect, it } from 'vitest';
-import { addDays, formatDay, isValidDay, localDate, todayLocal } from '../dates';
+import { addDays, daysBetween, formatDay, isValidDay, localDate, todayLocal } from '../dates';
 import { dispositionFilename } from '../download';
-import { ALL_MESSAGES, LANGS, daysText, initialLang, setLang, t } from '../i18n';
+import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, t, textAround } from '../i18n';
 
 describe('i18n', () => {
   const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -42,6 +42,19 @@ describe('i18n', () => {
     expect(t('importOk', { n: 3 })).toBe('3 relevés importés');
     expect(daysText(1)).toBe('1 jour');
     expect(document.documentElement.lang).toBe('fr');
+    setLang('zh');
+  });
+
+  it('cuts a text around a value, to set it apart', () => {
+    setLang('zh');
+    expect(textAround('cycleDayN', 'n')).toEqual(['周期第 ', ' 天']);
+    expect(daysAround(5)).toEqual(['', ' 天']);
+    setLang('en');
+    expect(textAround('cycleDayN', 'n')).toEqual(['Cycle day ', '']);
+    expect(daysAround(1)).toEqual(['', ' day']);
+    expect(daysAround(2)).toEqual(['', ' days']);
+    setLang('fr');
+    expect(textAround('cycleDayN', 'n')).toEqual(['Jour ', ' du cycle']);
     setLang('zh');
   });
 
@@ -92,6 +105,15 @@ describe('dates', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
     expect(addDays('2026-11-05', 4)).toBe('2026-11-09');
+  });
+
+  it('counts calendar days across DST changes and years', () => {
+    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2); // spring forward
+    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2); // fall back
+    expect(daysBetween('2026-12-29', '2027-01-02')).toBe(4);
+    expect(daysBetween('2026-11-05', '2026-11-01')).toBe(-4);
+    expect(daysBetween('2026-11-05', '2026-11-05')).toBe(0);
+    expect(daysBetween('x', '2026-11-05')).toBe(0);
   });
 
   it('formats days per language without shifting them', () => {

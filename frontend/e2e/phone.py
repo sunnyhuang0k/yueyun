@@ -42,26 +42,28 @@ VIEWPORT = {"width": 390, "height": 844}
 TEXT = {
     "zh": {
         "todayEmpty": "还没有周期记录",
-        "recordsEmpty": "还没有记录，点击上方按钮添加",
+        "recordsEmpty": "还没有记录，点「添加记录」开始",
         "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先在“记录”页添加更多数据",
         "ongoing": "进行中",
-        "ongoingMeta": "等待经期结束 · 点右侧「补填结束日期」",
+        "ongoingMeta": "等待经期结束",
         "period": "经期 {days}",
         "cycle": "周期 {days}",
         "days": lambda n: f"{n} 天",
-        "short": "较短",
-        "normal": "正常",
-        "long": "较长",
+        "dayRange": "{a} – {b}",
         "late": "月经已推迟 {n} 天，如持续推迟建议关注",
         "stage": {"early": "围绝经期早期", "late": "围绝经期晚期", "post": "可能已经绝经"},
-        "lateLabel": "已推迟(天)",
-        "untilLabel": "距下次月经(天)",
+        "lateLabel": "月经已推迟",
+        "untilLabel": "距下次月经",
+        "nextPeriod": "预计开始 {date}",
         "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
-        "marker": "第{n}天",
+        "cycleDay": "周期第 {n} 天",
+        "legend": ["经期", "卵泡期", "排卵", "黄体期"],
         "schedule": "共预测 {n} 个周期，越远的预测不确定性越大",
         "about": "经期约 {days}，至 {date}",
-        "confidence": {"high": "高置信度", "medium": "中置信度", "low": "低置信度"},
-        "range": "可能范围：{a} - {b}",
+        "confidence": {"high": "比较准", "medium": "大致", "low": "仅供参考"},
+        "range": "可能范围：{a} – {b}",
+        "showMore": "显示更多预测（还有 {n} 个）",
+        "showFewer": "收起",
         "trend": "当前周期趋势：{t}",
         "forecastNote": "月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。",
         "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
@@ -78,26 +80,28 @@ TEXT = {
     },
     "en": {
         "todayEmpty": "No cycle records yet",
-        "recordsEmpty": "No records yet — tap the button above to add one",
+        "recordsEmpty": "No records yet — tap “Add record” to start",
         "forecastEmpty": "A forecast needs at least 3 period records. Add more on the Records screen first",
         "ongoing": "ongoing",
-        "ongoingMeta": "Waiting for the period to end · tap “Add end date”",
+        "ongoingMeta": "Waiting for the period to end",
         "period": "Period {days}",
         "cycle": "Cycle {days}",
         "days": lambda n: "1 day" if n == 1 else f"{n} days",
-        "short": "Short",
-        "normal": "Normal",
-        "long": "Long",
+        "dayRange": "{a} – {b}",
         "late": "Your period is {n} days late; keep an eye on it if the delay continues",
         "stage": {"early": "Early perimenopause", "late": "Late perimenopause", "post": "Possibly menopause"},
-        "lateLabel": "Days late",
-        "untilLabel": "Days to next period",
+        "lateLabel": "Period late by",
+        "untilLabel": "Next period in",
+        "nextPeriod": "Expected on {date}",
         "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
-        "marker": "Day {n}",
+        "cycleDay": "Cycle day {n}",
+        "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
         "schedule": "{n} cycles predicted; the further ahead, the less certain",
         "about": "Period about {days}, until {date}",
-        "confidence": {"high": "High confidence", "medium": "Medium confidence", "low": "Low confidence"},
+        "confidence": {"high": "Fairly sure", "medium": "Approximate", "low": "Rough guess"},
         "range": "Possible range: {a} – {b}",
+        "showMore": "Show {n} more predictions",
+        "showFewer": "Show fewer",
         "trend": "Cycle trend: {t}",
         "forecastNote": "Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.",
         "trends": {
@@ -285,11 +289,22 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(page.locator('[data-test="signs"] .sign').count(), len(info["signs"]), "doctor signs")
     equal(text_of(page, '[data-test="phase-description"]'), k["description"][lang], "phase description")
     equal(text_of(page, '[data-test="cycle-day"]'), str(phase["cycle-day"]), "cycle day")
+    equal(text_of(page, ".phase-day"), tx["cycleDay"].format(n=phase["cycle-day"]), "cycle day line")
+    # The big number: days until the next period, or days late (never negative).
     late = phase["is-late"]
-    until = f"+{abs(phase['days-until-next'])}" if late else str(phase["days-until-next"])
-    equal(text_of(page, '[data-test="days-until-next"]'), until, "days until next")
-    check((tx["lateLabel"] if late else tx["untilLabel"]) in text_of(page, ".figures"), "late/until label")
+    count = abs(phase["days-until-next"]) if late else phase["days-until-next"]
+    equal(text_of(page, '[data-test="days-until-next"]'), str(count), "days until next")
+    equal(text_of(page, ".hero-count"), tx["days"](count), "countdown with its unit")
+    equal(text_of(page, '[data-test="countdown-label"]'), tx["lateLabel"] if late else tx["untilLabel"], "late/until label")
+    equal("late" in (page.locator('[data-test="hero"]').get_attribute("class") or "").split(), late, "late look")
     equal(text_of(page, '[data-test="next-period"]'), fmt(phase["next-period-date"], lang, "short"), "next period")
+    equal(text_of(page, ".hero-next"), tx["nextPeriod"].format(date=fmt(phase["next-period-date"], lang, "short")), "next line")
+    # The number is the largest text of the screen.
+    sizes = page.evaluate("""() => [...document.querySelectorAll('.today *')]
+        .filter((el) => el.childElementCount === 0 && el.textContent.trim())
+        .map((el) => [el.dataset.test || el.className, parseFloat(getComputedStyle(el).fontSize)])""")
+    biggest = max(sizes, key=lambda item: item[1])
+    equal(biggest[0], "days-until-next", "largest text")
     hint = page.locator('[data-test="ongoing-hint"]')
     if phase["show-ongoing-hint"]:
         equal(norm(hint.text_content()), tx["hint"], "ongoing hint")
@@ -300,8 +315,11 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
         equal(norm(notice.text_content()), tx["late"].format(n=abs(phase["days-until-next"])), "late notice")
     else:
         expect(notice).to_have_count(0)
-    equal(text_of(page, ".marker-label"), tx["marker"].format(n=phase["cycle-day"]), "marker")
-    # Bar: each phase takes its share of the average cycle, the marker sits on today.
+    # The bar, in the main card: each phase takes its share of the average
+    # cycle, the marker sits on today, the legend names the four phases.
+    expect(page.locator('[data-test="hero"] [data-test="progress"]')).to_have_count(1)
+    equal([norm(t) for t in page.locator('[data-test="legend"] li').all_text_contents()], tx["legend"], "legend")
+    equal(page.locator('[data-test="legend"] li.current').get_attribute("data-legend"), phase["phase"], "legend current")
     avg = phase["avg-cycle-length"]
     bar = page.locator(".bar").bounding_box()
     assert bar is not None
@@ -349,12 +367,25 @@ def check_records(page: Page, server: Server, today: str, lang: str) -> list:
         expect(page.locator('[data-test="records-empty"]')).to_contain_text(tx["recordsEmpty"])
         return records
     expect(rows).to_have_count(len(records))
+    # One group per year a period started in, newest first, rows in order.
+    years = list(dict.fromkeys(c["start"][:4] for c in records))
+    equal([norm(t) for t in page.locator('[data-test="year-head"]').all_text_contents()], years, "year groups")
+    for year in years:
+        ids = page.locator(f'[data-test="year"][data-year="{year}"] [data-test="record"]').evaluate_all(
+            "rows => rows.map((r) => r.dataset.id)")
+        equal(ids, [str(c["id"]) for c in records if c["start"][:4] == year], f"rows of {year}")
+    expect(page.locator('[data-test="length-class"]')).to_have_count(0)
     for i, c in enumerate(records):
         row = rows.nth(i)
         equal(row.get_attribute("data-id"), str(c["id"]), f"row {i} id")
         ongoing = c["end"] is None or not c["length"]
-        end = tx["ongoing"] if ongoing else fmt(c["end"], lang)
-        equal(norm(row.locator('[data-test="record-range"]').text_content()), f"{fmt(c['start'], lang)} - {end}", f"row {i} range")
+        if ongoing:
+            end = tx["ongoing"]
+        else:
+            end = fmt(c["end"], lang, "short" if c["end"][:4] == c["start"][:4] else "full")
+        equal(norm(row.locator('[data-test="record-range"]').text_content()),
+              tx["dayRange"].format(a=fmt(c["start"], lang, "short"), b=end), f"row {i} range")
+        expect(row.locator('[data-test="more"]')).to_have_attribute("aria-expanded", "false")
         meta = norm(row.locator('[data-test="record-meta"]').text_content())
         if ongoing:
             equal(meta, tx["ongoingMeta"], f"row {i} meta")
@@ -364,9 +395,17 @@ def check_records(page: Page, server: Server, today: str, lang: str) -> list:
         if i < len(records) - 1 and stats and i < len(stats["cycle-lengths"]):
             expected += " · " + tx["cycle"].format(days=tx["days"](stats["cycle-lengths"][i]))
         equal(meta, expected, f"row {i} meta")
-        label = tx["short"] if c["length"] <= 4 else tx["normal"] if c["length"] <= 6 else tx["long"]
-        equal(norm(row.locator('[data-test="length-class"]').text_content()), label, f"row {i} length class")
     return records
+
+
+def record_action(page: Page, record_id: int, action: str) -> None:
+    """Edit or delete a record through its "more" menu."""
+    row = page.locator(f'[data-test="record"][data-id="{record_id}"]')
+    row.locator('[data-test="more"]').click()
+    expect(row.locator('[data-test="more"]')).to_have_attribute("aria-expanded", "true")
+    expect(row.locator('[role="menu"]')).to_be_visible()
+    row.locator(f'[data-test="record-menu"] [data-test="{action}"]').click()
+    expect(page.locator('[data-test="record-menu"]')).to_have_count(0)
 
 
 def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
@@ -389,8 +428,35 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
         return forecast
     equal(text_of(page, '[data-test="forecast-note"]'), tx["forecastNote"], "forecast note")
     items = page.locator('[data-test="prediction"]')
-    expect(items).to_have_count(len(predictions))
     equal(text_of(page, '[data-test="schedule-count"]'), tx["schedule"].format(n=len(predictions)), "schedule count")
+    # The next three; the rest behind the button.
+    more = page.locator('[data-test="more-predictions"]')
+    if len(predictions) > 3:
+        expect(items).to_have_count(3)
+        expect(more).to_have_attribute("aria-expanded", "false")
+        equal(norm(more.text_content()), tx["showMore"].format(n=len(predictions) - 3), "show more")
+        more.click()
+        expect(more).to_have_attribute("aria-expanded", "true")
+        equal(norm(more.text_content()), tx["showFewer"], "show fewer")
+    else:
+        expect(more).to_have_count(0)
+    expect(items).to_have_count(len(predictions))
+    # One time scale for every chart: the predicted day in the middle, the
+    # band as many days wide as the range, the axis as wide as the widest
+    # range plus three days on each side.
+    half = max(max((day(p["date"]) - day(p["range-min"])).days, (day(p["range-max"]) - day(p["date"])).days)
+               for p in predictions) + 3
+    for i, p in enumerate(predictions):
+        chart = items.nth(i).locator('[data-test="prediction-chart"]').bounding_box()
+        band = items.nth(i).locator('[data-test="prediction-band"]').bounding_box()
+        dot = items.nth(i).locator('[data-test="prediction-dot"]').bounding_box()
+        assert chart and band and dot
+        per_day = chart["width"] / (2 * half + 1)
+        days = (day(p["range-max"]) - day(p["range-min"])).days + 1
+        check(abs(band["width"] - days * per_day) < 1.5, f"#{i} band: {band['width']} != {days * per_day}")
+        start = chart["x"] + (half + 0.5 + (day(p["range-min"]) - day(p["date"])).days - 0.5) * per_day
+        check(abs(band["x"] - start) < 1.5, f"#{i} band start")
+        check(abs(dot["x"] + dot["width"] / 2 - (chart["x"] + chart["width"] / 2)) < 1.5, f"#{i} dot in the middle")
     for i, p in enumerate(predictions):
         item = items.nth(i)
         get = lambda name: norm(item.locator(f'[data-test="{name}"]').text_content())  # noqa: E731
@@ -591,12 +657,28 @@ def run(shots: Path, headed: bool) -> None:
                 # 7. Delete through the in-app dialog (cancel first, then confirm).
                 tab(page, "records")
                 row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
-                row.locator('[data-test="delete"]').click()
+                menu = page.locator('[data-test="record-menu"]')
+                # The "more" menu closes on Escape (focus back on its button) and on a tap outside.
+                row.locator('[data-test="more"]').click()
+                expect(menu).to_have_count(1)
+                expect(row.locator('[role="menuitem"]').first).to_be_focused()
+                page.keyboard.press("Escape")
+                expect(menu).to_have_count(0)
+                expect(row.locator('[data-test="more"]')).to_be_focused()
+                row.locator('[data-test="more"]').click()
+                expect(menu).to_have_count(1)
+                for item in menu.locator('[role="menuitem"]').all():
+                    box = item.bounding_box()
+                    assert box is not None
+                    check(box["height"] >= 43.9, f"menu item too small: {box['height']}")
+                page.mouse.click(5, 300)
+                expect(menu).to_have_count(0)
+                record_action(page, added["id"], "delete")
                 expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
                 page.click('[role="alertdialog"] button:has-text("取消")')
                 expect(page.locator('[role="alertdialog"]')).to_have_count(0)
                 equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
-                row.locator('[data-test="delete"]').click()
+                record_action(page, added["id"], "delete")
                 page.click(".confirm-ok")
                 expect(page.locator(f'[data-test="record"][data-id="{added["id"]}"]')).to_have_count(0)
                 equal(len(check_records(page, server, today, "zh")), 5, "records after delete")

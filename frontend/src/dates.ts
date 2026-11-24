@@ -33,6 +33,14 @@ export function addDays(day: string, n: number): string {
   return ymd(date);
 }
 
+/** Calendar days from `from` to `to` (negative when `to` is before); 0 for an invalid day. */
+export function daysBetween(from: string, to: string): number {
+  const a = localDate(from);
+  const b = localDate(to);
+  // Local midnights: a DST change makes a day 23 or 25 hours long.
+  return a && b ? Math.round((b.getTime() - a.getTime()) / 86_400_000) : 0;
+}
+
 const LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR' };
 
 export type DayStyle = 'short' | 'full' | 'weekday';
