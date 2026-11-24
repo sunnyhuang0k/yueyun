@@ -5,7 +5,7 @@
 // all the predictions so the uncertainty visibly grows with the distance.
 // The next three first, the rest on demand.
 import { computed, ref } from 'vue';
-import { daysBetween, formatDay } from '../dates';
+import { daysBetween, formatDayNear } from '../dates';
 import { confidenceName, daysText, lang, t, trendName } from '../i18n';
 import { useStore } from '../state';
 import type { Confidence, YearlyPrediction } from '../types';
@@ -64,6 +64,12 @@ const ticks = computed(() => {
   return out;
 });
 
+/** Month and day; the year only when not this year. */
+const near = (day: string): string => formatDayNear(day, lang.value, data.today);
+/** A date inside a prediction (its range, its end): the year only when it
+ *  differs from the prediction's own date, like the rows of a year group. */
+const within = (day: string, of: string): string => formatDayNear(day, lang.value, of);
+
 const retry = () => void store.load();
 </script>
 
@@ -102,7 +108,7 @@ const retry = () => void store.load();
           >
             <div class="item-head">
               <span class="item-number" aria-hidden="true">{{ p['cycle-number'] }}</span>
-              <p class="item-date" data-test="prediction-date">{{ formatDay(p.date, lang) }}</p>
+              <p class="item-date date-strong" data-test="prediction-date">{{ near(p.date) }}</p>
               <span class="confidence">
                 <span class="gauge" aria-hidden="true">
                   <span v-for="k in 3" :key="k" class="gauge-dot" :class="{ on: k <= CONFIDENCE_DOTS[p.confidence] }" />
@@ -120,11 +126,11 @@ const retry = () => void store.load();
             </div>
 
             <p class="item-range" data-test="prediction-range">
-              {{ t('range', { from: formatDay(p['range-min'], lang, 'short'), to: formatDay(p['range-max'], lang, 'short') }) }}
+              {{ t('range', { from: within(p['range-min'], p.date), to: within(p['range-max'], p.date) }) }}
             </p>
             <p class="item-meta">
               <span data-test="prediction-period">
-                {{ t('periodAbout', { days: daysText(p['predicted-duration']), date: formatDay(p['end-date'], lang, 'short') }) }}
+                {{ t('periodAbout', { days: daysText(p['predicted-duration']), date: within(p['end-date'], p.date) }) }}
               </span>
               <span class="item-cycle" data-test="prediction-cycle">{{ t('cycleDays', { days: daysText(p['predicted-cycle-length']) }) }}</span>
             </p>
@@ -218,17 +224,8 @@ const retry = () => void store.load();
   font-variant-numeric: tabular-nums;
 }
 
-/* The predicted start: the line one reads first. */
-.item-date {
-  flex: 1;
-  min-width: 0;
-  color: var(--ink-strong);
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-regular);
-  font-variant-numeric: lining-nums;
-  line-height: var(--lh-snug);
-}
+/* The predicted start: the line one reads first (.date-strong, by weight and colour). */
+.item-date { flex: 1; min-width: 0; line-height: var(--lh-snug); }
 
 .confidence { display: inline-flex; flex: none; align-items: center; gap: var(--s-2); color: var(--muted); font-size: var(--fs-xs-plus); }
 

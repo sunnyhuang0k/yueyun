@@ -247,7 +247,7 @@ const retry = () => void store.load();
             >
               <span class="record-dot" aria-hidden="true" />
               <div class="record-text">
-                <p class="record-range" data-test="record-range">{{ rowRange(row.cycle) }}</p>
+                <p class="record-range date-strong" data-test="record-range">{{ rowRange(row.cycle) }}</p>
                 <p class="record-meta" data-test="record-meta">
                   <template v-for="(part, k) in recordMeta(row.cycle, row.index)" :key="k"><template v-if="k > 0"> · </template><span class="meta-part">{{ part }}</span></template>
                 </p>
@@ -370,8 +370,6 @@ const retry = () => void store.load();
 .record.ongoing .record-dot { background: var(--accent); box-shadow: 0 0 0 0.25rem var(--accent-soft); }
 
 .record-text { flex: 1; min-width: 0; }
-
-.record-range { color: var(--ink-strong); font-size: var(--fs-m); font-weight: var(--fw-semi); font-variant-numeric: lining-nums; }
 
 .record-meta { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
 

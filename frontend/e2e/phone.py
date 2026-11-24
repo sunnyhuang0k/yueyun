@@ -55,6 +55,7 @@ TEXT = {
         "lateLabel": "月经已推迟",
         "untilLabel": "距下次月经",
         "nextPeriod": "预计开始 {date}",
+        "nextPeriodWas": "原定开始 {date}",
         "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
         "cycleDay": "周期第 {n} 天",
         "legend": ["经期", "卵泡期", "排卵", "黄体期"],
@@ -94,6 +95,7 @@ TEXT = {
         "lateLabel": "Period late by",
         "untilLabel": "Next period in",
         "nextPeriod": "Expected on {date}",
+        "nextPeriodWas": "Was due on {date}",
         "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
         "cycleDay": "Cycle day {n}",
         "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
@@ -149,6 +151,18 @@ def fmt(text: str, lang: str, style: str = "full") -> str:
     if style == "full":
         return f"{EN_MONTHS[d.month - 1]} {d.day}, {d.year}"
     return f"{EN_WEEKDAYS[d.weekday()]}, {EN_MONTHS_LONG[d.month - 1]} {d.day}, {d.year}"
+
+
+def near(text: str, lang: str, today: str, weekday: bool = False) -> str:
+    """Python twin of formatDayNear(): the year only when not the year of today."""
+    if text[:4] != today[:4]:
+        return fmt(text, lang, "weekday" if weekday else "full")
+    if not weekday:
+        return fmt(text, lang, "short")
+    d = day(text)
+    if lang == "zh":
+        return f"{d.month}月{d.day}日{ZH_WEEKDAYS[d.weekday()]}"
+    return f"{EN_WEEKDAYS[d.weekday()]}, {EN_MONTHS_LONG[d.month - 1]} {d.day}"
 
 
 def js_round(value: float) -> int:
@@ -279,7 +293,7 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
         return info
     expect(page.locator('[data-test="phase-name"]')).to_be_visible()
     k = phases[phase["phase"]]
-    equal(text_of(page, '[data-test="today-date"]'), fmt(today, lang, "weekday"), "today date")
+    equal(text_of(page, '[data-test="today-date"]'), near(today, lang, today, weekday=True), "today date")
     equal(text_of(page, '[data-test="phase-name"]'), k["name"][lang], "phase name")
     # The stage of the transition, as the API judges it.
     # The stage of the transition: a card only once the records show a change.
@@ -299,8 +313,9 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(text_of(page, ".hero-count"), tx["days"](count), "countdown with its unit")
     equal(text_of(page, '[data-test="countdown-label"]'), tx["lateLabel"] if late else tx["untilLabel"], "late/until label")
     equal("late" in (page.locator('[data-test="hero"]').get_attribute("class") or "").split(), late, "late look")
-    equal(text_of(page, '[data-test="next-period"]'), fmt(phase["next-period-date"], lang, "short"), "next period")
-    equal(text_of(page, ".hero-next"), tx["nextPeriod"].format(date=fmt(phase["next-period-date"], lang, "short")), "next line")
+    expected_day = near(phase["next-period-date"], lang, today)
+    equal(text_of(page, '[data-test="next-period"]'), expected_day, "next period")
+    equal(text_of(page, ".hero-next"), tx["nextPeriodWas" if late else "nextPeriod"].format(date=expected_day), "next line")
     # The number is the largest text of the screen.
     sizes = page.evaluate("""() => [...document.querySelectorAll('.today *')]
         .filter((el) => el.childElementCount === 0 && el.textContent.trim())
@@ -465,14 +480,14 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
         item = items.nth(i)
         get = lambda name: norm(item.locator(f'[data-test="{name}"]').text_content())  # noqa: E731
         equal(norm(item.locator(".item-number").text_content()), str(p["cycle-number"]), f"#{i} number")
-        equal(get("prediction-date"), fmt(p["date"], lang), f"#{i} date")
+        equal(get("prediction-date"), near(p["date"], lang, today), f"#{i} date")
         equal(get("prediction-period"),
-              tx["about"].format(days=tx["days"](p["predicted-duration"]), date=fmt(p["end-date"], lang, "short")),
+              tx["about"].format(days=tx["days"](p["predicted-duration"]), date=near(p["end-date"], lang, p["date"])),
               f"#{i} period")
         equal(get("prediction-confidence"), tx["confidence"][p["confidence"]], f"#{i} confidence")
         equal(get("prediction-cycle"), tx["cycle"].format(days=tx["days"](p["predicted-cycle-length"])), f"#{i} cycle")
         equal(get("prediction-range"),
-              tx["range"].format(a=fmt(p["range-min"], lang, "short"), b=fmt(p["range-max"], lang, "short")),
+              tx["range"].format(a=near(p["range-min"], lang, p["date"]), b=near(p["range-max"], lang, p["date"])),
               f"#{i} range")
     return forecast
 
@@ -489,11 +504,27 @@ def shot(page: Page, path: Path) -> None:
     page.set_viewport_size(VIEWPORT)
 
 
+TYPE = """el => { const s = getComputedStyle(el); return [s.fontFamily, s.fontSize, s.fontWeight, s.color]; }"""
+
+
 def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | None = None) -> None:
+    titles, dates = {}, {}
     for name, run in (("today", check_today), ("records", check_records), ("forecast", check_forecast)):
         run(page, server, today, lang)
+        titles[name] = page.locator(".screen-head .screen-title").first.evaluate(TYPE)
+        strong = page.locator(".date-strong")
+        if strong.count():
+            dates[name] = strong.first.evaluate(TYPE)
         if shots:
             shot(page, shots / f"{name}-{lang}.png")
+    # One heading style and one emphasised-date style on the three screens.
+    equal(len({tuple(v) for v in titles.values()}), 1, f"screen titles alike: {titles}")
+    check(len({tuple(v) for v in dates.values()}) <= 1, f"emphasised dates alike: {dates}")
+    if server.get("api/records")["cycles"]:
+        seen = ["records", "today"]
+        if server.get(f"api/forecast?today={today}")["predictions"] is not None:
+            seen.append("forecast")
+        equal(sorted(dates), sorted(seen), "screens with an emphasised date")
 
 
 # --- Scenario -------------------------------------------------------------------

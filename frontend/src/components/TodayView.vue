@@ -6,7 +6,7 @@
 // symptoms, precautions, relief).
 import { computed } from 'vue';
 import { showKnowledge } from '../prefs';
-import { formatDay, yearsBetween } from '../dates';
+import { formatDayNear, yearsBetween } from '../dates';
 import { daysAround, lang, localList, localText, phaseBarName, t, textAround, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import { PHASE_IDS, type CurrentPhase, type PhaseId, type SignId, type StageId } from '../types';
@@ -125,7 +125,7 @@ const retry = () => void store.load();
 <template>
   <section class="today" :aria-label="t('tabToday')">
     <header class="screen-head">
-      <h2 class="screen-title today-date" data-test="today-date">{{ formatDay(data.today, lang, 'weekday') }}</h2>
+      <h2 class="screen-title" data-test="today-date">{{ formatDayNear(data.today, lang, data.today, true) }}</h2>
     </header>
 
     <LoadState :loading="loading" :error="error" :ready="ready" @retry="retry">
@@ -149,7 +149,7 @@ const retry = () => void store.load();
                 <span class="hero-number" data-test="days-until-next">{{ countdown }}</span><span class="hero-unit">{{ countdownUnit }}</span>
               </p>
               <p class="hero-next">
-                <span class="hero-next-label">{{ t('nextPeriod') }}</span> <span class="hero-next-date" data-test="next-period">{{ formatDay(phase['next-period-date'], lang, 'short') }}</span>
+                <span class="hero-next-label">{{ phase['is-late'] ? t('nextPeriodWas') : t('nextPeriod') }}</span> <span class="date-strong" data-test="next-period">{{ formatDayNear(phase['next-period-date'], lang, data.today) }}</span>
               </p>
             </div>
             <!-- The phase's picture in its soft glow: warmth, not information -->
@@ -296,9 +296,6 @@ const retry = () => void store.load();
 </template>
 
 <style scoped>
-/* Today's date: the screen's title, quieter than the countdown. */
-.today-date { font-size: var(--fs-l); font-weight: var(--fw-medium); }
-
 /* --- Main card ------------------------------------------------------ */
 
 .hero { --bar: 0.625rem; position: relative; overflow: hidden; padding: var(--s-5); }
@@ -345,8 +342,6 @@ const retry = () => void store.load();
 .hero-next { margin-top: var(--s-1); }
 
 .hero-next-label { color: var(--muted); font-size: var(--fs-s); }
-
-.hero-next-date { color: var(--ink-strong); font-size: var(--fs-l); font-weight: var(--fw-semi); }
 
 /* Late: the number and its label in amber, the words say it. */
 .hero.late .hero-label, .hero.late .hero-unit { color: var(--amber-ink); }

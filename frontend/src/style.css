@@ -306,6 +306,16 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .screen-title { font-size: var(--fs-2xl); }
 
+/* An emphasised date — Today's expected start, a record, a predicted
+   start: one style on every screen. */
+.date-strong {
+  color: var(--ink-strong);
+  font-family: var(--font-body);
+  font-size: var(--fs-m);
+  font-weight: var(--fw-semi);
+  font-variant-numeric: lining-nums;
+}
+
 .screen-sub { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
 
 /* Empty / insufficient-data card */

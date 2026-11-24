@@ -2,7 +2,7 @@
 process.env.TZ = 'Europe/Paris';
 
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, formatDay, isValidDay, localDate, todayLocal } from '../dates';
+import { addDays, daysBetween, formatDay, formatDayNear, isValidDay, localDate, todayLocal } from '../dates';
 import { dispositionFilename } from '../download';
 import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, t, textAround } from '../i18n';
 
@@ -114,6 +114,22 @@ describe('dates', () => {
     expect(daysBetween('2026-11-05', '2026-11-01')).toBe(-4);
     expect(daysBetween('2026-11-05', '2026-11-05')).toBe(0);
     expect(daysBetween('x', '2026-11-05')).toBe(0);
+  });
+
+  it('writes the year only when the day is not in the year of today', () => {
+    const today = '2026-11-24';
+    expect(formatDayNear('2026-12-14', 'zh', today)).toBe('12月14日');
+    expect(formatDayNear('2026-12-14', 'en', today)).toBe('Dec 14');
+    expect(formatDayNear('2026-12-14', 'fr', today)).toBe('14 déc.');
+    expect(formatDayNear('2027-01-10', 'zh', today)).toBe('2027年1月10日');
+    expect(formatDayNear('2027-01-10', 'en', today)).toBe('Jan 10, 2027');
+    expect(formatDayNear('2027-01-10', 'fr', today)).toBe('10 janv. 2027');
+    expect(formatDayNear('2025-12-30', 'en', today)).toBe('Dec 30, 2025');
+    // With the weekday (Today's heading).
+    expect(formatDayNear(today, 'zh', today, true)).toBe('11月24日星期二');
+    expect(formatDayNear(today, 'en', today, true)).toBe('Tuesday, November 24');
+    expect(formatDayNear(today, 'fr', today, true)).toBe('mardi 24 novembre');
+    expect(formatDayNear('2027-01-01', 'en', today, true)).toBe('Friday, January 1, 2027');
   });
 
   it('formats days per language without shifting them', () => {

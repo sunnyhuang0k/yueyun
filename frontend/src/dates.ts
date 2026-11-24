@@ -43,12 +43,13 @@ export function daysBetween(from: string, to: string): number {
 
 const LOCALES: Record<Lang, string> = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR' };
 
-export type DayStyle = 'short' | 'full' | 'weekday';
+export type DayStyle = 'short' | 'full' | 'weekday' | 'weekday-short';
 
 const OPTIONS: Record<DayStyle, Intl.DateTimeFormatOptions> = {
   short: { month: 'short', day: 'numeric' },
   full: { year: 'numeric', month: 'short', day: 'numeric' },
   weekday: { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' },
+  'weekday-short': { month: 'long', day: 'numeric', weekday: 'long' },
 };
 
 /**
@@ -60,6 +61,18 @@ export function formatDay(day: string, lang: Lang, style: DayStyle = 'full'): st
   const date = localDate(day);
   if (!date) return day;
   return new Intl.DateTimeFormat(LOCALES[lang], OPTIONS[style]).format(date);
+}
+
+/**
+ * A day as the screens write it: month and day, the year only when it is
+ * not the year of `today` — "12月14日" / "Dec 14" / "14 déc.", but
+ * "2027年1月10日" / "Jan 10, 2027" / "10 janv. 2027".  With `weekday`:
+ * "11月24日星期二" / "Tuesday, November 24" / "mardi 24 novembre".
+ */
+export function formatDayNear(day: string, lang: Lang, today: string, weekday = false): string {
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  const style: DayStyle = weekday ? (sameYear ? 'weekday-short' : 'weekday') : sameYear ? 'short' : 'full';
+  return formatDay(day, lang, style);
 }
 
 /** Whole years from `from` to `to` (both `YYYY-MM-DD`): an age. */
