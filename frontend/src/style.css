@@ -1,84 +1,88 @@
 /* Mobile-first: base rules target a phone (390 × 844); wider screens
    only centre the content (see the min-width query at the end).
 
-   Look: soft minimalism, editorial.  A pale dawn wash of rose, amber and
-   sage on warm paper; light surfaces drawn by a hairline rather than a
-   shadow; wine ink; serif for titles and the one big number, sans-serif
-   for everything one reads or taps.  Every colour, space, size, radius
-   and weight below is a token; components use the tokens, never raw
-   values. */
+   Look: warm minimalism — a quiet moon diary.  The bright dawn wash of
+   rose, amber and teal behind milky frosted cards that float on soft
+   rose shadows (no hard borders), wine ink, a vivid rose accent, light
+   serif for titles and the one big number, sans-serif for everything one
+   reads or taps.  Every colour, space, size, radius and weight below is
+   a token; components use the tokens, never raw values. */
 
 :root {
-  /* Paper and dawn wash (the brand's rose / amber / green morning, quieted) */
-  --paper: #fcf7f5;
-  --dawn-rose: #fbefee;
-  --dawn-amber: #fbf5ea;
-  --dawn-teal: #eff6f2;
-  --glow-rose: rgb(237 120 145 / 0.12);
-  --glow-amber: rgb(233 193 109 / 0.12);
-  --glow-teal: rgb(117 190 167 / 0.12);
+  /* Dawn wash: bright rose / amber / teal morning */
+  --paper: #fff5f4;
+  --dawn-rose: #fff1f2;
+  --dawn-amber: #fef6e4;
+  --dawn-teal: #e3faf4;
+  --glow-rose: rgb(251 113 133 / 0.22);
+  --glow-amber: rgb(251 191 36 / 0.18);
+  --glow-teal: rgb(45 212 191 / 0.18);
 
-  /* Ink */
-  --ink: #401e2b; /* main text */
-  --ink-strong: #2f1520; /* titles, the big number */
-  --muted: #85636e; /* secondary text: 4.9:1 on the paper */
-  --faint: #9c7d88; /* tertiary marks, never alone for meaning */
-  --line: #ead9da; /* hairlines of controls */
-  --line-soft: #f1e6e5; /* hairlines between rows */
+  /* Ink: wine, warm */
+  --ink: #5b1f36; /* main text */
+  --ink-strong: #45122a; /* titles, the big number */
+  --muted: #92566b; /* secondary text: 5.4:1 on white */
+  --faint: #c08a9b; /* tertiary marks, never alone for meaning */
+  --line: #f8d5dd; /* edges of controls */
+  --line-soft: rgb(244 197 209 / 0.32); /* faint separators between rows */
+  --axis: #f0c4d0; /* axis and ticks of the forecast charts */
 
-  /* Brand */
-  --accent: #b52950;
-  --accent-deep: #96203f;
-  --accent-soft: #f6e1e6;
-  --accent-wash: #fbf0f2;
+  /* Brand: a vivid rose, a little deeper than the desktop app's */
+  --accent: #d92659;
+  --accent-deep: #b8174a;
+  --accent-soft: #ffe1e8;
+  --accent-wash: rgb(255 225 232 / 0.55);
   --on-accent: #ffffff;
+  --title-from: #d63a6c; /* the big number: rose to wine */
+  --title-to: #7d1d42;
 
   /* Supporting tones (warnings, sync states, chips) */
-  --amber: #e9c16d;
-  --amber-ink: #8f5a0f; /* "late": 5.6:1 on the paper */
-  --amber-soft: #f6e7c8;
-  --amber-wash: #fcf4e5;
-  --teal: #75bea7;
-  --teal-ink: #2f6b5a;
-  --teal-soft: #dcefe7;
-  --teal-wash: #eef7f3;
-  --purple-ink: #6a4c93;
-  --purple-soft: #eee6f7;
-  --emerald-ink: #2f6b5a;
-  --emerald-soft: #dcefe7;
+  --amber: #f6b443;
+  --amber-ink: #a4520a; /* "late": 5.2:1 on white */
+  --amber-soft: #fef0c7;
+  --amber-wash: rgb(254 243 199 / 0.55);
+  --amber-from: #e39a2a; /* the big number when late */
+  --teal: #34c9ad;
+  --teal-ink: #0f766e;
+  --teal-soft: #ccfbf1;
+  --teal-wash: rgb(204 251 241 / 0.5);
+  --purple-ink: #7a3cc2;
+  --purple-soft: #f3e8ff;
+  --emerald-ink: #047857;
+  --emerald-soft: #d1fae5;
 
-  /* Surfaces */
-  --card: rgb(255 255 255 / 0.78);
-  --card-solid: #fffdfc;
-  --card-edge: #f0e3e2;
-  --marker: #401e2b;
+  /* Surfaces: milky, frosted */
+  --card: rgb(255 255 255 / 0.76);
+  --card-solid: #fffafb;
+  --card-edge: rgb(255 255 255 / 0.7); /* a white rim, not a border */
+  --marker: #5b1f36;
   --on-marker: #ffffff;
-  --danger: #a3262f;
-  --danger-soft: #fbe8e8;
-  --scrim: rgb(47 21 32 / 0.28);
-  --bar-glass: rgb(252 247 245 / 0.9);
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --scrim: rgb(76 5 25 / 0.3);
+  --bar-glass: rgb(255 247 248 / 0.84);
   --qr-paper: #ffffff; /* QR codes scan best black on white */
 
   /* The four phases (ids of api/phases): base, light (gradients), soft
      (backgrounds), ink (text on soft) */
-  --menstruation: #ed7891;
-  --menstruation-light: #f6b3c2;
-  --menstruation-soft: #fbe5ea;
-  --menstruation-ink: #a3324f;
-  --follicular: #75bea7;
-  --follicular-light: #b3dccf;
-  --follicular-soft: #e3f2ec;
-  --follicular-ink: #2f6b5a;
-  --follicular-stem: #4f9a83;
-  --ovulation: #e9c16d;
-  --ovulation-light: #f5dfac;
-  --ovulation-soft: #faf0d9;
-  --ovulation-ink: #85590f;
-  --luteal: #af91d5;
-  --luteal-light: #dccdef;
-  --luteal-soft: #f0e9f8;
-  --luteal-ink: #634689;
-  --luteal-deep: #8c6ab9;
+  --menstruation: #f6708f;
+  --menstruation-light: #fdb5c6;
+  --menstruation-soft: #ffe3ea;
+  --menstruation-ink: #b8174a;
+  --follicular: #4fc9a2;
+  --follicular-light: #a6ead3;
+  --follicular-soft: #d6f6ea;
+  --follicular-ink: #0b7458;
+  --follicular-stem: #1f9a76;
+  --ovulation: #f7c24e;
+  --ovulation-light: #fde29a;
+  --ovulation-soft: #fef1cc;
+  --ovulation-ink: #98570a;
+  --luteal: #b88cef;
+  --luteal-light: #e6d4fd;
+  --luteal-soft: #f3e9fe;
+  --luteal-ink: #7333be;
+  --luteal-deep: #9157dc;
   --on-phase: #ffffff;
 
   /* Spacing (4 px steps) */
@@ -95,7 +99,7 @@
   --content-max: 40rem;
 
   /* Type: system fonts only (the app works offline).  Serif: titles and
-     the big number only. */
+     the big number only, never heavy. */
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC',
     'Source Han Sans SC', 'Microsoft YaHei', sans-serif;
   --font-display: 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
@@ -105,8 +109,8 @@
   --fs-s: 0.875rem; /* body of cards */
   --fs-m: 1rem; /* reading text, rows */
   --fs-l: 1.125rem; /* section titles */
-  --fs-xl: 1.375rem; /* screen titles */
-  --fs-2xl: 1.75rem; /* emphasised dates */
+  --fs-xl: 1.375rem; /* emphasised dates */
+  --fs-2xl: 1.625rem; /* screen titles */
   --fs-3xl: 2.25rem;
   --fs-hero: 4.5rem; /* the one big number of Today */
   --lh-tight: 1.05;
@@ -116,26 +120,31 @@
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semi: 600;
+  --fw-display: 500; /* serif titles: light, never bold */
   --track-wide: 0.06em; /* small labels */
+  --track-title: 0.02em; /* serif titles */
 
   /* Icons */
   --icon-s: 1rem;
   --icon-m: 1.25rem;
   --icon-l: 1.5rem;
   --chip: 2.25rem; /* icon in a tinted square */
+  --chip-s: 2rem; /* the same, in a row of a list */
   --dot: 0.5rem; /* legend and list dots */
+  --orb: 5rem; /* the phase picture of Today, in its glow */
 
-  /* Shape and depth: hairlines first, shadows only for what floats */
+  /* Shape and depth: soft rose shadows, a white rim, no hard borders */
   --hairline: 1px;
   --stroke: 2px; /* markers drawn over a bar or an axis */
-  --r-s: 0.5rem;
-  --r-m: 0.875rem;
-  --r-l: 1.25rem;
+  --r-s: 0.75rem;
+  --r-m: 1.125rem;
+  --r-l: 1.625rem;
   --r-full: 999px;
-  --shadow-1: 0 1px 2px rgb(64 30 43 / 0.04);
-  --shadow-2: 0 10px 30px rgb(64 30 43 / 0.12);
-  --shadow-3: 0 -10px 36px rgb(64 30 43 / 0.14);
-  --blur: blur(16px);
+  --shadow-1: 0 6px 22px rgb(190 24 93 / 0.07), 0 1px 3px rgb(136 19 55 / 0.05);
+  --shadow-2: 0 12px 32px rgb(190 24 93 / 0.14);
+  --shadow-3: 0 -12px 40px rgb(76 5 25 / 0.16);
+  --shadow-accent: 0 6px 18px rgb(217 38 89 / 0.26);
+  --blur: blur(18px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 160ms;
   --slow: 320ms;
@@ -144,7 +153,7 @@
   font-size: var(--fs-m);
   line-height: var(--lh-body);
   color: var(--ink);
-  background-color: var(--paper);
+  background-color: var(--dawn-rose);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -165,10 +174,10 @@ body {
   margin: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(60rem 36rem at -10% -12%, var(--glow-rose), transparent 60%),
-    radial-gradient(40rem 30rem at 115% 35%, var(--glow-amber), transparent 60%),
+    radial-gradient(60rem 40rem at -10% -10%, var(--glow-rose), transparent 60%),
+    radial-gradient(40rem 30rem at 110% 35%, var(--glow-amber), transparent 60%),
     radial-gradient(50rem 30rem at 30% 115%, var(--glow-teal), transparent 60%),
-    linear-gradient(165deg, var(--dawn-rose) 0%, var(--paper) 38%, var(--dawn-amber) 70%, var(--dawn-teal) 100%);
+    linear-gradient(160deg, var(--dawn-rose) 0%, var(--dawn-amber) 52%, var(--dawn-teal) 100%);
   background-attachment: fixed;
 }
 
@@ -176,8 +185,9 @@ h1, h2, h3 {
   margin: 0;
   color: var(--ink-strong);
   font-family: var(--font-display);
-  font-weight: var(--fw-semi);
+  font-weight: var(--fw-display);
   line-height: var(--lh-snug);
+  letter-spacing: var(--track-title);
 }
 
 p { margin: 0; }
@@ -222,21 +232,33 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 /* --- Cards --------------------------------------------------------- */
 
-/* A light sheet of paper drawn by its hairline; no blur, almost no shadow. */
+/* Milky frosted glass with a white rim, floating on a soft rose shadow. */
 .card {
   padding: var(--s-5);
   border: var(--hairline) solid var(--card-edge);
   border-radius: var(--r-l);
   background: var(--card);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
   box-shadow: var(--shadow-1);
 }
 
 .card + .card, .stack > * + * { margin-top: var(--s-3); }
 
-/* A card holding rows edge to edge, a hairline between them. */
+/* A card holding rows edge to edge, a faint inset line between them. */
 .card-flush { padding: 0; }
 
-.hairlines > * + * { border-top: var(--hairline) solid var(--line-soft); }
+.hairlines > * { position: relative; }
+
+.hairlines > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--s-4);
+  left: var(--rule-from, var(--s-4));
+  height: var(--hairline);
+  background: var(--line-soft);
+}
 
 .card-head {
   display: flex;
@@ -282,7 +304,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   padding-right: calc(var(--tap) + var(--s-2));
 }
 
-.screen-title { font-size: var(--fs-xl); letter-spacing: 0.01em; }
+.screen-title { font-size: var(--fs-2xl); }
 
 .screen-sub { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
 
@@ -296,8 +318,9 @@ button:disabled { cursor: default; opacity: 0.5; }
   height: 3.5rem;
   margin: 0 auto var(--s-4);
   border-radius: var(--r-full);
-  background: var(--accent-wash);
+  background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: 0 0 0 0.375rem var(--card-edge);
 }
 
 .empty .orb .icon { width: var(--icon-l); height: var(--icon-l); }
@@ -329,7 +352,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .btn:active:not(:disabled) { transform: scale(0.97); }
 
-.btn-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.btn-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 
 .btn-primary:active:not(:disabled) { background: var(--accent-deep); }
 
@@ -409,7 +432,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .notice .icon { margin-top: 0.1rem; }
 
-.notice-rose { background: var(--accent-wash); color: var(--ink); border: var(--hairline) solid var(--accent-soft); }
+.notice-rose { background: var(--accent-wash); color: var(--ink); }
 .notice-rose .icon { color: var(--accent); }
 .notice-amber { background: var(--amber-wash); color: var(--amber-ink); }
 .notice-teal { background: var(--teal-wash); color: var(--teal-ink); }

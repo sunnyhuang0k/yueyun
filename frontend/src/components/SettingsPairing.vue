@@ -442,7 +442,7 @@ onBeforeUnmount(() => {
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 
-.request-question { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-l); font-weight: 600; overflow-wrap: anywhere; }
+.request-question { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-l); font-weight: var(--fw-display); overflow-wrap: anywhere; }
 
 .request .pair-actions { margin-top: var(--s-3); }
 

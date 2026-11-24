@@ -142,19 +142,26 @@ const retry = () => void store.load();
         <!-- The main card: the countdown first, then the expected day, then
              the phase and the cycle, quieter -->
         <article class="card hero rise" :class="{ late: phase['is-late'] }" style="--i: 0" data-test="hero">
-          <p class="eyebrow hero-label" data-test="countdown-label">{{ phase['is-late'] ? t('daysLate') : t('daysUntilNext') }}</p>
-          <p class="hero-count">
-            <span class="hero-number" data-test="days-until-next">{{ countdown }}</span><span class="hero-unit">{{ countdownUnit }}</span>
-          </p>
-          <p class="hero-next">
-            <span class="hero-next-label">{{ t('nextPeriod') }}</span> <span class="hero-next-date" data-test="next-period">{{ formatDay(phase['next-period-date'], lang, 'short') }}</span>
-          </p>
+          <div class="hero-top">
+            <div class="hero-main">
+              <p class="eyebrow hero-label" data-test="countdown-label">{{ phase['is-late'] ? t('daysLate') : t('daysUntilNext') }}</p>
+              <p class="hero-count">
+                <span class="hero-number" data-test="days-until-next">{{ countdown }}</span><span class="hero-unit">{{ countdownUnit }}</span>
+              </p>
+              <p class="hero-next">
+                <span class="hero-next-label">{{ t('nextPeriod') }}</span> <span class="hero-next-date" data-test="next-period">{{ formatDay(phase['next-period-date'], lang, 'short') }}</span>
+              </p>
+            </div>
+            <!-- The phase's picture in its soft glow: warmth, not information -->
+            <div class="hero-orb" aria-hidden="true">
+              <PhaseIcon :phase="phase.phase" class="hero-icon" data-test="phase-icon" />
+            </div>
+          </div>
 
           <div class="phase-row">
-            <PhaseIcon :phase="phase.phase" class="phase-mark" data-test="phase-icon" />
             <div class="phase-text">
               <p class="phase-line">
-                <span class="phase-name" data-test="phase-name">{{ localText(knowledge.name) }}</span>
+                <span class="phase-name"><span class="phase-dot" aria-hidden="true" /><span data-test="phase-name">{{ localText(knowledge.name) }}</span></span>
                 <span class="phase-day">{{ cycleDayText[0] }}<span class="phase-day-n" data-test="cycle-day">{{ phase['cycle-day'] }}</span>{{ cycleDayText[1] }}</span>
               </p>
               <p class="phase-desc" data-test="phase-description">{{ localText(knowledge.description) }}</p>
@@ -196,7 +203,7 @@ const retry = () => void store.load();
         <!-- Worth a doctor's opinion: only when the records show it; why, when tapped -->
         <details v-if="signs.length" class="card fold signs rise" style="--i: 2" data-test="signs">
           <summary class="fold-head">
-            <AppIcon name="alert" class="fold-icon tone-amber" />
+            <span class="chip-icon fold-chip tint-amber"><AppIcon name="alert" /></span>
             <div class="signs-head">
               <h3>{{ t('signsTitle') }}</h3>
               <p v-for="s in signs" :key="s.sign" class="sign" :data-sign="s.sign">{{ t(SIGN_TEXTS[s.sign], { days: s.days }) }}</p>
@@ -220,7 +227,7 @@ const retry = () => void store.load();
              (folded: why, and what it is worth) -->
         <details v-if="stage" class="card fold rise" style="--i: 3" :data-stage="stage.stage" data-test="stage">
           <summary class="fold-head">
-            <AppIcon name="trend" class="fold-icon tone-rose" />
+            <span class="chip-icon fold-chip tint-rose"><AppIcon name="trend" /></span>
             <h3>{{ t(STAGE_NAMES[stage.stage]) }}</h3>
             <AppIcon name="chevron" class="fold-arrow" />
           </summary>
@@ -239,7 +246,7 @@ const retry = () => void store.load();
         <section v-if="knowledgeShown" class="card card-flush hairlines knowledge rise" style="--i: 4" data-test="knowledge">
           <details class="fold" data-test="hormones">
             <summary class="fold-head">
-              <AppIcon name="activity" class="fold-icon tone-purple" />
+              <span class="chip-icon fold-chip tint-purple"><AppIcon name="activity" /></span>
               <h3>{{ t('hormones') }}</h3>
               <AppIcon name="chevron" class="fold-arrow" />
             </summary>
@@ -250,7 +257,7 @@ const retry = () => void store.load();
 
           <details class="fold" data-test="symptoms">
             <summary class="fold-head">
-              <PhaseIcon :phase="phase.phase" class="fold-icon" />
+              <span class="chip-icon fold-chip phase-chip"><PhaseIcon :phase="phase.phase" class="chip-phase-icon" /></span>
               <h3>{{ t('symptoms') }}</h3>
               <AppIcon name="chevron" class="fold-arrow" />
             </summary>
@@ -261,7 +268,7 @@ const retry = () => void store.load();
 
           <details class="fold" data-test="precautions">
             <summary class="fold-head">
-              <AppIcon name="alert" class="fold-icon tone-amber" />
+              <span class="chip-icon fold-chip tint-amber"><AppIcon name="alert" /></span>
               <h3>{{ t('precautions') }}</h3>
               <AppIcon name="chevron" class="fold-arrow" />
             </summary>
@@ -274,7 +281,7 @@ const retry = () => void store.load();
 
           <details class="fold" data-test="relief">
             <summary class="fold-head">
-              <AppIcon name="heart" class="fold-icon tone-teal" />
+              <span class="chip-icon fold-chip tint-teal"><AppIcon name="heart" /></span>
               <h3>{{ t('relief') }}</h3>
               <AppIcon name="chevron" class="fold-arrow" />
             </summary>
@@ -294,23 +301,46 @@ const retry = () => void store.load();
 
 /* --- Main card ------------------------------------------------------ */
 
-.hero { padding: var(--s-5) var(--s-5) var(--s-5); }
+.hero { --bar: 0.625rem; position: relative; overflow: hidden; padding: var(--s-5); }
+
+/* A soft moon of the phase colour rising behind the orb, top right. */
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -7rem;
+  right: -6rem;
+  width: 18rem;
+  height: 18rem;
+  border-radius: var(--r-full);
+  background: radial-gradient(circle, var(--phase-soft) 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.hero > * { position: relative; }
+
+.hero-top { display: flex; align-items: center; gap: var(--s-4); }
+
+.hero-main { flex: 1; min-width: 0; }
 
 .hero-label { color: var(--muted); }
 
-.hero-count { margin-top: var(--s-1); color: var(--ink-strong); white-space: pre; }
+.hero-count { margin-top: var(--s-1); color: var(--muted); white-space: pre; }
 
-/* The one big number of the app. */
+/* The one big number of the app: light serif, rose to wine. */
 .hero-number {
   font-family: var(--font-display);
   font-size: var(--fs-hero);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-regular);
   font-variant-numeric: lining-nums tabular-nums;
   line-height: var(--lh-tight);
   letter-spacing: -0.02em;
+  background: linear-gradient(160deg, var(--title-from), var(--title-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.hero-unit { color: var(--muted); font-size: var(--fs-l); }
+.hero-unit { font-size: var(--fs-l); }
 
 .hero-next { margin-top: var(--s-1); }
 
@@ -319,38 +349,51 @@ const retry = () => void store.load();
 .hero-next-date { color: var(--ink-strong); font-size: var(--fs-l); font-weight: var(--fw-semi); }
 
 /* Late: the number and its label in amber, the words say it. */
-.hero.late .hero-label, .hero.late .hero-number, .hero.late .hero-unit { color: var(--amber-ink); }
+.hero.late .hero-label, .hero.late .hero-unit { color: var(--amber-ink); }
 
-/* Phase and cycle day: secondary, under a hairline. */
+.hero.late .hero-number { background-image: linear-gradient(160deg, var(--amber-from), var(--amber-ink)); }
+
+/* The phase picture, smaller than the number, in a glowing pearl. */
+.hero-orb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--orb);
+  height: var(--orb);
+  border-radius: var(--r-full);
+  background: radial-gradient(circle at 35% 30%, var(--card-solid), var(--phase-soft) 70%);
+  box-shadow: 0 0 0 0.3125rem var(--card-edge), 0 10px 28px var(--phase-soft);
+}
+
+.hero-icon { width: calc(var(--orb) * 0.56); height: calc(var(--orb) * 0.56); }
+
+/* Phase and cycle day: secondary, under a faint line. */
 .phase-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
   margin-top: var(--s-5);
   padding-top: var(--s-4);
   border-top: var(--hairline) solid var(--line-soft);
 }
 
-.phase-mark { width: var(--icon-l); height: var(--icon-l); margin-top: 0.0625rem; }
-
 .phase-text { flex: 1; min-width: 0; }
 
 .phase-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s-3); }
 
-.phase-name { color: var(--phase-ink); font-size: var(--fs-m); font-weight: var(--fw-semi); }
+.phase-name { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--phase-ink); font-size: var(--fs-m); font-weight: var(--fw-semi); }
+
+.phase-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--phase); box-shadow: 0 0 0 0.1875rem var(--phase-soft); }
 
 .phase-day { color: var(--muted); font-size: var(--fs-s); }
 
 .phase-day-n { color: var(--ink-strong); font-weight: var(--fw-semi); }
 
-.phase-desc { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); line-height: var(--lh-snug); }
+.phase-desc { margin-top: var(--s-1); padding-left: calc(var(--dot) + var(--s-2)); color: var(--muted); font-size: var(--fs-s); line-height: var(--lh-snug); }
 
 /* Phase bar, today's marker on it, the legend under it. */
 .progress { margin-top: var(--s-4); }
 
 .track { position: relative; padding: var(--s-1) 0; }
 
-.bar { display: flex; height: var(--dot); overflow: hidden; border-radius: var(--r-full); }
+.bar { display: flex; height: var(--bar); overflow: hidden; border-radius: var(--r-full); }
 
 /* A hairline of paper between two phases (inside the box: widths stay exact). */
 .segment { flex: none; min-width: 0; background: var(--phase); }
@@ -412,18 +455,22 @@ const retry = () => void store.load();
 
 .fold-head h3 { flex: 1; min-width: 0; color: var(--ink); font-family: var(--font-body); font-size: var(--fs-m); font-weight: var(--fw-medium); }
 
-.fold-icon { width: var(--icon-m); height: var(--icon-m); flex: none; }
+.fold-chip { width: var(--chip-s); height: var(--chip-s); }
 
-.tone-amber { color: var(--amber-ink); }
-.tone-rose { color: var(--accent); }
-.tone-purple { color: var(--purple-ink); }
-.tone-teal { color: var(--teal-ink); }
+.fold-chip .icon { width: var(--icon-s); height: var(--icon-s); }
+
+.phase-chip { --tint-soft: var(--phase-soft); }
+
+.chip-phase-icon { width: var(--icon-m); height: var(--icon-m); }
+
+/* The faint line between the knowledge rows starts after the chips. */
+.knowledge { --rule-from: calc(var(--s-4) + var(--chip-s) + var(--s-3)); }
 
 .fold-arrow { flex: none; margin-left: auto; color: var(--faint); transition: transform var(--slow) var(--ease); }
 
 .fold[open] .fold-arrow { transform: rotate(180deg); }
 
-.fold-body { margin: 0; padding: 0 var(--s-4) var(--s-4) calc(var(--s-4) + var(--icon-m) + var(--s-3)); }
+.fold-body { margin: 0; padding: 0 var(--s-4) var(--s-4) calc(var(--s-4) + var(--chip-s) + var(--s-3)); }
 
 .fold-note { margin-top: var(--s-3); color: var(--muted); font-size: var(--fs-xs); }
 
@@ -434,11 +481,11 @@ const retry = () => void store.load();
 .stage-young { margin-top: var(--s-3); font-size: var(--fs-xs-plus); }
 
 /* Amber like the other warnings, so it stands out above the folded cards. */
-.signs { border-color: var(--amber-soft); background: var(--amber-wash); }
+.signs { background: var(--amber-wash); }
 
 .signs .fold-head { align-items: flex-start; padding-top: var(--s-3); padding-bottom: var(--s-3); }
 
-.signs .fold-icon, .signs .fold-arrow { margin-top: 0.125rem; }
+.signs .fold-arrow { margin-top: var(--s-2); }
 
 .signs-head { flex: 1; min-width: 0; }
 

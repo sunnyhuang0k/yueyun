@@ -86,6 +86,12 @@ const retry = () => void store.load();
 
       <template v-else>
         <p class="schedule-count" data-test="schedule-count">{{ t('scheduleText', { n: predictions.length }) }}</p>
+        <!-- How to read the charts, once for all of them -->
+        <ul class="chart-legend" data-test="chart-legend">
+          <li><span class="key-dot" aria-hidden="true" />{{ t('legendPredicted') }}</li>
+          <li><span class="key-band" aria-hidden="true" />{{ t('legendRange') }}</li>
+          <li><span class="key-ticks" aria-hidden="true" />{{ t('legendTicks', { n: TICK_DAYS }) }}</li>
+        </ul>
         <ol class="card card-flush hairlines timeline rise" data-test="schedule">
           <li
             v-for="p in shownPredictions"
@@ -142,12 +148,16 @@ const retry = () => void store.load();
 </template>
 
 <style scoped>
-/* The trend: one quiet line under the subtitle. */
+/* The trend, under the subtitle: a teal-washed chip. */
 .trend-line {
   display: inline-flex;
   align-items: flex-start;
+  align-self: flex-start;
   gap: var(--s-2);
-  margin-top: var(--s-2);
+  margin-top: var(--s-3);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-m);
+  background: var(--teal-wash);
   color: var(--teal-ink);
   font-size: var(--fs-xs-plus);
   font-weight: var(--fw-medium);
@@ -155,19 +165,56 @@ const retry = () => void store.load();
 
 .trend-line .icon { margin-top: 0.125rem; }
 
-.schedule-count { margin: 0 var(--s-1) var(--s-2); color: var(--muted); font-size: var(--fs-xs-plus); }
+.schedule-count { margin: 0 var(--s-2); color: var(--muted); font-size: var(--fs-xs-plus); }
 
-.timeline { margin: 0; list-style: none; }
+/* The legend of the charts: their own marks, drawn small. */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  margin: var(--s-2) var(--s-2) var(--s-3);
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.chart-legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+
+.key-dot { width: var(--s-3); height: var(--s-3); border: var(--stroke) solid var(--card-solid); border-radius: var(--r-full); background: var(--accent); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
+
+.key-band { width: var(--s-6); height: var(--s-3); border-radius: var(--r-full); background: var(--menstruation-soft); box-shadow: inset 0 0 0 var(--hairline) var(--menstruation-light); }
+
+/* Two ticks on a bit of axis. */
+.key-ticks {
+  width: var(--s-7);
+  height: var(--s-2);
+  background:
+    linear-gradient(var(--axis), var(--axis)) 25% 0 / var(--hairline) 100% no-repeat,
+    linear-gradient(var(--axis), var(--axis)) 75% 0 / var(--hairline) 100% no-repeat,
+    linear-gradient(var(--axis), var(--axis)) center / 100% var(--hairline) no-repeat;
+}
+
+/* Faint lines between the predictions, from the dates on. */
+.timeline { --rule-from: calc(var(--s-4) + var(--num) + var(--s-3)); --num: var(--icon-l); margin: 0; list-style: none; }
 
 .item { padding: var(--s-4); }
 
-.item-head { display: flex; align-items: baseline; gap: var(--s-3); }
+.item-head { display: flex; align-items: center; gap: var(--s-3); }
 
+/* The prediction's number in a small rose pearl. */
 .item-number {
+  display: grid;
+  place-items: center;
   flex: none;
-  min-width: var(--icon-m);
-  color: var(--faint);
+  width: var(--num);
+  height: var(--num);
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
   font-size: var(--fs-xs);
+  font-weight: var(--fw-semi);
   font-variant-numeric: tabular-nums;
 }
 
@@ -178,7 +225,7 @@ const retry = () => void store.load();
   color: var(--ink-strong);
   font-family: var(--font-display);
   font-size: var(--fs-xl);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-regular);
   font-variant-numeric: lining-nums;
   line-height: var(--lh-snug);
 }
@@ -195,14 +242,14 @@ const retry = () => void store.load();
 .chart {
   position: relative;
   height: var(--s-5);
-  margin: var(--s-3) 0 var(--s-2) calc(var(--icon-m) + var(--s-3));
+  margin: var(--s-3) 0 var(--s-2) calc(var(--num) + var(--s-3));
 }
 
 .axis, .tick, .band, .dot { position: absolute; top: 50%; }
 
-.axis { left: 0; right: 0; height: var(--hairline); background: var(--line); }
+.axis { left: 0; right: 0; height: var(--hairline); background: var(--axis); }
 
-.tick { width: var(--hairline); height: var(--s-2); background: var(--line); transform: translate(-50%, -50%); }
+.tick { width: var(--hairline); height: var(--s-2); background: var(--axis); transform: translate(-50%, -50%); }
 
 .band {
   height: var(--s-3);
@@ -222,7 +269,7 @@ const retry = () => void store.load();
 }
 
 .item-range,
-.item-meta { margin-left: calc(var(--icon-m) + var(--s-3)); color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
+.item-meta { margin-left: calc(var(--num) + var(--s-3)); color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
 
 .item-range { color: var(--ink); }
 

@@ -145,7 +145,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 
 .switch-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
 
-.switch-title { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-m); font-weight: 600; }
+.switch-title { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-m); font-weight: var(--fw-display); }
 
 /* A switch drawn on the checkbox; the whole row is the finger target. */
 .switch {

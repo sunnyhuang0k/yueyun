@@ -64,6 +64,7 @@ TEXT = {
         "range": "可能范围：{a} – {b}",
         "showMore": "显示更多预测（还有 {n} 个）",
         "showFewer": "收起",
+        "chartLegend": ["预计开始", "可能范围", "每格 7 天"],
         "trend": "当前周期趋势：{t}",
         "forecastNote": "月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。",
         "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
@@ -102,6 +103,7 @@ TEXT = {
         "range": "Possible range: {a} – {b}",
         "showMore": "Show {n} more predictions",
         "showFewer": "Show fewer",
+        "chartLegend": ["Predicted start", "Possible range", "Each tick = 7 days"],
         "trend": "Cycle trend: {t}",
         "forecastNote": "Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.",
         "trends": {
@@ -429,6 +431,8 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(text_of(page, '[data-test="forecast-note"]'), tx["forecastNote"], "forecast note")
     items = page.locator('[data-test="prediction"]')
     equal(text_of(page, '[data-test="schedule-count"]'), tx["schedule"].format(n=len(predictions)), "schedule count")
+    # How to read the charts: once, above the list.
+    equal([norm(t) for t in page.locator('[data-test="chart-legend"] li').all_text_contents()], tx["chartLegend"], "chart legend")
     # The next three; the rest behind the button.
     more = page.locator('[data-test="more-predictions"]')
     if len(predictions) > 3:

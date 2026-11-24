@@ -332,31 +332,40 @@ const retry = () => void store.load();
 /* Room under the list for the floating add button. */
 .records { padding-bottom: calc(var(--tap) + var(--s-4)); }
 
-.year + .year { margin-top: var(--s-5); }
+.year + .year { margin-top: var(--s-6); }
 
 /* Over the next years' cards while its menu is open. */
 .year.menu-open { position: relative; z-index: 2; }
 
+/* The year: a small light serif header, in the brand's rose. */
 .year-head {
-  margin: 0 0 var(--s-2) var(--s-1);
-  color: var(--muted);
-  font-size: var(--fs-s);
-  font-weight: var(--fw-medium);
+  margin: 0 0 var(--s-2) var(--s-2);
+  color: var(--accent-deep);
+  font-size: var(--fs-m);
+  font-weight: var(--fw-regular);
   font-variant-numeric: lining-nums;
   letter-spacing: var(--track-wide);
 }
 
-.list { margin: 0; list-style: none; }
+/* Faint lines between rows, from the dates on. */
+.list { --rule-from: calc(var(--s-4) + var(--dot) + var(--s-3)); margin: 0; padding: var(--s-1) 0; list-style: none; }
 
 .record {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  min-height: calc(var(--tap) + var(--s-2));
-  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+  min-height: calc(var(--tap) + var(--s-5));
+  padding: var(--s-3) var(--s-1) var(--s-3) var(--s-4);
 }
 
-.record-dot { flex: none; width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--menstruation); }
+.record-dot {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--r-full);
+  background: var(--menstruation);
+  box-shadow: 0 0 0 0.1875rem var(--menstruation-soft);
+}
 
 .record.ongoing .record-dot { background: var(--accent); box-shadow: 0 0 0 0.25rem var(--accent-soft); }
 
@@ -364,11 +373,11 @@ const retry = () => void store.load();
 
 .record-range { color: var(--ink-strong); font-size: var(--fs-m); font-weight: var(--fw-semi); font-variant-numeric: lining-nums; }
 
-.record-meta { margin-top: 0.125rem; color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
+.record-meta { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
 
 .record:not(.ongoing) .meta-part { white-space: nowrap; }
 
-.record.ongoing { align-items: flex-start; padding-top: var(--s-3); padding-bottom: var(--s-3); }
+.record.ongoing { align-items: flex-start; padding-top: var(--s-4); padding-bottom: var(--s-4); }
 
 /* Dot and menu button level with the first line. */
 .record.ongoing .record-dot { margin-top: var(--s-2); }

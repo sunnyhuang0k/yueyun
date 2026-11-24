@@ -977,6 +977,8 @@ describe('Forecast', () => {
     expect(items.map((i) => i.findAll('.gauge-dot.on').length)).toEqual([3, 2, 1]);
     expect(items[0].get('[data-test="prediction-cycle"]').text()).toBe('周期 31 天');
     expect(items[0].get('[data-test="prediction-range"]').text()).toBe('可能范围：10月29日 – 11月3日');
+    // The charts' legend, once above the list.
+    expect(w.findAll('[data-test="chart-legend"] li').map((li) => li.text())).toEqual(['预计开始', '可能范围', '每格 7 天']);
     // Three predictions: all shown, nothing to expand.
     expect(w.find('[data-test="more-predictions"]').exists()).toBe(false);
     // The trend: one line in the screen header, no notes card.
@@ -992,6 +994,7 @@ describe('Forecast', () => {
     expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31, 2026');
     expect(w.get('.screen-head [data-test="trend"]').text()).toBe('Cycle trend: cycles are gradually getting longer');
     expect(w.findAll('[data-test="prediction-confidence"]').map((c) => c.text())).toEqual(['Fairly sure', 'Approximate', 'Rough guess']);
+    expect(w.findAll('[data-test="chart-legend"] li').map((li) => li.text())).toEqual(['Predicted start', 'Possible range', 'Each tick = 7 days']);
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
     // French: the third language of the switch.
     await toggleSettings(w);
@@ -1001,6 +1004,7 @@ describe('Forecast', () => {
     expect(w.get('[data-tab="forecast"]').text()).toBe('Prévisions');
     expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('31 oct. 2026');
     expect(w.findAll('[data-test="prediction-confidence"]').map((c) => c.text())).toEqual(['Assez fiable', 'Approximatif', 'Simple estimation']);
+    expect(w.get('[data-test="chart-legend"] li:last-child').text()).toBe('Chaque graduation = 7 jours');
     expect(localStorage.getItem('yueyun.lang')).toBe('fr');
   });
 
