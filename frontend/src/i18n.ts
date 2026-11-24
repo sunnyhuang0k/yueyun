@@ -126,7 +126,6 @@ const MESSAGES = {
     versionMadeBy: '{device}，{when}',
 
     forecastTitle: '经期预测',
-    forecastSubtitle: '基于您的历史数据，预测未来的经期时间',
     notEnoughTitle: '数据不足',
     notEnoughText: '需要至少3条经期记录才能进行经期预测，请先在“记录”页添加更多数据',
     scheduleText: '共预测 {n} 个周期，越远的预测不确定性越大',
@@ -336,7 +335,6 @@ const MESSAGES = {
     versionMadeBy: '{device}, {when}',
 
     forecastTitle: 'Period forecast',
-    forecastSubtitle: 'Your expected periods, based on your history',
     notEnoughTitle: 'Not enough data',
     notEnoughText: 'A forecast needs at least 3 period records. Add more on the Records screen first',
     scheduleText: '{n} cycles predicted; the further ahead, the less certain',
@@ -546,7 +544,6 @@ const MESSAGES = {
     versionMadeBy: '{device}, {when}',
 
     forecastTitle: 'Prévisions des règles',
-    forecastSubtitle: 'Vos prochaines règles, d’après votre historique',
     notEnoughTitle: 'Pas assez de données',
     notEnoughText: 'Il faut au moins 3 relevés de règles pour une prévision. Ajoutez-en d’abord dans l’écran Relevés',
     scheduleText: '{n} cycles prévus ; plus c’est loin, moins c’est sûr',

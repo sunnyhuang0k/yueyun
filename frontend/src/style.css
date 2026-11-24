@@ -110,8 +110,6 @@
   --fs-m: 1rem; /* reading text, rows */
   --fs-l: 1.125rem; /* section titles */
   --fs-xl: 1.375rem; /* emphasised dates */
-  --fs-2xl: 1.625rem; /* screen titles */
-  --fs-3xl: 2.25rem;
   --fs-hero: 4.5rem; /* the one big number of Today */
   --lh-tight: 1.05;
   --lh-snug: 1.3;
@@ -298,13 +296,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 .screen-head {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: var(--tap);
   margin-bottom: var(--s-5);
   padding-right: calc(var(--tap) + var(--s-2));
 }
 
-.screen-title { font-size: var(--fs-2xl); }
+/* One size on every screen, Settings included, and one place: the line
+   of the menu button, whatever comes under the title. */
+.screen-title { display: flex; align-items: center; min-height: var(--tap); font-size: var(--fs-l); }
 
 /* An emphasised date — Today's expected start, a record, a predicted
    start: one style on every screen. */
@@ -548,7 +546,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .compact { --tap-compact: 2.25rem; }
 
-.compact .screen-title { font-size: var(--fs-l); }
 
 .compact .screen-head { margin-bottom: var(--s-4); }
 

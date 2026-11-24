@@ -77,7 +77,6 @@ const retry = () => void store.load();
   <section class="forecast" :aria-label="t('tabForecast')">
     <header class="screen-head">
       <h2 class="screen-title">{{ t('forecastTitle') }}</h2>
-      <p class="screen-sub">{{ t('forecastSubtitle') }}</p>
       <p v-if="stats" class="trend-line" data-test="trend">
         <AppIcon name="trend" class="icon-s" />{{ t('trendLine', { trend: trendName(stats.trend) }) }}
       </p>
