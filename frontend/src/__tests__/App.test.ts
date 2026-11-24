@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showKnowledge } from '../prefs';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import App from '../App.vue';
 import { todayLocal } from '../dates';
@@ -270,6 +271,7 @@ const click = async (w: VueWrapper, test: string) => {
 beforeEach(() => {
   localStorage.clear();
   setLang('zh');
+  showKnowledge.value = true;
 });
 
 afterEach(() => {
@@ -390,6 +392,38 @@ describe('Today', () => {
     expect(stage.text()).toContain('仅供参考，不是诊断。');
   });
 
+  it('shows no stage card until the records show a change', async () => {
+    for (const stage of ['no-change', 'not-enough'] as const) {
+      fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: { ...STAGE, stage }, signs: [] }, forecast: EMPTY_FORECAST });
+      const w = await mountApp();
+      expect(w.find('[data-test="phase-name"]').exists()).toBe(true);
+      expect(w.find('[data-test="stage"]').exists(), stage).toBe(false);
+      expect(w.text()).not.toContain('围绝经期');
+      w.unmount();
+      wrapper = null;
+    }
+  });
+
+  it('hides the phase knowledge when turned off in Settings, and remembers it', async () => {
+    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
+    const w = await mountApp();
+    const cards = ['hormones', 'symptoms', 'precautions', 'relief'];
+    for (const c of cards) expect(w.find(`[data-test="${c}"]`).exists(), c).toBe(true);
+    await toggleSettings(w);
+    const box = w.get('[data-test="knowledge-switch"]');
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    expect(w.get('[data-test="knowledge-setting"]').text()).toContain('周期知识');
+    await box.setValue(false);
+    await flushPromises();
+    expect(localStorage.getItem('yueyun.knowledge')).toBe('off');
+    await toggleSettings(w);
+    for (const c of cards) expect(w.find(`[data-test="${c}"]`).exists(), c).toBe(false);
+    // The rest of Today stays: the figures, the bar, the stage.
+    expect(w.find('[data-test="cycle-day"]').exists()).toBe(true);
+    expect(w.find('[data-test="progress"]').exists()).toBe(true);
+    expect(w.find('[data-test="stage"]').exists()).toBe(true);
+  });
+
   it('shows no doctor card when the records show nothing worth it', async () => {
     fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
@@ -480,6 +514,29 @@ describe('Today', () => {
 });
 
 describe('Records', () => {
+  it('lists the latest 12 periods, then more on demand, lengths from the whole history', async () => {
+    const many: Cycle[] = Array.from({ length: 26 }, (_, k) => {
+      const start = new Date(2026, 9, 1 - 30 * k);
+      const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const end = new Date(start);
+      end.setDate(end.getDate() + 4);
+      return { id: 100 - k, start: day(start), end: day(end), length: 5 };
+    });
+    const lengths = Array.from({ length: 25 }, (_, k) => 20 + k);
+    fakeServer({ records: recordsOf(many), today: { stats: { ...STATS, 'cycle-lengths': lengths }, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
+    localStorage.setItem('yueyun.tab', 'records');
+    const w = await mountApp();
+    expect(w.findAll('[data-test="record"]')).toHaveLength(12);
+    expect(w.get('[data-test="show-earlier"]').text()).toBe('显示更早的记录（还有 14 条）');
+    await w.get('[data-test="show-earlier"]').trigger('click');
+    const records = w.findAll('[data-test="record"]');
+    expect(records).toHaveLength(24);
+    expect(records[23].get('[data-test="record-meta"]').text()).toContain('周期 43 天');
+    await w.get('[data-test="show-earlier"]').trigger('click');
+    expect(w.findAll('[data-test="record"]')).toHaveLength(26);
+    expect(w.find('[data-test="show-earlier"]').exists()).toBe(false);
+  });
+
   it('lists records with lengths, prefills the end from the average and deletes after confirmation', async () => {
     const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
     localStorage.setItem('yueyun.tab', 'records');

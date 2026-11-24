@@ -19,6 +19,13 @@ const store = useStore();
 const data = store.data;
 
 const cycles = computed<Cycle[]>(() => data.records.value?.cycles ?? []);
+
+/** The list shows the latest periods, about a year; more on demand.  The
+ *  statistics always use them all. */
+const PAGE = 12;
+const shown = ref(PAGE);
+const visible = computed(() => cycles.value.slice(0, shown.value));
+const hidden = computed(() => Math.max(0, cycles.value.length - shown.value));
 const stats = computed(() => data.todayInfo.value?.stats ?? null);
 
 const isOngoing = (c: Cycle): boolean => !c.end || !c.length;
@@ -124,7 +131,7 @@ const retry = () => void store.load();
       </div>
       <ul v-else class="list" data-test="records">
         <li
-          v-for="(cycle, i) in cycles"
+          v-for="(cycle, i) in visible"
           :key="cycle.id"
           class="card record rise"
           :class="{ ongoing: isOngoing(cycle) }"
@@ -178,6 +185,9 @@ const retry = () => void store.load();
           </div>
         </li>
       </ul>
+      <button v-if="hidden > 0" type="button" class="btn btn-block more" data-test="show-earlier" @click="shown += PAGE">
+        {{ t('showEarlier', { n: hidden }) }}
+      </button>
     </LoadState>
 
     <CycleSheet
@@ -206,6 +216,8 @@ const retry = () => void store.load();
 .records-head { margin-bottom: var(--s-4); display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 
 .list { margin: 0; padding: 0; list-style: none; }
+
+.more { margin-top: var(--s-3); }
 
 .record { padding: var(--s-3) var(--s-3) var(--s-1) var(--s-4); }
 

@@ -53,8 +53,7 @@ TEXT = {
         "normal": "正常",
         "long": "较长",
         "late": "月经已推迟 {n} 天，如持续推迟建议关注",
-        "stage": {"not-enough": "记录还不够，暂时无法判断阶段", "no-change": "暂未出现围绝经期变化",
-                  "early": "围绝经期早期", "late": "围绝经期晚期", "post": "可能已经绝经"},
+        "stage": {"early": "围绝经期早期", "late": "围绝经期晚期", "post": "可能已经绝经"},
         "lateLabel": "已推迟(天)",
         "untilLabel": "距下次月经(天)",
         "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
@@ -90,8 +89,7 @@ TEXT = {
         "normal": "Normal",
         "long": "Long",
         "late": "Your period is {n} days late; keep an eye on it if the delay continues",
-        "stage": {"not-enough": "Not enough records yet to tell the stage", "no-change": "No perimenopausal change yet",
-                  "early": "Early perimenopause", "late": "Late perimenopause", "post": "Possibly menopause"},
+        "stage": {"early": "Early perimenopause", "late": "Late perimenopause", "post": "Possibly menopause"},
         "lateLabel": "Days late",
         "untilLabel": "Days to next period",
         "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
@@ -278,7 +276,11 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(text_of(page, '[data-test="today-date"]'), fmt(today, lang, "weekday"), "today date")
     equal(text_of(page, '[data-test="phase-name"]'), k["name"][lang], "phase name")
     # The stage of the transition, as the API judges it.
-    equal(text_of(page, '[data-test="stage"] summary'), tx["stage"][info["stage"]["stage"]], "stage")
+    # The stage of the transition: a card only once the records show a change.
+    if info["stage"]["stage"] in tx["stage"]:
+        equal(text_of(page, '[data-test="stage"] summary'), tx["stage"][info["stage"]["stage"]], "stage")
+    else:
+        expect(page.locator('[data-test="stage"]')).to_have_count(0)
     # The doctor card: there exactly when the API finds signs, one line each.
     equal(page.locator('[data-test="signs"] .sign').count(), len(info["signs"]), "doctor signs")
     equal(text_of(page, '[data-test="phase-description"]'), k["description"][lang], "phase description")

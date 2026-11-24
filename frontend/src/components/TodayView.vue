@@ -3,6 +3,7 @@
 // the phase means (hormones, symptoms, precautions, relief), the latter
 // folded by default so the page opens on the phase and the bar only.
 import { computed } from 'vue';
+import { showKnowledge } from '../prefs';
 import { formatDay, yearsBetween } from '../dates';
 import { lang, localList, localText, phaseBarName, t, type MessageKey } from '../i18n';
 import { useStore } from '../state';
@@ -23,15 +24,22 @@ const ready = computed(() => info.value !== null && data.phases.value !== null);
 const error = computed(() => data.todayInfo.error ?? data.phases.error);
 const loading = computed(() => data.todayInfo.loading || data.phases.loading);
 
-const STAGE_NAMES: Record<StageId, MessageKey> = {
-  'not-enough': 'stageNotEnough',
-  'no-change': 'stageNoChange',
+/** The stages that are a change: the only ones shown (a young user with
+ *  regular periods never reads about perimenopause). */
+type ChangeStage = Exclude<StageId, 'not-enough' | 'no-change'>;
+const STAGE_NAMES: Record<ChangeStage, MessageKey> = {
   early: 'stageEarly',
   late: 'stageLate',
   post: 'stagePost',
 };
 
-const stage = computed(() => info.value?.stage ?? null);
+const stage = computed(() => {
+  const s = info.value?.stage ?? null;
+  return s && s.stage in STAGE_NAMES ? { ...s, stage: s.stage as ChangeStage } : null;
+});
+
+/** The phase knowledge cards, unless turned off in Settings. */
+const knowledgeShown = showKnowledge;
 
 const SIGN_TEXTS: Record<SignId, MessageKey> = {
   'bleeding-after-menopause': 'signBleedingAfterMenopause',
@@ -51,10 +59,6 @@ const stageWhy = computed(() => {
   if (!s) return '';
   const params = { n: s.cycles, k: s['variable-pairs'], days: s.stage === 'post' ? s['since-last'] : s['longest-gap'] };
   switch (s.stage) {
-    case 'not-enough':
-      return t('stageWhyNotEnough');
-    case 'no-change':
-      return t('stageWhyNoChange', params);
     case 'early':
       return t('stageWhyEarly', params);
     case 'late':
@@ -74,9 +78,7 @@ const age = computed(() => {
 });
 
 /** Changes seen while young: worth a doctor's opinion. */
-const youngWithChanges = computed(
-  () => age.value !== null && age.value < YOUNG_AGE && ['early', 'late', 'post'].includes(stage.value?.stage ?? ''),
-);
+const youngWithChanges = computed(() => stage.value !== null && age.value !== null && age.value < YOUNG_AGE);
 
 const lateBy = computed(() => (phase.value ? Math.abs(phase.value['days-until-next']) : 0));
 
@@ -195,7 +197,8 @@ const retry = () => void store.load();
           <p class="stage-note">{{ t('signsSource') }}</p>
         </details>
 
-        <!-- The stage of the transition (folded like the cards below: why, and what it is worth) -->
+        <!-- The stage of the transition, only once the records show a change
+             (folded like the cards below: why, and what it is worth) -->
         <details v-if="stage" class="card fold rise" style="--i: 4" :data-stage="stage.stage" data-test="stage">
           <summary class="card-head">
             <span class="chip-icon tint-rose"><AppIcon name="trend" /></span>
@@ -210,7 +213,9 @@ const retry = () => void store.load();
           <p class="stage-note">{{ t('stageDisclaimer') }}</p>
         </details>
 
-        <!-- What the phase means: folded, opened on demand, never remembered -->
+        <!-- What the phase means: folded, opened on demand, never remembered;
+             all four hidden when turned off in Settings -->
+        <template v-if="knowledgeShown">
         <details class="card fold rise" style="--i: 5" data-test="hormones">
           <summary class="card-head">
             <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
@@ -254,6 +259,7 @@ const retry = () => void store.load();
             <li v-for="(item, i) in localList(knowledge.relief)" :key="i">{{ item }}</li>
           </ul>
         </details>
+        </template>
       </div>
     </LoadState>
   </section>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Settings, opened by the header's menu button: this device, the paired
 // devices, pairing a new one, the relay servers, import and export of the
-// desktop app's data.json, the language, about the app.
+// desktop app's data.json, the language, what Today shows, about the app.
 import { onBeforeUnmount, onMounted, reactive } from 'vue';
 import * as api from '../api';
 import { LANG_NAMES, LANGS, lang, setLang, t } from '../i18n';
+import { showKnowledge } from '../prefs';
 import { fill, loaded, useStore, type Loaded } from '../state';
 import type { PairedDevice, Settings } from '../types';
 import AppIcon from './AppIcon.vue';
@@ -118,7 +119,18 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       </div>
     </section>
 
-    <SettingsAbout class="after-stack" :version="settings.value?.version ?? null" />
+    <section class="card switch-card after-stack rise" style="--i: 6" data-test="knowledge-setting">
+      <label class="card-head switch-row">
+        <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
+        <span class="switch-text">
+          <span class="switch-title">{{ t('knowledgeTitle') }}</span>
+          <span class="muted tiny">{{ t('knowledgeText') }}</span>
+        </span>
+        <input v-model="showKnowledge" class="switch" type="checkbox" role="switch" data-test="knowledge-switch" />
+      </label>
+    </section>
+
+    <SettingsAbout class="after-stack" style="--i: 7" :version="settings.value?.version ?? null" />
   </section>
 </template>
 
@@ -126,6 +138,47 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 .after-stack { margin-top: var(--s-4); }
 
 .lang-card .card-head { margin-bottom: 0; }
+
+.switch-card .card-head { margin-bottom: 0; }
+
+.switch-row { cursor: pointer; }
+
+.switch-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
+
+.switch-title { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-m); font-weight: 600; }
+
+/* A switch drawn on the checkbox; the whole row is the finger target. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 2.75rem;
+  height: 1.625rem;
+  margin: 0;
+  border-radius: var(--r-full);
+  background: var(--faint);
+  appearance: none;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease);
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--r-full);
+  background: var(--card-solid);
+  box-shadow: var(--shadow-1);
+  transition: transform var(--fast) var(--ease);
+}
+
+.switch:checked { background: var(--accent); }
+
+.switch:checked::before { transform: translateX(1.125rem); }
+
+.switch:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 2px; }
 
 .langs { display: flex; flex: none; margin-left: auto; padding: 0.1875rem; border-radius: var(--r-full); background: var(--accent-soft); }
 
