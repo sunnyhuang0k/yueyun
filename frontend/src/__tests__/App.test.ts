@@ -999,7 +999,7 @@ describe('Forecast', () => {
     const w = await mountApp();
     const items = w.findAll('[data-test="prediction"]');
     expect(items).toHaveLength(3);
-    expect(w.get('[data-test="schedule-count"]').text()).toBe('共预测 3 个周期，越远的预测不确定性越大');
+    expect(w.find('[data-test="schedule-count"]').exists()).toBe(false); // the charts say it
     // Dates of this year without the year, the others with it; one style for the emphasised one.
     expect(items.map((i) => i.get('[data-test="prediction-date"]').text())).toEqual(['10月31日', '12月1日', '2027年1月1日']);
     expect(items[0].get('[data-test="prediction-date"]').classes()).toContain('date-strong');
@@ -1067,7 +1067,6 @@ describe('Forecast', () => {
     const shown = () => w.findAll('[data-test="prediction-date"]').map((d) => d.text());
     expect(shown()).toEqual(['10月31日', '12月1日', '2027年1月1日']);
     // The count tells them all.
-    expect(w.get('[data-test="schedule-count"]').text()).toBe('共预测 5 个周期，越远的预测不确定性越大');
     const button = w.get('[data-test="more-predictions"]');
     expect(button.text()).toBe('显示更多预测（还有 2 个）');
     expect(button.attributes('aria-expanded')).toBe('false');

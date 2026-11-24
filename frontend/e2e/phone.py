@@ -59,7 +59,6 @@ TEXT = {
         "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
         "cycleDay": "周期第 {n} 天",
         "legend": ["经期", "卵泡期", "排卵", "黄体期"],
-        "schedule": "共预测 {n} 个周期，越远的预测不确定性越大",
         "about": "经期约 {days}，至 {date}",
         "confidence": {"high": "比较准", "medium": "大致", "low": "仅供参考"},
         "range": "可能范围：{a} – {b}",
@@ -99,7 +98,6 @@ TEXT = {
         "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
         "cycleDay": "Cycle day {n}",
         "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
-        "schedule": "{n} cycles predicted; the further ahead, the less certain",
         "about": "Period about {days}, until {date}",
         "confidence": {"high": "Fairly sure", "medium": "Approximate", "low": "Rough guess"},
         "range": "Possible range: {a} – {b}",
@@ -445,7 +443,6 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
         return forecast
     equal(text_of(page, '[data-test="forecast-note"]'), tx["forecastNote"], "forecast note")
     items = page.locator('[data-test="prediction"]')
-    equal(text_of(page, '[data-test="schedule-count"]'), tx["schedule"].format(n=len(predictions)), "schedule count")
     # How to read the charts: once, above the list.
     equal([norm(t) for t in page.locator('[data-test="chart-legend"] li').all_text_contents()], tx["chartLegend"], "chart legend")
     # The next three; the rest behind the button.

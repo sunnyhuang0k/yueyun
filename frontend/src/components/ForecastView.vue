@@ -90,7 +90,6 @@ const retry = () => void store.load();
       </div>
 
       <template v-else>
-        <p class="schedule-count" data-test="schedule-count">{{ t('scheduleText', { n: predictions.length }) }}</p>
         <!-- How to read the charts, once for all of them -->
         <ul class="chart-legend" data-test="chart-legend">
           <li><span class="key-dot" aria-hidden="true" />{{ t('legendPredicted') }}</li>
@@ -169,8 +168,6 @@ const retry = () => void store.load();
 }
 
 .trend-line .icon { margin-top: 0.125rem; }
-
-.schedule-count { margin: 0 var(--s-2); color: var(--muted); font-size: var(--fs-xs-plus); }
 
 /* The legend of the charts: their own marks, drawn small. */
 .chart-legend {
