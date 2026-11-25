@@ -1099,7 +1099,7 @@ describe('Calendar', () => {
       expect(w.findAll('.tabs .tab').map((b) => b.attributes('data-tab'))).toEqual(['today', 'calendar']);
       expect(w.findAll('.tabs .tab').map((b) => b.text())).toEqual(['今日', '日历']);
       expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
-      expect(w.get('.screen-title').text()).toBe('日历');
+      expect(w.get('.screen-title [data-view="month"]').attributes('aria-pressed')).toBe('true');
       expect(localStorage.getItem('yueyun.tab')).toBe('calendar');
       w.unmount();
       wrapper = null;
@@ -1166,7 +1166,10 @@ describe('Calendar', () => {
 
   it('turns the months with the arrows, a swipe, the picker, and comes back to today', async () => {
     const { w } = await openCalendar();
+    // On today: no 「今天」 to offer.
+    expect(has(w, 'go-today')).toBe(false);
     await click(w, 'next-month');
+    expect(w.get('[data-test="go-today"]').text()).toBe('今天');
     expect(monthName(w)).toBe('2026年12月');
     // Predicted over new year: filled on both months.
     expect(['2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'].map((d) => stateOf(w, d))).toEqual(['predicted', 'predicted', 'predicted', 'possible']);
@@ -1218,6 +1221,10 @@ describe('Calendar', () => {
     expect(monthName(w)).toBe('2026年11月');
     expect(cell(w, '2026-11-25').attributes('aria-pressed')).toBe('true');
     expect(panel(w, 'day-heading')).toBe('11月25日星期三');
+    expect(has(w, 'go-today')).toBe(false);
+    // Another day of this month chosen: offered again.
+    await pickDay(w, '2026-11-10');
+    expect(has(w, 'go-today')).toBe(true);
   });
 
   it('tells a recorded day, and edits or deletes its record from there', async () => {
@@ -1404,7 +1411,9 @@ describe('Calendar', () => {
     localStorage.setItem('yueyun.list', 'predictions'); // the former predictions list: ignored
     const { w } = await openCalendar();
     expect(w.get('[data-view="month"]').attributes('aria-pressed')).toBe('true');
-    expect(w.findAll('[data-test="view-switch"] button').map((b) => b.text())).toEqual(['日历', '列表']);
+    // The switch is the screen's title: no separate 「日历」 heading.
+    expect(w.findAll('.screen-title')).toHaveLength(1);
+    expect(w.findAll('.screen-title [data-test="view-switch"] button').map((b) => b.text())).toEqual(['日历', '列表']);
     await w.get('[data-view="list"]').trigger('click');
     await flushPromises();
     expect(localStorage.getItem('yueyun.calendar')).toBe('list');

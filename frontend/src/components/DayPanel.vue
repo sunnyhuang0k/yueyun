@@ -194,7 +194,6 @@ function record(): void {
 
 .status-possible { --swatch: var(--day-possible); color: var(--muted); }
 
-.status-possible .swatch { box-shadow: inset 0 0 0 var(--hairline) var(--day-predicted); }
 
 .facts {
   display: flex;

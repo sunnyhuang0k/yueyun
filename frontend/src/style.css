@@ -64,10 +64,13 @@
 
   /* The four phases (ids of api/phases): base, light (gradients), soft
      (backgrounds), ink (text on soft) */
-  --menstruation: #f6708f;
-  --menstruation-light: #fdb5c6;
-  --menstruation-soft: #ffe3ea;
-  --menstruation-ink: #b8174a;
+  /* Menstruation: one family from the recorded period's #B52950 (its
+     ink, the calendar's recorded days); lighter tints of the same hue
+     for the bar, the dots and the drop, at the strength of the others */
+  --menstruation: #db6184;
+  --menstruation-light: #f0a8bc;
+  --menstruation-soft: #fbe5eb;
+  --menstruation-ink: #b52950;
   --follicular: #4fc9a2;
   --follicular-light: #a6ead3;
   --follicular-soft: #d6f6ea;
@@ -84,13 +87,15 @@
   --luteal-deep: #9157dc;
   --on-phase: #ffffff;
 
-  /* Calendar days (her palette): a recorded period day, a predicted
-     one, a day that could be one given the uncertainty */
-  --day-period: #b52950;
+  /* Calendar days (her palette): a recorded period day (the menstruation
+     ink), a predicted one, a day that could be one given the uncertainty.
+     Numbers: white on recorded (6.2:1), wine on predicted (6.2:1) and
+     possible; white on predicted would be 2.5:1. */
+  --day-period: var(--menstruation-ink);
   --on-day-period: #ffffff;
-  --day-predicted: #edb1c2;
+  --day-predicted: #e58aa4;
   --day-possible: #f8e1e7;
-  --day-today: #b52950; /* the ring of today on an unfilled day */
+  --day-lift: 0 8px 16px rgb(181 41 80 / 0.26), 0 2px 4px rgb(136 19 55 / 0.14); /* the chosen day, raised */
 
   /* Spacing (4 px steps) */
   --s-1: 0.25rem;
@@ -103,7 +108,6 @@
   --s-8: 3rem;
   --tap: 2.75rem; /* smallest finger target */
   --tabbar: 4rem; /* tab bar height above the safe area */
-  --seg: 2.25rem; /* a segmented switch's button, seen; its finger target stays --tap */
   --tile-gap: 0.25rem; /* between two day tiles of the month grid */
   --tile-faint: 0.55; /* days of the months around */
   --today-dot: 0.25rem; /* the dot under today's number */
@@ -395,47 +399,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 @keyframes pulse-soft {
   50% { opacity: 0.72; }
-}
-
-/* --- Segmented switch ---------------------------------------------- */
-
-/* Choices side by side in a capsule, one chosen (aria-pressed).  Buttons
-   look --seg high; an invisible margin keeps the finger target at --tap. */
-.segmented {
-  display: inline-flex;
-  gap: var(--s-1);
-  padding: var(--s-1);
-  border: var(--hairline) solid var(--card-edge);
-  border-radius: var(--r-full);
-  background: var(--accent-wash);
-}
-
-.seg-btn {
-  position: relative;
-  min-width: 4.5rem;
-  min-height: var(--seg);
-  padding: 0 var(--s-4);
-  border: 0;
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-s);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
-}
-
-.seg-btn::after {
-  content: '';
-  position: absolute;
-  inset: calc((var(--seg) - var(--tap)) / 2) 0;
-}
-
-.seg-btn[aria-pressed='true'] {
-  background: var(--card-solid);
-  color: var(--accent-deep);
-  font-weight: var(--fw-semi);
-  box-shadow: var(--shadow-1);
 }
 
 /* --- Form fields --------------------------------------------------- */

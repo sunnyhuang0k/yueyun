@@ -303,11 +303,19 @@ def show_list(page: Page) -> None:
     expect(page.locator('[data-test="list-switch"], [data-test="prediction"], [data-test="forecast-note"]')).to_have_count(0)
 
 
+def go_today(page: Page) -> None:
+    """Back on today with 「今天」, offered only away from today (gone once there)."""
+    link = page.locator('[data-test="go-today"]')
+    if link.count():
+        link.click()
+    expect(link).to_have_count(0)
+
+
 def show_month(page: Page) -> None:
     """The Calendar screen's month, back on today."""
     tab(page, "calendar")
     page.click('[data-view="month"]')
-    page.click('[data-test="go-today"]')
+    go_today(page)
     expect(page.locator('[data-test="day"][aria-current="date"]')).to_have_attribute("aria-pressed", "true")
 
 
@@ -396,7 +404,7 @@ def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
         equal(norm(note.text_content()), tx["forecastNote"], "calendar note")
     else:
         expect(note).to_have_count(0)
-    page.click('[data-test="go-today"]')
+    go_today(page)
     equal(text_of(page, '[data-test="day-heading"]'), near(today, lang, today, weekday=True), "chosen day: today")
     equal(page.locator('[data-test="day"][aria-current="date"]').get_attribute("data-day"), today, "today's mark")
 
@@ -770,7 +778,7 @@ def run(shots: Path, headed: bool) -> None:
                 tomorrow = plus(today, 1)
                 select_day(page, tomorrow)
                 expect(page.locator('[data-test="start-here"], [data-test="end-here"]')).to_have_count(0)
-                page.click('[data-test="go-today"]')
+                go_today(page)
                 start = plus(today, -2)
                 select_day(page, start)
                 equal(text_of(page, '[data-test="start-here"]'), TEXT["zh"]["startHere"], "start button")
@@ -905,7 +913,7 @@ def run(shots: Path, headed: bool) -> None:
                 def check_targets() -> None:
                     # The finger target: the box, grown by an invisible ::after
                     # margin where compact buttons have one.
-                    for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice, .seg-btn, '
+                    for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice, .view, [data-test="go-today"], '
                                                '[data-test="day"], [data-test="month-title"], [data-month]').all():
                         if not target.is_visible():
                             continue
@@ -928,7 +936,7 @@ def run(shots: Path, headed: bool) -> None:
                 page.locator('[data-test="month-picker"] [data-month="1"]').click()
                 expect(page.locator('[data-test="month-picker"]')).to_have_count(0)
                 equal(text_of(page, '[data-test="month-name"]'), TEXT["zh"]["month"](today_date.year, 1), "picked month")
-                page.click('[data-test="go-today"]')
+                go_today(page)
                 open_settings(page)
                 expect(page.locator('[data-test="show-code"]')).to_be_visible()
                 shot(page, shots / "settings-zh.png")

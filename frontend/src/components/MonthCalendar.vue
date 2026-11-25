@@ -3,7 +3,7 @@
 // weekdays (Monday first), six weeks of day tiles — every day its own
 // square, filled by what it is: a recorded period day, a predicted one,
 // a possible one — and the legend.  Today has a dot under its number,
-// the chosen day a frame round its tile.  A sideways swipe on the days
+// the chosen day is lifted off the card.  A sideways swipe on the days
 // turns the month; the title opens the month picker.
 import { computed } from 'vue';
 import { monthDays, type CalendarData, type DayState, type GridDay, type Month } from '../calendar';
@@ -224,11 +224,13 @@ function onClickCapture(event: Event): void {
   font-weight: var(--fw-regular);
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
+  transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), filter var(--fast) var(--ease),
+    background var(--fast) var(--ease);
 }
 
 .day-period { --fill: var(--day-period); --mark: var(--on-day-period); color: var(--on-day-period); }
 
-.day-predicted { --fill: var(--day-predicted); color: var(--ink-strong); }
+.day-predicted { --fill: var(--day-predicted); --mark: var(--ink-strong); color: var(--ink-strong); }
 
 .day-possible { --fill: var(--day-possible); color: var(--ink-strong); }
 
@@ -250,12 +252,20 @@ function onClickCapture(event: Event): void {
   transform: translateX(-50%);
 }
 
-/* The chosen day: a deep wine frame round the tile, in the gap. */
-.selected,
-.selected:focus-visible {
+/* The chosen day: lifted off the card on a soft rose shadow, its fill a
+   touch brighter; a plain day takes a milky fill so it shows.  Today
+   keeps its dot.  (aria-pressed says it to assistive technology.) */
+.selected {
   z-index: 1;
-  outline: var(--stroke) solid var(--ink-strong);
-  outline-offset: var(--hairline);
+  box-shadow: var(--day-lift);
+  filter: brightness(1.07);
+  transform: translateY(-2px) scale(1.06);
+}
+
+.day-none.selected { --fill: var(--card-solid); filter: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .selected { transform: none; }
 }
 
 .legend {
