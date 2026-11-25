@@ -564,57 +564,6 @@ describe('Today', () => {
   });
 });
 
-describe('Swipe between screens', () => {
-  /** A one-finger swipe on the screen from x0 to x1 (px), quick. */
-  function swipe(target: Element, x0: number, x1: number, y = 400): void {
-    const touch = (x: number) => [{ clientX: x, clientY: y }];
-    const fire = (type: string, list: string, x: number, stamp: number) => {
-      const event = new Event(type, { bubbles: true });
-      Object.defineProperty(event, list, { value: touch(x) });
-      if (list === 'changedTouches') Object.defineProperty(event, 'touches', { value: [] });
-      Object.defineProperty(event, 'timeStamp', { value: stamp });
-      target.dispatchEvent(event);
-    };
-    fire('touchstart', 'touches', x0, 1000);
-    fire('touchend', 'changedTouches', x1, 1200);
-  }
-
-  it('goes to the next screen on a left swipe and back on a right one, not past the ends', async () => {
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    const w = await mountApp();
-    const current = () => w.find('[aria-current="page"]').attributes('data-tab');
-    const main = w.get('main').element;
-    swipe(main, 300, 120);
-    await flushPromises();
-    expect(current()).toBe('records');
-    swipe(main, 300, 120);
-    await flushPromises();
-    expect(current()).toBe('forecast');
-    swipe(main, 300, 120); // the last screen: stays
-    await flushPromises();
-    expect(current()).toBe('forecast');
-    swipe(main, 100, 300);
-    await flushPromises();
-    expect(current()).toBe('records');
-    expect(localStorage.getItem('yueyun.tab')).toBe('records');
-  });
-
-  it('ignores swipes in Settings, in forms and from the screen edges', async () => {
-    fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    const w = await mountApp();
-    swipe(w.get('main').element, 5, 200); // Android's back gesture zone
-    await flushPromises();
-    expect(w.find('[aria-current="page"]').attributes('data-tab')).toBe('today');
-    await toggleSettings(w);
-    swipe(w.get('main').element, 300, 120);
-    await flushPromises();
-    expect(w.find('[data-test="settings"]').exists()).toBe(true);
-    swipe(w.get('[data-test="device-name"]').element, 300, 120);
-    await flushPromises();
-    expect(w.find('[data-test="settings"]').exists()).toBe(true);
-  });
-});
-
 describe('Records', () => {
   it('lists the latest 12 periods, then more on demand, lengths from the whole history', async () => {
     const many: Cycle[] = Array.from({ length: 26 }, (_, k) => {

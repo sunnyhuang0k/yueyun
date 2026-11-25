@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { t, type MessageKey } from './i18n';
-import { useSwipe, type SwipeDirection } from './swipe';
 import { createStore, STORE } from './state';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
 import ForecastView from './components/ForecastView.vue';
@@ -41,27 +40,11 @@ function toggleSettings(): void {
   document.documentElement.scrollTop = 0;
 }
 
-/** Which way the screens slide when the tab changes: like the tab bar's order. */
-const slide = ref<'slide-next' | 'slide-prev'>('slide-next');
-
 function openTab(id: Tab): void {
   if (settingsOpen.value) document.documentElement.scrollTop = 0;
-  const from = TABS.findIndex((item) => item.id === tab.value);
-  const to = TABS.findIndex((item) => item.id === id);
-  slide.value = to < from ? 'slide-prev' : 'slide-next';
   settingsOpen.value = false;
   tab.value = id;
 }
-
-/** A sideways swipe on a screen goes to the next (left) or previous (right)
- *  one, like the tab bar; nothing happens past the ends or in Settings. */
-const mainEl = ref<HTMLElement | null>(null);
-useSwipe(mainEl, (direction: SwipeDirection) => {
-  if (settingsOpen.value) return;
-  const at = TABS.findIndex((item) => item.id === tab.value);
-  const next = TABS[at + (direction === 'left' ? 1 : -1)];
-  if (next) openTab(next.id);
-});
 
 /** Bumped to open the "new record" form on the Records screen. */
 const addRequest = ref(0);
@@ -104,13 +87,11 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <main ref="mainEl" class="main">
-      <Transition :name="slide" mode="out-in">
-        <SettingsView v-if="settingsOpen" />
-        <TodayView v-else-if="tab === 'today'" @add="addFromToday" />
-        <RecordsView v-else-if="tab === 'records'" :add-request="addRequest" />
-        <ForecastView v-else />
-      </Transition>
+    <main class="main">
+      <SettingsView v-if="settingsOpen" />
+      <TodayView v-else-if="tab === 'today'" @add="addFromToday" />
+      <RecordsView v-else-if="tab === 'records'" :add-request="addRequest" />
+      <ForecastView v-else />
     </main>
 
     <nav class="tabs" :aria-label="t('screens')">
@@ -166,21 +147,6 @@ onBeforeUnmount(() => {
 
 .main {
   padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-4) calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s-6));
-}
-
-/* Screens slide in the direction of the move, briefly. */
-.slide-next-enter-active, .slide-prev-enter-active { transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease); }
-
-.slide-next-leave-active, .slide-prev-leave-active { transition: opacity 90ms ease-in; }
-
-.slide-next-enter-from { opacity: 0; transform: translateX(1.5rem); }
-
-.slide-prev-enter-from { opacity: 0; transform: translateX(-1.5rem); }
-
-.slide-next-leave-to, .slide-prev-leave-to { opacity: 0; }
-
-@media (prefers-reduced-motion: reduce) {
-  .slide-next-enter-active, .slide-prev-enter-active, .slide-next-leave-active, .slide-prev-leave-active { transition: none; }
 }
 
 .tabs {
