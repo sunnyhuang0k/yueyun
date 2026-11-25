@@ -105,9 +105,9 @@
   --tap: 2.75rem; /* smallest finger target */
   --tabbar: 4rem; /* tab bar height above the safe area */
   --seg: 2.25rem; /* a segmented switch's button, seen; its finger target stays --tap */
-  --day: 2.875rem; /* a day of the month grid: above the finger target */
-  --day-inset: 0.125rem; /* half the air between two days not of one band */
-  --day-num: 1.875rem; /* the circle of a day's number (today's ring) */
+  --tile-gap: 0.25rem; /* between two day tiles of the month grid */
+  --tile-faint: 0.55; /* days of the months around */
+  --today-dot: 0.25rem; /* the dot under today's number */
   --content-max: 40rem;
 
   /* Type: system fonts only (the app works offline).  Serif: titles and
@@ -148,7 +148,8 @@
   /* Shape and depth: soft rose shadows, a white rim, no hard borders */
   --hairline: 1px;
   --stroke: 2px; /* markers drawn over a bar or an axis */
-  --r-xs: 0.25rem; /* legend swatches */
+  --r-xs: 0.1875rem; /* legend swatches: small tiles */
+  --r-tile: 0.4375rem; /* a day tile: square, its corners just softened */
   --r-s: 0.75rem;
   --r-m: 1.125rem;
   --r-l: 1.625rem;

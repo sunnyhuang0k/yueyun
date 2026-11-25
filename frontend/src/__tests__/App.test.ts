@@ -1289,10 +1289,8 @@ describe('Calendar', () => {
       'possible',
       'none',
     ]);
-    // Days of one period read as one band: joined to their neighbours, over the week end too.
-    expect(cell(w, '2026-11-29').classes()).toEqual(expect.arrayContaining(['join-prev', 'join-next']));
-    expect(cell(w, '2026-11-28').classes()).not.toContain('join-prev'); // after a possible day: another band
-    expect(cell(w, '2026-11-01').classes()).not.toContain('join-next');
+    // Every day its own tile, filled by its own state: nothing joins days.
+    expect(w.findAll('[data-test="day"]').filter((d) => /join/.test(d.classes().join(' ')))).toHaveLength(0);
     // Today: its own mark, and chosen.
     expect(cell(w, '2026-11-25').attributes('aria-current')).toBe('date');
     expect(cell(w, '2026-11-25').attributes('aria-pressed')).toBe('true');

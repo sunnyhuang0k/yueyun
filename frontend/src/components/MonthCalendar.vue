@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // One month of days in a card: the month and its arrows on top, the
-// weekdays (Monday first), six weeks of rounded day cells filled by what
-// each day is — a recorded period day, a predicted one, a possible one —
-// the days of one period joined into one band, and the legend.  Today
-// has a ring, the chosen day stands out raised.  A sideways swipe on the
-// days turns the month; the title opens the month picker.
+// weekdays (Monday first), six weeks of day tiles — every day its own
+// square, filled by what it is: a recorded period day, a predicted one,
+// a possible one — and the legend.  Today has a dot under its number,
+// the chosen day a frame round its tile.  A sideways swipe on the days
+// turns the month; the title opens the month picker.
 import { computed } from 'vue';
 import { monthDays, type CalendarData, type DayState, type GridDay, type Month } from '../calendar';
 import { formatDay, formatMonth, weekdayNames } from '../dates';
@@ -123,7 +123,7 @@ function onClickCapture(event: Event): void {
         class="day"
         :class="[
           `day-${g.info.state}`,
-          { outside: g.outside, today: g.day === data.today, selected: g.day === selected, 'join-prev': g.joinPrev, 'join-next': g.joinNext },
+          { outside: g.outside, today: g.day === data.today, selected: g.day === selected },
         ]"
         :aria-label="dayLabel(g)"
         :aria-pressed="g.day === selected"
@@ -133,8 +133,7 @@ function onClickCapture(event: Event): void {
         data-test="day"
         @click="emit('select', g.day)"
       >
-        <span class="fill" aria-hidden="true" />
-        <span class="num">{{ dayNumber(g.day) }}</span>
+        {{ dayNumber(g.day) }}
       </button>
     </div>
 
@@ -147,7 +146,7 @@ function onClickCapture(event: Event): void {
 </template>
 
 <style scoped>
-.month { padding: var(--s-3) var(--s-3) var(--s-4); }
+.month { padding: var(--s-3) var(--s-2) var(--s-4); }
 
 /* ‹  2026年12月 ▾  › */
 .month-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-1); }
@@ -181,10 +180,10 @@ function onClickCapture(event: Event): void {
 .title-arrow { width: var(--icon-s); height: var(--icon-s); color: var(--faint); }
 
 .weekdays,
-.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--tile-gap); }
 
 .weekdays {
-  margin: 0 0 var(--s-1);
+  margin: 0 0 var(--s-2);
   padding: 0;
   list-style: none;
   color: var(--muted);
@@ -192,8 +191,6 @@ function onClickCapture(event: Event): void {
   text-align: center;
 }
 
-/* No gap between the cells: each day's fill keeps its own air
-   (--day-inset), and lends it to its neighbour of the same band. */
 .grid { touch-action: pan-y; }
 
 .slide-next { animation: slide-next var(--slow) var(--ease); }
@@ -208,75 +205,58 @@ function onClickCapture(event: Event): void {
   from { transform: translateX(-1.5rem); opacity: 0; }
 }
 
+/* A day: its own square tile, filled on its own, the number in the middle. */
 .day {
   --fill: transparent;
-  --ring: var(--day-today);
+  --mark: var(--day-period); /* today's dot */
   position: relative;
   display: grid;
   place-items: center;
-  height: var(--day);
+  aspect-ratio: 1;
+  min-height: var(--tap);
   padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--fs-s);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-.fill {
-  position: absolute;
-  inset: var(--day-inset);
-  border-radius: var(--r-s);
+  border-radius: var(--r-tile);
   background: var(--fill);
-  transition: background var(--fast) var(--ease);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-m);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
 }
 
-.num {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--day-num);
-  height: var(--day-num);
-  border-radius: var(--r-full);
-}
-
-.day-period { --fill: var(--day-period); --ring: var(--on-day-period); color: var(--on-day-period); font-weight: var(--fw-semi); }
+.day-period { --fill: var(--day-period); --mark: var(--on-day-period); color: var(--on-day-period); }
 
 .day-predicted { --fill: var(--day-predicted); color: var(--ink-strong); }
 
-.day-possible { --fill: var(--day-possible); }
+.day-possible { --fill: var(--day-possible); color: var(--ink-strong); }
 
-/* One band: the fill reaches the neighbour's, square on that side. */
-.join-prev .fill { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* Days of the months around: faint, fill and number alike. */
+.outside { opacity: var(--tile-faint); }
 
-.join-next .fill { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Today: a small dot under its number, on any fill. */
+.today { font-weight: var(--fw-semi); }
 
-/* Days of the months around: faint. */
-.outside .num { opacity: 0.42; }
-
-.outside .fill { opacity: 0.5; }
-
-/* Today: a ring round its number. */
-.today .num { box-shadow: inset 0 0 0 var(--stroke) var(--ring); font-weight: var(--fw-semi); }
-
-/* The chosen day: a wine frame with a white rim inside, raised; its
-   band stays whole under it. */
-.day::after {
+.today::after {
   content: '';
   position: absolute;
-  inset: var(--day-inset);
-  border-radius: var(--r-s);
-  pointer-events: none;
-  transition: box-shadow var(--fast) var(--ease);
+  bottom: 18%;
+  left: 50%;
+  width: var(--today-dot);
+  height: var(--today-dot);
+  border-radius: var(--r-full);
+  background: var(--mark);
+  transform: translateX(-50%);
 }
 
-.selected::after {
-  box-shadow: inset 0 0 0 var(--stroke) var(--ink-strong), inset 0 0 0 calc(var(--stroke) * 2) var(--card-solid), var(--shadow-2);
+/* The chosen day: a deep wine frame round the tile, in the gap. */
+.selected,
+.selected:focus-visible {
+  z-index: 1;
+  outline: var(--stroke) solid var(--ink-strong);
+  outline-offset: var(--hairline);
 }
-
-.day-none.selected .fill { background: var(--card-solid); }
-
-.selected .num { font-weight: var(--fw-semi); }
 
 .legend {
   display: flex;

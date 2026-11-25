@@ -1,7 +1,7 @@
 // The month calendar, as pure functions of the records, the forecast and
 // today, on `YYYY-MM-DD` texts (dates.ts): which days are recorded
-// period days, which are predicted, which are possible, how consecutive
-// days join into one band, and what can be recorded on a day.
+// period days, which are predicted, which are possible, and what can be
+// recorded on a day.
 //
 // Predictions come only from api/forecast, unchanged (algorithm parity
 // with the desktop app): this module only lays them out on days.
@@ -150,42 +150,11 @@ export interface GridDay {
   info: DayInfo;
   /** A day of the previous or next month, shown faint. */
   outside: boolean;
-  /** The day before / after is of the same run (same record, same prediction, same state): one band. */
-  joinPrev: boolean;
-  joinNext: boolean;
 }
 
-/** Days of one run share a key; plain days have none. */
-function runKey(info: DayInfo): string | null {
-  switch (info.state) {
-    case 'period':
-      return `period-${info.cycle.id}`;
-    case 'predicted':
-      return `predicted-${info.prediction['cycle-number']}`;
-    case 'possible':
-      return `possible-${info.prediction['cycle-number']}`;
-    case 'none':
-      return null;
-  }
-}
-
-/** The 42 cells of month `m`, with what each day is and how it joins its neighbours. */
-export function monthDays(m: Month, data: CalendarData): GridDay[] {
-  const days = monthGrid(m);
-  // The days just before and after the grid too: a band runs off its edges.
-  const infos = [addDays(days[0], -1), ...days, addDays(days[days.length - 1], 1)].map((d) => dayInfo(d, data));
-  const keys = infos.map(runKey);
-  return days.map((day, k) => {
-    const key = keys[k + 1];
-    return {
-      day,
-      info: infos[k + 1],
-      outside: !inMonth(day, m),
-      joinPrev: key !== null && keys[k] === key,
-      joinNext: key !== null && keys[k + 2] === key,
-    };
-  });
-}
+/** The 42 cells of month `m`, with what each day is. */
+export const monthDays = (m: Month, data: CalendarData): GridDay[] =>
+  monthGrid(m).map((day) => ({ day, info: dayInfo(day, data), outside: !inMonth(day, m) }));
 
 /** What can be recorded on a day, from the calendar. */
 export type DayAction =

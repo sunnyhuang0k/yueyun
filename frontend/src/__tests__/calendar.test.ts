@@ -140,26 +140,23 @@ describe('recorded periods', () => {
     expect(recordSpan(cycle(3, '2026-11-25', null), '2026-11-25')).toEqual({ start: '2026-11-25', end: '2026-11-25' });
   });
 
-  it('joins the days of one period into one band, across weeks and months', () => {
-    // Sat 2026-11-28 to Wed 2026-12-02: over a week end and a month end.
+  it('fills every day of a period crossing a week end and a month end, faint outside the month', () => {
+    // Sat 2026-11-28 to Wed 2026-12-02.
     const d = data([cycle(1, '2026-11-28', '2026-12-02')], [], '2026-12-20');
     const dec = monthDays({ year: 2026, month: 12 }, d);
     const at = (day: string) => dec.find((g) => g.day === day);
-    // December's grid begins on Monday 2026-11-30: the band runs in from before it.
-    expect(at('2026-11-30')).toMatchObject({ outside: true, joinPrev: true, joinNext: true });
-    expect(at('2026-12-01')).toMatchObject({ outside: false, joinPrev: true, joinNext: true });
-    expect(at('2026-12-02')).toMatchObject({ joinPrev: true, joinNext: false });
-    expect(at('2026-12-03')).toMatchObject({ joinPrev: false, joinNext: false });
-    const nov = monthDays({ year: 2026, month: 11 }, d);
-    expect(nov.find((g) => g.day === '2026-11-28')).toMatchObject({ joinPrev: false, joinNext: true });
-    expect(nov.find((g) => g.day === '2026-11-29')).toMatchObject({ joinPrev: true, joinNext: true }); // Sunday: runs on next row
+    // December's grid begins on Monday 2026-11-30: November's days keep their state, marked outside.
+    expect(at('2026-11-30')).toMatchObject({ outside: true, info: { state: 'period', dayN: 3 } });
+    expect(at('2026-12-01')).toMatchObject({ outside: false, info: { state: 'period', dayN: 4 } });
+    expect(at('2026-12-02')).toMatchObject({ outside: false, info: { state: 'period', dayN: 5 } });
+    expect(at('2026-12-03')).toMatchObject({ outside: false, info: { state: 'none' } });
+    expect(daysIn({ year: 2026, month: 11 }, d, 'period')).toEqual(['2026-11-28', '2026-11-29', '2026-11-30']);
   });
 
   it('keeps two touching periods apart', () => {
     const d = data([cycle(2, '2026-11-06', '2026-11-08'), cycle(1, '2026-11-01', '2026-11-05')], [], '2026-11-20');
-    const nov = monthDays({ year: 2026, month: 11 }, d);
-    expect(nov.find((g) => g.day === '2026-11-05')).toMatchObject({ joinNext: false });
-    expect(nov.find((g) => g.day === '2026-11-06')).toMatchObject({ joinPrev: false, joinNext: true });
+    expect(dayInfo('2026-11-05', d)).toMatchObject({ state: 'period', cycle: { id: 1 }, dayN: 5 });
+    expect(dayInfo('2026-11-06', d)).toMatchObject({ state: 'period', cycle: { id: 2 }, dayN: 1, index: 0 });
   });
 });
 
@@ -229,13 +226,9 @@ describe('predictions', () => {
     expect(s['2026-11-20']).toBe('possible');
   });
 
-  it('joins predicted days into one band, apart from the possible ones', () => {
-    const nov = monthDays({ year: 2026, month: 11 }, d);
-    const at = (day: string) => nov.find((g) => g.day === day);
-    expect(at('2026-11-27')).toMatchObject({ joinPrev: false, joinNext: true });
-    expect(at('2026-11-28')).toMatchObject({ joinPrev: true, joinNext: false });
-    expect(at('2026-11-29')).toMatchObject({ joinPrev: false, joinNext: true });
-    expect(at('2026-11-30')).toMatchObject({ joinPrev: true, joinNext: true });
+  it('starts a predicted period on its day 1, right after possible days', () => {
+    expect(dayInfo('2026-11-28', d)).toMatchObject({ state: 'possible' });
+    expect(dayInfo('2026-11-29', d)).toMatchObject({ state: 'predicted', dayN: 1 });
   });
 });
 
