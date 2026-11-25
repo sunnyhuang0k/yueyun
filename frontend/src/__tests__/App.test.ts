@@ -964,6 +964,8 @@ describe('Form validation (nothing is sent)', () => {
     await recordAction(w, edit, 'edit');
     expect(w.get('.sheet h2').text()).toBe('修改周期记录');
     expect(w.get('[data-test="save"]').text()).toBe('保存修改');
+    // A finished period: no hint under the end date (only an open one has one).
+    expect(w.find('[data-test="end-hint"]').exists()).toBe(false);
     return { w, calls: server.calls };
   }
 

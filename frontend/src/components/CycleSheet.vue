@@ -83,7 +83,7 @@ async function submit(): Promise<void> {
             {{ t('clearEnd') }}
           </button>
         </div>
-        <p class="hint" data-test="end-hint">{{ end ? t('endFilledHint') : t('endEmptyHint') }}</p>
+        <p v-if="!end" class="hint" data-test="end-hint">{{ t('endEmptyHint') }}</p>
       </div>
       <p v-if="message" class="alert" role="alert" data-test="form-error">{{ message }}</p>
       <button type="submit" class="btn btn-primary btn-block submit" :disabled="saving" data-test="save">
