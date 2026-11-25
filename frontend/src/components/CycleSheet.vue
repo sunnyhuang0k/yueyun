@@ -76,13 +76,8 @@ async function submit(): Promise<void> {
         <input v-model="start" class="input" type="date" required name="start" data-test="start" />
       </label>
       <div class="field">
-        <label class="label" for="cycle-end">{{ t('endDate') }}<span class="optional">{{ t('optional') }}</span></label>
-        <div class="input-row">
-          <input id="cycle-end" v-model="end" class="input" type="date" name="end" data-test="end" />
-          <button v-if="end" type="button" class="btn btn-quiet" data-test="clear-end" @click="end = ''">
-            {{ t('clearEnd') }}
-          </button>
-        </div>
+        <label class="label" for="cycle-end">{{ t('endDate') }}</label>
+        <input id="cycle-end" v-model="end" class="input" type="date" name="end" data-test="end" />
         <p v-if="!end" class="hint" data-test="end-hint">{{ t('endEmptyHint') }}</p>
       </div>
       <p v-if="message" class="alert" role="alert" data-test="form-error">{{ message }}</p>

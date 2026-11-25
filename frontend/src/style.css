@@ -449,7 +449,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .field > .label { color: var(--muted); font-size: var(--fs-s); font-weight: var(--fw-semi); }
 
-.field .optional { margin-left: var(--s-2); color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 
 .field .hint { color: var(--muted); font-size: var(--fs-xs); }
 
@@ -573,7 +572,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   padding: var(--s-4) var(--s-2) var(--s-2) var(--s-5);
 }
 
-.sheet-head h2 { flex: 1; font-size: var(--fs-xl); }
+.sheet-head h2 { flex: 1; font-size: var(--fs-l); } /* the size of the screen titles */
 
 .sheet-body {
   flex: 1;

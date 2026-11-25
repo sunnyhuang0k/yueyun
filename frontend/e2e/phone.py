@@ -65,7 +65,6 @@ TEXT = {
         "imported": "已导入 {n} 条记录",
         "exported": "已导出 {name}",
         "deleteConfirm": "确定要删除这条记录吗？",
-        "endEmpty": "进行中 ·",
         "endBeforeStart": "结束日期不能早于开始日期",
         "duplicateStart": "已有一条开始日期为 {date} 的记录",
         "importFailed": "导入失败：{message}",
@@ -108,7 +107,6 @@ TEXT = {
         "imported": "{n} records imported",
         "exported": "Exported {name}",
         "deleteConfirm": "Delete this record?",
-        "endEmpty": "Ongoing ·",
         "endBeforeStart": "The end date cannot be before the start date",
         "duplicateStart": "Another record already starts on {date}",
         "importFailed": "Import failed: {message}",
@@ -824,8 +822,7 @@ def run(shots: Path, headed: bool) -> None:
                 taken = server.get("api/records")["cycles"][1]["start"]
                 page.fill('[data-test="start"]', taken)
                 refused_locally(TEXT["zh"]["duplicateStart"].format(date=fmt(taken, "zh")), "duplicate start")
-                page.click('[data-test="clear-end"]')
-                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endEmpty"])
+                expect(page.locator('[data-test="clear-end"]')).to_have_count(0)
                 page.click(f'.sheet [aria-label="{TEXT["zh"]["close"]}"]')
                 expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
                 for lang in ("en", "zh"):
