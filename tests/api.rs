@@ -157,6 +157,22 @@ async fn today_forecast_and_phases_routes_have_the_contract_shape() {
     assert_eq!(today["phase"]["phase"], "follicular");
     assert!(today["prediction"]["date"].is_string());
     assert_eq!(today["signs"], serde_json::json!([]));
+    // Today's next period is the forecast's first one, whatever "today".
+    for day in ["2026-11-10", "2026-12-02", "2026-12-20"] {
+        let today = app
+            .json(Method::GET, &format!("/api/today?today={day}"), None)
+            .await;
+        let forecast = app
+            .json(Method::GET, &format!("/api/forecast?today={day}"), None)
+            .await;
+        let next = forecast["predictions"][0]["date"].as_str().expect("date");
+        assert_eq!(today["phase"]["next-period-date"], next, "{day}");
+        let until = (chrono::NaiveDate::parse_from_str(next, "%Y-%m-%d").unwrap()
+            - chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap())
+        .num_days();
+        assert_eq!(today["phase"]["days-until-next"], until, "{day}");
+        assert_eq!(today["phase"]["is-late"], until < 0, "{day}");
+    }
     app.json(
         Method::POST,
         "/api/cycles",

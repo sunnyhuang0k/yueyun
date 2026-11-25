@@ -84,6 +84,19 @@ pub fn calculate(cycles: &[Cycle], today: NaiveDate) -> Option<CurrentPhase> {
     })
 }
 
+impl CurrentPhase {
+    /// Take the next period from the yearly forecast's first prediction
+    /// (decision 2026-11-25 in `doc/admin.md`: Today and the calendar must
+    /// agree; the desktop app's Today used the plain average).  The phase,
+    /// cycle day and bar stay those of the desktop calculation.
+    pub fn with_next_period(mut self, next: NaiveDate, today: NaiveDate) -> Self {
+        self.next_period_date = next;
+        self.days_until_next = (next - today).num_days();
+        self.is_late = today > next;
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -524,10 +524,17 @@ async fn get_today(
 ) -> ApiResult<Json<TodayResponse>> {
     let today = today(query)?;
     let records = state.app.store.records();
+    // One next period for the whole app: the forecast's (see `with_next_period`).
+    let first = crate::forecast::predict_year(&records.cycles, today)
+        .and_then(|predictions| predictions.into_iter().next());
+    let phase = crate::phase::calculate(&records.cycles, today).map(|phase| match &first {
+        Some(first) => phase.with_next_period(first.date, today),
+        None => phase,
+    });
     Ok(Json(TodayResponse {
         stats: crate::stats::calculate(&records.cycles),
         prediction: crate::forecast::predict_next(&records.cycles),
-        phase: crate::phase::calculate(&records.cycles, today),
+        phase,
         stage: crate::stage::judge(&records.cycles, today),
         signs: crate::signs::find(&records.cycles),
     }))
