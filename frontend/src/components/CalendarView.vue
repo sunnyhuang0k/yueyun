@@ -1,19 +1,18 @@
 <script setup lang="ts">
 // Calendar: the past (the records) and the future (the forecast) on one
 // screen, either as a month of days — tap a day to see what it is and
-// record a period's start or end on it — or as lists: the records (what
-// a doctor wants to see) and the predictions.  Editing and deleting
-// records, from the month or from the list, go through here.
+// record a period's start or end on it — or as the list of the records
+// (what a doctor wants to see).  Editing and deleting records, from the
+// month or from the list, go through here.
 import { computed, ref } from 'vue';
 import { addMonths, inMonth, monthOf, type CalendarData, type Month } from '../calendar';
 import { errorText, t, type MessageKey } from '../i18n';
-import { calendarMode, listKind, type CalendarMode, type ListKind } from '../prefs';
+import { calendarMode, type CalendarMode } from '../prefs';
 import { useStore } from '../state';
 import type { Cycle, NewCycle } from '../types';
 import ConfirmDialog from './ConfirmDialog.vue';
 import CycleSheet from './CycleSheet.vue';
 import DayPanel from './DayPanel.vue';
-import ForecastList from './ForecastList.vue';
 import LoadState from './LoadState.vue';
 import MonthCalendar from './MonthCalendar.vue';
 import MonthPicker from './MonthPicker.vue';
@@ -25,10 +24,6 @@ const data = store.data;
 const MODES: readonly { id: CalendarMode; label: MessageKey }[] = [
   { id: 'month', label: 'viewMonth' },
   { id: 'list', label: 'viewList' },
-];
-const LISTS: readonly { id: ListKind; label: MessageKey }[] = [
-  { id: 'records', label: 'listRecords' },
-  { id: 'predictions', label: 'listPredictions' },
 ];
 
 const cycles = computed<Cycle[]>(() => data.records.value?.cycles ?? []);
@@ -159,23 +154,7 @@ const retry = () => void store.load();
       <p v-if="hasPredictions" class="note" data-test="calendar-note">{{ t('forecastNote') }}</p>
     </LoadState>
 
-    <template v-else>
-      <div class="segmented segmented-quiet lists" role="group" :aria-label="t('listSwitch')" data-test="list-switch">
-        <button
-          v-for="l in LISTS"
-          :key="l.id"
-          type="button"
-          class="seg-btn"
-          :aria-pressed="listKind === l.id"
-          :data-list="l.id"
-          @click="listKind = l.id"
-        >
-          {{ t(l.label) }}
-        </button>
-      </div>
-      <RecordList v-if="listKind === 'records'" @edit="openEdit" @delete="askDelete" />
-      <ForecastList v-else />
-    </template>
+    <RecordList v-else @edit="openEdit" @delete="askDelete" />
 
     <MonthPicker v-if="picking" :month="shown" :today="data.today" @pick="pick" @close="picking = false" />
 
@@ -205,6 +184,4 @@ const retry = () => void store.load();
 }
 
 .note { margin: var(--s-4) var(--s-2) 0; color: var(--muted); font-size: var(--fs-xs); text-align: center; }
-
-.lists { margin: 0 0 var(--s-4) var(--s-1); }
 </style>

@@ -6,7 +6,7 @@
 import { ref } from 'vue';
 import { ApiError } from './api';
 import { formatDay } from './dates';
-import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Refusal, Trend } from './types';
+import type { Confidence, Lang, Localized, LocalizedList, PhaseId, Refusal } from './types';
 
 export const LANGS: readonly Lang[] = ['zh', 'en', 'fr'];
 
@@ -123,30 +123,17 @@ const MESSAGES = {
     anotherDevice: '另一台设备',
     versionMadeBy: '{device}，{when}',
 
-    notEnoughTitle: '数据不足',
-    notEnoughText: '需要至少3条经期记录才能进行经期预测，请先添加更多记录',
     periodAboutDays: '经期约 {days}',
     confidenceHigh: '比较准',
     confidenceMedium: '大致',
     confidenceLow: '仅供参考',
-    range: '可能范围：{from} – {to}',
-    showMorePredictions: '显示更多预测（还有 {n} 个）',
-    showFewerPredictions: '收起',
-    legendPredicted: '预计开始',
     legendRange: '可能范围',
-    legendTicks: '每格 {n} 天',
-    trendLine: '当前周期趋势：{trend}',
-    trendLengthening: '周期在逐渐延长',
-    trendShortening: '周期在逐渐缩短',
-    trendStable: '周期基本稳定',
     forecastNote: '月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。',
 
     viewSwitch: '显示方式',
     viewMonth: '日历',
     viewList: '列表',
-    listSwitch: '列表内容',
     listRecords: '记录',
-    listPredictions: '预测',
     prevMonth: '上个月',
     nextMonth: '下个月',
     pickMonth: '选择月份',
@@ -356,30 +343,17 @@ const MESSAGES = {
     anotherDevice: 'another device',
     versionMadeBy: '{device}, {when}',
 
-    notEnoughTitle: 'Not enough data',
-    notEnoughText: 'A forecast needs at least 3 period records. Add more records first',
     periodAboutDays: 'Period about {days}',
     confidenceHigh: 'Fairly sure',
     confidenceMedium: 'Approximate',
     confidenceLow: 'Rough guess',
-    range: 'Possible range: {from} – {to}',
-    showMorePredictions: 'Show {n} more predictions',
-    showFewerPredictions: 'Show fewer',
-    legendPredicted: 'Predicted start',
     legendRange: 'Possible range',
-    legendTicks: 'Each tick = {n} days',
-    trendLine: 'Cycle trend: {trend}',
-    trendLengthening: 'cycles are gradually getting longer',
-    trendShortening: 'cycles are gradually getting shorter',
-    trendStable: 'cycles are mostly stable',
     forecastNote: 'Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.',
 
     viewSwitch: 'View',
     viewMonth: 'Calendar',
     viewList: 'List',
-    listSwitch: 'List content',
     listRecords: 'Records',
-    listPredictions: 'Forecast',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
     pickMonth: 'Choose a month',
@@ -589,30 +563,17 @@ const MESSAGES = {
     anotherDevice: 'un autre appareil',
     versionMadeBy: '{device}, {when}',
 
-    notEnoughTitle: 'Pas assez de données',
-    notEnoughText: 'Il faut au moins 3 relevés de règles pour une prévision. Ajoutez d’abord d’autres relevés',
     periodAboutDays: 'Règles d’environ {days}',
     confidenceHigh: 'Assez fiable',
     confidenceMedium: 'Approximatif',
     confidenceLow: 'Simple estimation',
-    range: 'Fourchette possible : {from} – {to}',
-    showMorePredictions: 'Afficher {n} prévisions de plus',
-    showFewerPredictions: 'Afficher moins',
-    legendPredicted: 'Début prévu',
     legendRange: 'Fourchette possible',
-    legendTicks: 'Chaque graduation = {n} jours',
-    trendLine: 'Tendance du cycle : {trend}',
-    trendLengthening: 'les cycles s’allongent peu à peu',
-    trendShortening: 'les cycles raccourcissent peu à peu',
-    trendStable: 'les cycles sont plutôt stables',
     forecastNote: 'La durée du cycle et la durée des règles peuvent varier avec le stress, la maladie, l’âge et bien d’autres facteurs : la prévision est donnée à titre indicatif.',
 
     viewSwitch: 'Affichage',
     viewMonth: 'Calendrier',
     viewList: 'Liste',
-    listSwitch: 'Contenu de la liste',
     listRecords: 'Relevés',
-    listPredictions: 'Prévisions',
     prevMonth: 'Mois précédent',
     nextMonth: 'Mois suivant',
     pickMonth: 'Choisir un mois',
@@ -806,13 +767,6 @@ const CONFIDENCE_KEYS: Record<Confidence, MessageKey> = {
   low: 'confidenceLow',
 };
 export const confidenceName = (c: Confidence): string => t(CONFIDENCE_KEYS[c]);
-
-const TREND_KEYS: Record<Trend, MessageKey> = {
-  lengthening: 'trendLengthening',
-  shortening: 'trendShortening',
-  stable: 'trendStable',
-};
-export const trendName = (trend: Trend): string => t(TREND_KEYS[trend]);
 
 const REFUSAL_KEYS: Record<Refusal, MessageKey> = {
   expired: 'refusalExpired',

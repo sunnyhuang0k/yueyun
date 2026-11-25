@@ -45,7 +45,6 @@ TEXT = {
     "zh": {
         "todayEmpty": "还没有周期记录",
         "recordsEmpty": "还没有记录 — 在「日历」上点经期的第一天，选「经期开始」",
-        "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先添加更多记录",
         "ongoing": "进行中",
         "ongoingMeta": "等待经期结束",
         "period": "经期 {days}",
@@ -61,15 +60,7 @@ TEXT = {
         "hint": "经期进行中 — 结束时到「日历」点经期的最后一天，选「经期结束」。",
         "cycleDay": "周期第 {n} 天",
         "legend": ["经期", "卵泡期", "排卵", "黄体期"],
-        "about": "经期约 {days}",
-        "confidence": {"high": "比较准", "medium": "大致", "low": "仅供参考"},
-        "range": "可能范围：{a} – {b}",
-        "showMore": "显示更多预测（还有 {n} 个）",
-        "showFewer": "收起",
-        "chartLegend": ["预计开始", "可能范围", "每格 7 天"],
-        "trend": "当前周期趋势：{t}",
         "forecastNote": "月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。",
-        "trends": {"lengthening": "周期在逐渐延长", "shortening": "周期在逐渐缩短", "stable": "周期基本稳定"},
         "importConfirm": "导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。",
         "imported": "已导入 {n} 条记录",
         "exported": "已导出 {name}",
@@ -97,7 +88,6 @@ TEXT = {
     "en": {
         "todayEmpty": "No cycle records yet",
         "recordsEmpty": "No records yet — in the Calendar, tap the first day of a period and choose “Period started”",
-        "forecastEmpty": "A forecast needs at least 3 period records. Add more records first",
         "ongoing": "ongoing",
         "ongoingMeta": "Waiting for the period to end",
         "period": "Period {days}",
@@ -113,19 +103,7 @@ TEXT = {
         "hint": "Period in progress — when it ends, tap its last day in the Calendar and choose “Period ended”.",
         "cycleDay": "Cycle day {n}",
         "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
-        "about": "Period about {days}",
-        "confidence": {"high": "Fairly sure", "medium": "Approximate", "low": "Rough guess"},
-        "range": "Possible range: {a} – {b}",
-        "showMore": "Show {n} more predictions",
-        "showFewer": "Show fewer",
-        "chartLegend": ["Predicted start", "Possible range", "Each tick = 7 days"],
-        "trend": "Cycle trend: {t}",
         "forecastNote": "Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.",
-        "trends": {
-            "lengthening": "cycles are gradually getting longer",
-            "shortening": "cycles are gradually getting shorter",
-            "stable": "cycles are mostly stable",
-        },
         "importConfirm": "Importing “{name}” replaces all {n} current records with the records in the file. This cannot be undone.",
         "imported": "{n} records imported",
         "exported": "Exported {name}",
@@ -317,12 +295,12 @@ def text_of(page: Page, selector: str) -> str:
     return norm(page.locator(selector).first.text_content())
 
 
-def show_list(page: Page, kind: str) -> None:
-    """The Calendar screen's list of `kind` (records, predictions)."""
+def show_list(page: Page) -> None:
+    """The Calendar screen's list: the records only."""
     tab(page, "calendar")
     page.click('[data-view="list"]')
-    page.click(f'[data-list="{kind}"]')
-    expect(page.locator(f'[data-list="{kind}"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-test="list-switch"], [data-test="prediction"], [data-test="forecast-note"]')).to_have_count(0)
 
 
 def show_month(page: Page) -> None:
@@ -529,7 +507,7 @@ def check_records(page: Page, server: Server, today: str, lang: str) -> list:
     tx = TEXT[lang]
     records = server.get("api/records")["cycles"]
     stats = server.get(f"api/today?today={today}")["stats"]
-    show_list(page, "records")
+    show_list(page)
     rows = page.locator('[data-test="record"]')
     if not records:
         expect(page.locator('[data-test="records-empty"]')).to_contain_text(tx["recordsEmpty"])
@@ -576,69 +554,6 @@ def record_action(page: Page, record_id: int, action: str) -> None:
     expect(page.locator('[data-test="record-menu"]')).to_have_count(0)
 
 
-def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
-    tx = TEXT[lang]
-    forecast = server.get(f"api/forecast?today={today}")
-    show_list(page, "predictions")
-    # The trend: one line above the list (with statistics), no notes card.
-    expect(page.locator('[data-test="notes"]')).to_have_count(0)
-    trend = page.locator('[data-test="trend"]')
-    if forecast["stats"] is None:
-        expect(trend).to_have_count(0)
-    else:
-        expect(trend).to_have_count(1)
-        equal(text_of(page, '[data-test="trend"]'), tx["trend"].format(t=tx["trends"][forecast["stats"]["trend"]]), "trend")
-    predictions = forecast["predictions"]
-    if predictions is None:
-        expect(page.locator('[data-test="forecast-empty"]')).to_contain_text(tx["forecastEmpty"])
-        expect(page.locator('[data-test="forecast-note"]')).to_have_count(0)
-        return forecast
-    equal(text_of(page, '[data-test="forecast-note"]'), tx["forecastNote"], "forecast note")
-    items = page.locator('[data-test="prediction"]')
-    # How to read the charts: once, above the list.
-    equal([norm(t) for t in page.locator('[data-test="chart-legend"] li').all_text_contents()], tx["chartLegend"], "chart legend")
-    # The next three; the rest behind the button.
-    more = page.locator('[data-test="more-predictions"]')
-    if len(predictions) > 3:
-        expect(items).to_have_count(3)
-        expect(more).to_have_attribute("aria-expanded", "false")
-        equal(norm(more.text_content()), tx["showMore"].format(n=len(predictions) - 3), "show more")
-        more.click()
-        expect(more).to_have_attribute("aria-expanded", "true")
-        equal(norm(more.text_content()), tx["showFewer"], "show fewer")
-    else:
-        expect(more).to_have_count(0)
-    expect(items).to_have_count(len(predictions))
-    # One time scale for every chart: the predicted day in the middle, the
-    # band as many days wide as the range, the axis as wide as the widest
-    # range plus three days on each side.
-    half = max(max((day(p["date"]) - day(p["range-min"])).days, (day(p["range-max"]) - day(p["date"])).days)
-               for p in predictions) + 3
-    for i, p in enumerate(predictions):
-        chart = items.nth(i).locator('[data-test="prediction-chart"]').bounding_box()
-        band = items.nth(i).locator('[data-test="prediction-band"]').bounding_box()
-        dot = items.nth(i).locator('[data-test="prediction-dot"]').bounding_box()
-        assert chart and band and dot
-        per_day = chart["width"] / (2 * half + 1)
-        days = (day(p["range-max"]) - day(p["range-min"])).days + 1
-        check(abs(band["width"] - days * per_day) < 1.5, f"#{i} band: {band['width']} != {days * per_day}")
-        start = chart["x"] + (half + 0.5 + (day(p["range-min"]) - day(p["date"])).days - 0.5) * per_day
-        check(abs(band["x"] - start) < 1.5, f"#{i} band start")
-        check(abs(dot["x"] + dot["width"] / 2 - (chart["x"] + chart["width"] / 2)) < 1.5, f"#{i} dot in the middle")
-    for i, p in enumerate(predictions):
-        item = items.nth(i)
-        get = lambda name: norm(item.locator(f'[data-test="{name}"]').text_content())  # noqa: E731
-        equal(norm(item.locator(".item-number").text_content()), str(p["cycle-number"]), f"#{i} number")
-        equal(get("prediction-date"), span(p["date"], p["end-date"], lang, today), f"#{i} days")
-        equal(get("prediction-period"), tx["about"].format(days=tx["days"](p["predicted-duration"])), f"#{i} period")
-        equal(get("prediction-confidence"), tx["confidence"][p["confidence"]], f"#{i} confidence")
-        equal(get("prediction-cycle"), tx["cycle"].format(days=tx["days"](p["predicted-cycle-length"])), f"#{i} cycle")
-        equal(get("prediction-range"),
-              tx["range"].format(a=near(p["range-min"], lang, p["date"]), b=near(p["range-max"], lang, p["date"])),
-              f"#{i} range")
-    return forecast
-
-
 def shot(page: Page, path: Path) -> None:
     """Whole page as the phone shows it: the viewport is stretched to the
     page height so the fixed tab bar lands at the bottom, not mid-page."""
@@ -656,8 +571,7 @@ TYPE = """el => { const s = getComputedStyle(el); return [s.fontFamily, s.fontSi
 
 def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | None = None) -> None:
     titles, dates = {}, {}
-    for name, run in (("today", check_today), ("calendar", check_calendar), ("records", check_records),
-                      ("forecast", check_forecast)):
+    for name, run in (("today", check_today), ("calendar", check_calendar), ("records", check_records)):
         run(page, server, today, lang)
         titles[name] = page.locator(".screen-head .screen-title").first.evaluate(TYPE)
         strong = page.locator(".date-strong")
@@ -669,10 +583,7 @@ def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | N
     equal(len({tuple(v) for v in titles.values()}), 1, f"screen titles alike: {titles}")
     check(len({tuple(v) for v in dates.values()}) <= 1, f"emphasised dates alike: {dates}")
     if server.get("api/records")["cycles"]:
-        seen = ["records", "today"]
-        if server.get(f"api/forecast?today={today}")["predictions"] is not None:
-            seen.append("forecast")
-        equal(sorted(dates), sorted(seen), "screens with an emphasised date")
+        equal(sorted(dates), ["records", "today"], "screens with an emphasised date")
 
 
 # --- Scenario -------------------------------------------------------------------
@@ -733,7 +644,7 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
 
                 # 2. Import the synthetic desktop file through the interface (in Settings).
-                show_list(page, "records")
+                show_list(page)
                 expect(page.locator('[data-test="data"]')).to_have_count(0)  # not on the records list
                 open_settings(page)
                 expect(page.locator('[data-test="data"]')).to_be_visible()
@@ -760,7 +671,7 @@ def run(shots: Path, headed: bool) -> None:
                       f" the forecast's first {first['date']}")
 
                 # 4. Language switch, persisted across a reload with the last tab
-                #    and the last list (Settings being open is not remembered).
+                #    and the list view (Settings being open is not remembered).
                 set_lang(page, "en", "today")
                 expect(page).to_have_title("Yueyun")
                 check_all(page, server, today, "en", shots)
@@ -769,7 +680,7 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-test="settings"]')).to_have_count(0)
                 expect(page.locator('[data-tab="calendar"]')).to_have_attribute("aria-current", "page")
                 expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
-                expect(page.locator('[data-list="predictions"]')).to_have_attribute("aria-pressed", "true")
+                expect(page.locator('[data-test="record"]').first).to_be_visible()
                 expect(page).to_have_title("Yueyun")
                 equal(page.evaluate("document.documentElement.lang"), "en", "html lang")
                 open_settings(page)
@@ -785,10 +696,10 @@ def run(shots: Path, headed: bool) -> None:
                 fr_phase = server.get(f"api/today?today={today}")["phase"]["phase"]
                 equal(text_of(page, '[data-test="phase-name"]'), server.get("api/phases")[fr_phase]["name"]["fr"], "fr phase name")
                 shot(page, shots / "today-fr.png")
-                show_list(page, "predictions")
-                expect(page.locator('[data-test="forecast-note"]')).to_contain_text("à titre indicatif")
-                shot(page, shots / "forecast-fr.png")
+                show_list(page)
+                shot(page, shots / "records-fr.png")
                 show_month(page)
+                expect(page.locator('[data-test="calendar-note"]')).to_contain_text("à titre indicatif")
                 equal(text_of(page, '[data-test="month-name"]'),
                       f"{['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][today_date.month - 1]} {today_date.year}",
                       "fr month")
@@ -802,7 +713,7 @@ def run(shots: Path, headed: bool) -> None:
                 # 5. Back-fill an old period on the calendar: its first day,
                 #    经期开始, then its last day, 经期结束 (only the two actions:
                 #    no add button on the month nor on the list).
-                show_list(page, "records")
+                show_list(page)
                 expect(page.locator('[data-test="add"]')).to_have_count(0)
                 show_month(page)
                 expect(page.locator('[data-test="calendar-add"]')).to_have_count(0)
@@ -929,12 +840,11 @@ def run(shots: Path, headed: bool) -> None:
                 equal((records[0]["end"], records[0]["length"]), (yesterday, 2), "edited record")
                 check_calendar(page, server, today, "zh")
                 check_today(page, server, today, "zh")
-                check_forecast(page, server, today, "zh")
 
                 # 9. The list's "more" menu closes on Escape (focus back on its
                 #    button) and on a tap outside; then delete from the calendar
                 #    through the in-app dialog (cancel first, then confirm).
-                show_list(page, "records")
+                show_list(page)
                 row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
                 menu = page.locator('[data-test="record-menu"]')
                 row.locator('[data-test="more"]').click()
@@ -1008,8 +918,7 @@ def run(shots: Path, headed: bool) -> None:
                         check(height >= 43.9, f"touch target too small: {norm(target.text_content())!r} {height}")
                     equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
 
-                check_targets()  # the predictions list
-                show_list(page, "records")
+                show_list(page)
                 check_targets()
                 show_month(page)
                 check_targets()

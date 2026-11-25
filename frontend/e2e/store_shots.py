@@ -5,8 +5,7 @@ Starts the RELEASE binary (``npm run build`` then ``cargo build
 --release`` first) with a temporary data directory holding SYNTHETIC
 records (never the user's), then takes phone screenshots, 1080 x 1920
 (9:16), in Chinese, English and French: Today, the Calendar's month,
-the month with a predicted day chosen, the list of records, the list of
-predictions.
+the month with a predicted day chosen, the list of records.
 
     python3 frontend/e2e/store_shots.py [--out DIR]
 
@@ -86,13 +85,9 @@ def capture(page: Page, out: Path, lang: str, predicted: str) -> None:
     page.wait_for_timeout(500)
     page.screenshot(path=str(out / f"{lang}-3-predicted-day.png"))
 
-    show_list(page, "records")
+    show_list(page)
     settle(page)
     page.screenshot(path=str(out / f"{lang}-4-records.png"))
-
-    show_list(page, "predictions")
-    settle(page)
-    page.screenshot(path=str(out / f"{lang}-5-forecast.png"))
 
 
 def main() -> int:
