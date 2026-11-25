@@ -19,8 +19,7 @@ const MESSAGES = {
     language: '语言',
     screens: '页面',
     tabToday: '今日',
-    tabRecords: '记录',
-    tabForecast: '预测',
+    tabCalendar: '日历',
     loading: '加载中…',
     retry: '重试',
     dismiss: '关闭提示',
@@ -40,7 +39,9 @@ const MESSAGES = {
     daysLate: '月经已推迟',
     nextPeriod: '预计开始',
     nextPeriodWas: '原定开始',
-    ongoingHint: '经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。',
+    nextPeriodExpected: '预计',
+    aboutDays: '约 {days}',
+    ongoingHint: '经期进行中 — 结束时到「日历」点那一天，选「在这天结束」。',
     progressTitle: '周期阶段进度',
     barMenstruation: '经期',
     barFollicular: '卵泡期',
@@ -72,7 +73,6 @@ const MESSAGES = {
     precautions: '注意事项',
     relief: '缓解方法',
 
-    recordsTitle: '月经记录',
     noRecords: '还没有记录，点「添加记录」开始',
     ongoing: '进行中',
     recordOngoingMeta: '等待经期结束',
@@ -91,7 +91,7 @@ const MESSAGES = {
     optional: '可选',
     clearEnd: '清空',
     endFilledHint: '已填。如果经期还在进行，可清空此项先保存，结束后再来修改。',
-    endEmptyHint: '进行中 · 经期结束时在「记录」列表点「补填结束日期」。',
+    endEmptyHint: '进行中 · 经期结束时在「日历」上点那一天，选「在这天结束」。',
     saveNew: '保存记录',
     saveEdit: '保存修改',
     saving: '保存中…',
@@ -125,10 +125,9 @@ const MESSAGES = {
     anotherDevice: '另一台设备',
     versionMadeBy: '{device}，{when}',
 
-    forecastTitle: '经期预测',
     notEnoughTitle: '数据不足',
-    notEnoughText: '需要至少3条经期记录才能进行经期预测，请先在“记录”页添加更多数据',
-    periodAbout: '经期约 {days}，至 {date}',
+    notEnoughText: '需要至少3条经期记录才能进行经期预测，请先添加更多记录',
+    periodAboutDays: '经期约 {days}',
     confidenceHigh: '比较准',
     confidenceMedium: '大致',
     confidenceLow: '仅供参考',
@@ -143,6 +142,32 @@ const MESSAGES = {
     trendShortening: '周期在逐渐缩短',
     trendStable: '周期基本稳定',
     forecastNote: '月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。',
+
+    viewSwitch: '显示方式',
+    viewMonth: '日历',
+    viewList: '列表',
+    listSwitch: '列表内容',
+    listRecords: '记录',
+    listPredictions: '预测',
+    prevMonth: '上个月',
+    nextMonth: '下个月',
+    pickMonth: '选择月份',
+    prevYear: '上一年',
+    nextYear: '下一年',
+    goToday: '今天',
+    legendPeriod: '实际经期',
+    legendPredictedPeriod: '预计经期',
+    periodDayN: '经期第 {n} 天',
+    predictedDayN: '预计经期第 {n} 天',
+    possibleDay: '可能是经期',
+    recordedPeriod: '经期：{range}',
+    predictedPeriod: '预计经期：{range}',
+    possibleDays: '可能的经期日子：{range}',
+    possibleHint: '只是估计：经期可能提前或推后，落在这个范围里的哪几天都有可能。',
+    confidenceLevel: '可信度：{level}',
+    startHere: '从这天开始一次经期',
+    endHere: '在这天结束',
+    endPreview: '将记为 {range}，经期 {days}',
 
     settings: '设置',
     settingsSubtitle: '本机、配对设备与同步',
@@ -227,8 +252,7 @@ const MESSAGES = {
     language: 'Language',
     screens: 'Screens',
     tabToday: 'Today',
-    tabRecords: 'Records',
-    tabForecast: 'Forecast',
+    tabCalendar: 'Calendar',
     loading: 'Loading…',
     retry: 'Retry',
     dismiss: 'Dismiss',
@@ -248,7 +272,9 @@ const MESSAGES = {
     daysLate: 'Period late by',
     nextPeriod: 'Expected on',
     nextPeriodWas: 'Was due on',
-    ongoingHint: 'Period in progress — when it ends, open the Records tab and tap “Add end date”.',
+    nextPeriodExpected: 'Expected',
+    aboutDays: 'about {days}',
+    ongoingHint: 'Period in progress — when it ends, tap that day in the Calendar and choose “End on this day”.',
     progressTitle: 'Cycle phase progress',
     barMenstruation: 'Period',
     barFollicular: 'Follicular',
@@ -280,7 +306,6 @@ const MESSAGES = {
     precautions: 'Precautions',
     relief: 'Relief',
 
-    recordsTitle: 'Period records',
     noRecords: 'No records yet — tap “Add record” to start',
     ongoing: 'ongoing',
     recordOngoingMeta: 'Waiting for the period to end',
@@ -299,7 +324,7 @@ const MESSAGES = {
     optional: 'optional',
     clearEnd: 'Clear',
     endFilledHint: 'Filled in. If the period is still going on, clear this field and save; edit it again once it ends.',
-    endEmptyHint: 'Ongoing · when the period ends, tap “Add end date” in the Records list.',
+    endEmptyHint: 'Ongoing · when the period ends, tap that day in the Calendar and choose “End on this day”.',
     saveNew: 'Save record',
     saveEdit: 'Save changes',
     saving: 'Saving…',
@@ -333,10 +358,9 @@ const MESSAGES = {
     anotherDevice: 'another device',
     versionMadeBy: '{device}, {when}',
 
-    forecastTitle: 'Period forecast',
     notEnoughTitle: 'Not enough data',
-    notEnoughText: 'A forecast needs at least 3 period records. Add more on the Records screen first',
-    periodAbout: 'Period about {days}, until {date}',
+    notEnoughText: 'A forecast needs at least 3 period records. Add more records first',
+    periodAboutDays: 'Period about {days}',
     confidenceHigh: 'Fairly sure',
     confidenceMedium: 'Approximate',
     confidenceLow: 'Rough guess',
@@ -351,6 +375,32 @@ const MESSAGES = {
     trendShortening: 'cycles are gradually getting shorter',
     trendStable: 'cycles are mostly stable',
     forecastNote: 'Cycle length and period length can change with stress, illness, age and more: the forecast is for information only.',
+
+    viewSwitch: 'View',
+    viewMonth: 'Calendar',
+    viewList: 'List',
+    listSwitch: 'List content',
+    listRecords: 'Records',
+    listPredictions: 'Forecast',
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
+    pickMonth: 'Choose a month',
+    prevYear: 'Previous year',
+    nextYear: 'Next year',
+    goToday: 'Today',
+    legendPeriod: 'Period',
+    legendPredictedPeriod: 'Predicted period',
+    periodDayN: 'Period day {n}',
+    predictedDayN: 'Estimated period day {n}',
+    possibleDay: 'Possibly a period day',
+    recordedPeriod: 'Period: {range}',
+    predictedPeriod: 'Estimated period: {range}',
+    possibleDays: 'Possible period days: {range}',
+    possibleHint: 'Only an estimate: the period may come earlier or later, on any days of this range.',
+    confidenceLevel: 'Confidence: {level}',
+    startHere: 'Start a period on this day',
+    endHere: 'End on this day',
+    endPreview: 'Will be saved as {range}, period {days}',
 
     settings: 'Settings',
     settingsSubtitle: 'This device, paired devices and sync',
@@ -435,8 +485,7 @@ const MESSAGES = {
     language: 'Langue',
     screens: 'Écrans',
     tabToday: 'Aujourd’hui',
-    tabRecords: 'Relevés',
-    tabForecast: 'Prévisions',
+    tabCalendar: 'Calendrier',
     loading: 'Chargement…',
     retry: 'Réessayer',
     dismiss: 'Fermer le message',
@@ -456,7 +505,9 @@ const MESSAGES = {
     daysLate: 'Règles en retard de',
     nextPeriod: 'Prévues le',
     nextPeriodWas: 'Attendues le',
-    ongoingHint: 'Règles en cours — quand elles seront finies, ouvrez l’onglet Relevés et touchez « Ajouter la fin ».',
+    nextPeriodExpected: 'Prévues',
+    aboutDays: 'environ {days}',
+    ongoingHint: 'Règles en cours — quand elles seront finies, touchez ce jour dans le Calendrier et choisissez « Fin des règles ce jour-là ».',
     progressTitle: 'Progression des phases du cycle',
     barMenstruation: 'Règles',
     barFollicular: 'Folliculaire',
@@ -488,7 +539,6 @@ const MESSAGES = {
     precautions: 'Précautions',
     relief: 'Soulagement',
 
-    recordsTitle: 'Relevés des règles',
     noRecords: 'Aucun relevé — touchez « Ajouter » pour commencer',
     ongoing: 'en cours',
     recordOngoingMeta: 'En attente de la fin des règles',
@@ -507,7 +557,7 @@ const MESSAGES = {
     optional: 'facultatif',
     clearEnd: 'Effacer',
     endFilledHint: 'Date indiquée. Si les règles ne sont pas finies, effacez ce champ et enregistrez ; revenez la saisir à la fin.',
-    endEmptyHint: 'En cours · quand les règles seront finies, touchez « Ajouter la fin » dans la liste des relevés.',
+    endEmptyHint: 'En cours · quand les règles seront finies, touchez ce jour dans le Calendrier et choisissez « Fin des règles ce jour-là ».',
     saveNew: 'Enregistrer',
     saveEdit: 'Enregistrer les modifications',
     saving: 'Enregistrement…',
@@ -541,10 +591,9 @@ const MESSAGES = {
     anotherDevice: 'un autre appareil',
     versionMadeBy: '{device}, {when}',
 
-    forecastTitle: 'Prévisions des règles',
     notEnoughTitle: 'Pas assez de données',
-    notEnoughText: 'Il faut au moins 3 relevés de règles pour une prévision. Ajoutez-en d’abord dans l’écran Relevés',
-    periodAbout: 'Règles d’environ {days}, jusqu’au {date}',
+    notEnoughText: 'Il faut au moins 3 relevés de règles pour une prévision. Ajoutez d’abord d’autres relevés',
+    periodAboutDays: 'Règles d’environ {days}',
     confidenceHigh: 'Assez fiable',
     confidenceMedium: 'Approximatif',
     confidenceLow: 'Simple estimation',
@@ -559,6 +608,32 @@ const MESSAGES = {
     trendShortening: 'les cycles raccourcissent peu à peu',
     trendStable: 'les cycles sont plutôt stables',
     forecastNote: 'La durée du cycle et la durée des règles peuvent varier avec le stress, la maladie, l’âge et bien d’autres facteurs : la prévision est donnée à titre indicatif.',
+
+    viewSwitch: 'Affichage',
+    viewMonth: 'Calendrier',
+    viewList: 'Liste',
+    listSwitch: 'Contenu de la liste',
+    listRecords: 'Relevés',
+    listPredictions: 'Prévisions',
+    prevMonth: 'Mois précédent',
+    nextMonth: 'Mois suivant',
+    pickMonth: 'Choisir un mois',
+    prevYear: 'Année précédente',
+    nextYear: 'Année suivante',
+    goToday: 'Aujourd’hui',
+    legendPeriod: 'Règles',
+    legendPredictedPeriod: 'Règles prévues',
+    periodDayN: 'Jour {n} des règles',
+    predictedDayN: 'Jour {n} des règles prévues',
+    possibleDay: 'Peut-être un jour de règles',
+    recordedPeriod: 'Règles : {range}',
+    predictedPeriod: 'Règles prévues : {range}',
+    possibleDays: 'Jours de règles possibles : {range}',
+    possibleHint: 'Simple estimation : les règles peuvent arriver plus tôt ou plus tard, n’importe quels jours de cette fourchette.',
+    confidenceLevel: 'Fiabilité : {level}',
+    startHere: 'Début des règles ce jour-là',
+    endHere: 'Fin des règles ce jour-là',
+    endPreview: 'Sera enregistré : {range}, règles de {days}',
 
     settings: 'Réglages',
     settingsSubtitle: 'Cet appareil, appareils associés et synchronisation',
@@ -680,9 +755,11 @@ export function setLang(value: Lang): void {
 
 /** Interface text; `{name}` placeholders are filled from `params`. */
 export function t(key: MessageKey, params: Record<string, string | number> = {}): string {
-  return MESSAGES[lang.value][key].replace(/\{(\w+)\}/g, (whole, name: string) =>
-    name in params ? String(params[name]) : whole,
-  );
+  return fill(MESSAGES[lang.value][key], params);
+}
+
+function fill(text: string, params: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
 
 /** "5 天" / "5 days", "1 day". */
@@ -692,9 +769,16 @@ export const daysText = (n: number): string => t(n === 1 ? 'oneDay' : 'nDays', {
  * A text cut around one of its placeholders, to set the value apart:
  * `textAround('cycleDayN', 'n')` gives ["周期第 ", " 天"].
  */
-export function textAround(key: MessageKey, name: string): [string, string] {
+export function textAround(key: MessageKey, name: string, params: Record<string, string | number> = {}): [string, string] {
   const [before, after = ''] = MESSAGES[lang.value][key].split(`{${name}}`);
-  return [before, after];
+  return [fill(before, params), fill(after, params)];
+}
+
+/** A text cut around two of its placeholders: `textBetween('dayRange', 'from', 'to')` gives ["", " – ", ""]. */
+export function textBetween(key: MessageKey, first: string, second: string): [string, string, string] {
+  const [before, rest = ''] = MESSAGES[lang.value][key].split(`{${first}}`);
+  const [between, after = ''] = rest.split(`{${second}}`);
+  return [before, between, after];
 }
 
 /** The words around a number of days: ["", " 天"], ["", " days"]. */

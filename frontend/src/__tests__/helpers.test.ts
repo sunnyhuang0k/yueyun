@@ -4,7 +4,7 @@ process.env.TZ = 'Europe/Paris';
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, formatDay, formatDayNear, isValidDay, localDate, todayLocal } from '../dates';
 import { dispositionFilename } from '../download';
-import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, t, textAround } from '../i18n';
+import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, t, textAround, textBetween } from '../i18n';
 
 describe('i18n', () => {
   const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -56,6 +56,9 @@ describe('i18n', () => {
     setLang('fr');
     expect(textAround('cycleDayN', 'n')).toEqual(['Jour ', ' du cycle']);
     setLang('zh');
+    // The other values filled in; a span of days cut between its two dates.
+    expect(textAround('endPreview', 'range', { days: '3 天' })).toEqual(['将记为 ', '，经期 3 天']);
+    expect(textBetween('dayRange', 'from', 'to')).toEqual(['', ' – ', '']);
   });
 
   it('starts in the chosen language, else the phone’s, else English', () => {

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showKnowledge } from '../prefs';
+import { calendarMode, listKind, showKnowledge, type ListKind } from '../prefs';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import App from '../App.vue';
-import { todayLocal } from '../dates';
+import { addDays, todayLocal } from '../dates';
 import { setLang } from '../i18n';
 import { FOLLOW_MS } from '../state';
 import type {
@@ -95,7 +95,7 @@ const phase = (overrides: Partial<CurrentPhase> = {}): CurrentPhase => ({
 
 const prediction = (n: number, date: string, confidence: YearlyPrediction['confidence']): YearlyPrediction => ({
   date,
-  'end-date': '2026-11-05',
+  'end-date': addDays(date, 5),
   'predicted-cycle-length': 31,
   confidence,
   'range-min': '2026-10-29',
@@ -274,6 +274,13 @@ const pinToday = (year: number, month: number, day: number) => {
   vi.setSystemTime(new Date(year, month - 1, day, 12));
 };
 
+/** The Calendar screen opens on the list of `kind` (the tab saved under its former name: still the Calendar). */
+const showList = (kind: ListKind, savedTab = 'calendar') => {
+  localStorage.setItem('yueyun.tab', savedTab);
+  calendarMode.value = 'list';
+  listKind.value = kind;
+};
+
 /** Edit or delete a record through its "more" menu. */
 const recordAction = async (w: VueWrapper, id: number, action: 'edit' | 'delete') => {
   await w.get(`[data-test="record"][data-id="${id}"] [data-test="more"]`).trigger('click');
@@ -286,6 +293,8 @@ beforeEach(() => {
   localStorage.clear();
   setLang('zh');
   showKnowledge.value = true;
+  calendarMode.value = 'month';
+  listKind.value = 'records';
 });
 
 afterEach(() => {
@@ -297,15 +306,21 @@ afterEach(() => {
 });
 
 describe('no data', () => {
-  it('shows the empty states of the three screens', async () => {
+  it('shows the empty states of the two screens', async () => {
     fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
     const w = await mountApp();
     expect(w.get('[data-test="today-empty"]').text()).toContain('还没有周期记录');
-    await tabTo(w, 'records');
+    await tabTo(w, 'calendar');
+    // The month, nothing filled, no forecast note; today chosen, a period can start on it.
+    expect(w.findAll('[data-test="day"]')).toHaveLength(42);
+    expect(w.findAll('[data-test="day"]:not([data-state="none"])')).toHaveLength(0);
+    expect(w.find('[data-test="calendar-note"]').exists()).toBe(false);
+    expect(w.find('[data-test="start-here"]').exists()).toBe(true);
+    await w.get('[data-view="list"]').trigger('click');
     expect(w.get('[data-test="records-empty"]').text()).toContain('还没有记录，点「添加记录」开始');
-    await tabTo(w, 'forecast');
+    await w.get('[data-list="predictions"]').trigger('click');
     expect(w.get('[data-test="forecast-empty"]').text()).toContain('需要至少3条经期记录才能进行经期预测');
-    expect(localStorage.getItem('yueyun.tab')).toBe('forecast');
+    expect(localStorage.getItem('yueyun.tab')).toBe('calendar');
   });
 
   it('adds a first record from Today, prefilled with today and no end', async () => {
@@ -325,6 +340,10 @@ describe('no data', () => {
       body: { start: today, end: null },
     });
     expect(w.find('[data-test="cycle-form"]').exists()).toBe(false);
+    // On the Calendar: today is a day of the period going on.
+    expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+    expect(w.get(`[data-test="day"][data-day="${today}"]`).attributes('data-state')).toBe('period');
+    await w.get('[data-view="list"]').trigger('click');
     expect(w.findAll('[data-test="record"]')).toHaveLength(1);
     expect(w.get('[data-test="record-range"]').text()).toContain('进行中');
     // Today and the forecast were fetched again after the change.
@@ -340,8 +359,9 @@ describe('Sync', () => {
       { records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST },
       { 'GET api/revision': () => new Response(JSON.stringify({ revision })) },
     );
+    showList('records', 'today');
     const w = await mountApp();
-    await tabTo(w, 'records');
+    await tabTo(w, 'calendar');
     expect(w.findAll('[data-test="record"]')).toHaveLength(0);
     const fetches = () => calls.filter((c) => c.url === 'api/records').length;
     const before = fetches();
@@ -373,8 +393,10 @@ describe('Today', () => {
     expect(w.get('[data-test="days-until-next"]').text()).toBe('23');
     expect(w.get('.hero-count').text()).toBe('23 天');
     expect(w.get('[data-test="hero"]').classes()).not.toContain('late');
-    expect(w.get('[data-test="next-period"]').text()).toBe('10月31日');
-    expect(w.get('.hero-next').text()).toBe('预计开始 10月31日');
+    // The days expected (Today's own date, the average period without a forecast), and how many.
+    expect(w.get('[data-test="next-period"]').text()).toBe('10月31日 – 11月5日');
+    expect(w.get('[data-test="next-duration"]').text()).toBe('· 约 6 天');
+    expect(w.get('.hero-next').text()).toBe('预计 10月31日 – 11月5日 · 约 6 天');
     // The heading: today, without the year (always this year), as big as the other screens' titles.
     expect(w.get('[data-test="today-date"]').text()).toBe('10月20日星期二');
     expect(w.get('[data-test="today-date"]').classes()).toEqual(['screen-title']);
@@ -383,10 +405,11 @@ describe('Today', () => {
     setLang('en');
     await flushPromises();
     expect(w.get('[data-test="today-date"]').text()).toBe('Tuesday, October 20');
-    expect(w.get('.hero-next').text()).toBe('Expected on Oct 31');
+    expect(w.get('.hero-next').text()).toBe('Expected Oct 31 – Nov 5 · about 6 days');
     setLang('fr');
     await flushPromises();
     expect(w.get('[data-test="today-date"]').text()).toBe('mardi 20 octobre');
+    expect(w.get('.hero-next').text()).toBe('Prévues 31 oct. – 5 nov. · environ 6 jours');
     setLang('zh');
     await flushPromises();
     // The bar is in the main card, with its legend.
@@ -403,6 +426,28 @@ describe('Today', () => {
     expect(w.get('[data-test="precautions"]').text()).toContain('卵注意一');
     expect(w.get('[data-test="relief"]').text()).toContain('卵缓解一');
     expect(w.get('[data-test="hormones"]').text()).toContain('卵激素');
+  });
+
+  it('takes the expected length from the forecast, the start from Today', async () => {
+    const first = { ...prediction(1, '2026-11-01', 'high'), 'predicted-duration': 4, 'end-date': '2026-11-04' };
+    fakeServer({
+      records: recordsOf(CYCLES),
+      today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] },
+      forecast: { stats: STATS, predictions: [first] },
+    });
+    const w = await mountApp();
+    // The forecast's first period starts a day later: Today keeps its own date.
+    expect(w.get('.hero-next').text()).toBe('预计 10月31日 – 11月3日 · 约 4 天');
+    // Over new year: the end's year is written.
+    w.unmount();
+    wrapper = null;
+    fakeServer({
+      records: recordsOf(CYCLES),
+      today: { stats: STATS, prediction: null, phase: phase({ 'next-period-date': '2026-12-29' }), stage: STAGE, signs: [] },
+      forecast: EMPTY_FORECAST,
+    });
+    const again = await mountApp();
+    expect(again.get('[data-test="next-period"]').text()).toBe('12月29日 – 2027年1月3日');
   });
 
   it('folds the knowledge cards on every visit', async () => {
@@ -575,7 +620,7 @@ describe('Records', () => {
     });
     const lengths = Array.from({ length: 25 }, (_, k) => 20 + k);
     fakeServer({ records: recordsOf(many), today: { stats: { ...STATS, 'cycle-lengths': lengths }, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     expect(w.findAll('[data-test="record"]')).toHaveLength(12);
     expect(w.get('[data-test="show-earlier"]').text()).toBe('显示更早的记录（还有 14 条）');
@@ -590,7 +635,7 @@ describe('Records', () => {
 
   it('lists records with lengths, prefills the end from the average and deletes after confirmation', async () => {
     const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     const rows = w.findAll('[data-test="record"]');
     expect(rows).toHaveLength(3);
@@ -626,7 +671,7 @@ describe('Records', () => {
       { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST },
       { 'POST api/cycles': () => new Response('cycle 7: something the server refuses', { status: 400 }) },
     );
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     await w.get('[data-test="add"]').trigger('click');
     await w.get('[data-test="start"]').setValue('2030-01-01');
@@ -657,7 +702,7 @@ describe('Records by year', () => {
 
   it('groups the periods under the year they start, an end in another year keeps its year', async () => {
     fakeServer({ records: recordsOf(ACROSS), today: today([28, 94, 31, 29]), forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     const years = w.findAll('[data-test="year"]');
     expect(years.map((y) => y.get('[data-test="year-head"]').text())).toEqual(['2027', '2026']);
@@ -692,7 +737,7 @@ describe('Records by year', () => {
       return { id: 100 - k, start: todayLocal(start), end: todayLocal(end), length: 5 };
     });
     fakeServer({ records: recordsOf(many), today: today(Array.from({ length: 25 }, () => 30)), forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     const heads = () => w.findAll('[data-test="year-head"]').map((h) => h.text());
     expect(heads()).toEqual(['2026', '2025']);
@@ -706,7 +751,7 @@ describe('Records by year', () => {
   it('opens one "more" menu at a time, closed by Escape, a tap outside or a choice', async () => {
     const ongoing: Cycle = { id: 8, start: '2026-10-30', end: null, length: null };
     fakeServer({ records: recordsOf([ongoing, ...CYCLES]), today: today([29, 31, 29]), forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     const more = (id: number) => w.get(`[data-test="record"][data-id="${id}"] [data-test="more"]`);
     const menus = () => w.findAll('[data-test="record-menu"]');
@@ -789,7 +834,7 @@ describe('Sync decisions on Records', () => {
 
   async function openRecords(records: Records, overrides: Record<string, () => Response | Promise<Response>> = {}) {
     const server = fakeServer({ records, today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST }, overrides);
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     return { w, ...server };
   }
@@ -918,7 +963,7 @@ describe('Form validation (nothing is sent)', () => {
 
   async function openForm(edit?: number) {
     const server = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     if (edit === undefined) await w.get('[data-test="add"]').trigger('click');
     else await recordAction(w, edit, 'edit');
@@ -995,15 +1040,21 @@ describe('Forecast', () => {
       predictions: [prediction(1, '2026-10-31', 'high'), prediction(2, '2026-12-01', 'medium'), prediction(3, '2027-01-01', 'low')],
     };
     fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast });
-    localStorage.setItem('yueyun.tab', 'forecast');
+    showList('predictions', 'forecast');
     const w = await mountApp();
     const items = w.findAll('[data-test="prediction"]');
     expect(items).toHaveLength(3);
     expect(w.find('[data-test="schedule-count"]').exists()).toBe(false); // the charts say it
     // Dates of this year without the year, the others with it; one style for the emphasised one.
-    expect(items.map((i) => i.get('[data-test="prediction-date"]').text())).toEqual(['10月31日', '12月1日', '2027年1月1日']);
+    // The predicted days first, start to end; dates of this year without the year,
+    // the others with it; one style for the emphasised line.
+    expect(items.map((i) => i.get('[data-test="prediction-date"]').text())).toEqual([
+      '10月31日 – 11月5日',
+      '12月1日 – 12月6日',
+      '2027年1月1日 – 1月6日',
+    ]);
     expect(items[0].get('[data-test="prediction-date"]').classes()).toContain('date-strong');
-    expect(items[0].get('[data-test="prediction-period"]').text()).toBe('经期约 6 天，至 11月5日');
+    expect(items[0].get('[data-test="prediction-period"]').text()).toBe('经期约 6 天');
     // Everyday words for the confidence, and a three-dot gauge.
     expect(items.map((i) => i.get('[data-test="prediction-confidence"]').text())).toEqual(['比较准', '大致', '仅供参考']);
     expect(items.map((i) => i.findAll('.gauge-dot.on').length)).toEqual([3, 2, 1]);
@@ -1016,16 +1067,17 @@ describe('Forecast', () => {
     // The trend: one line in the screen header, no notes card.
     expect(w.find('[data-test="notes"]').exists()).toBe(false);
     expect(w.findAll('[data-test="trend"]')).toHaveLength(1);
-    expect(w.get('.screen-head [data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长');
+    expect(w.get('[data-test="trend"]').text()).toBe('当前周期趋势：周期在逐渐延长');
     // For any age: no word of perimenopause.
     expect(w.get('[data-test="forecast-note"]').text()).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
     await toggleSettings(w);
     await w.get('[data-lang="en"]').trigger('click');
     await toggleSettings(w);
-    expect(w.get('[data-tab="forecast"]').attributes('aria-current')).toBe('page');
-    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31');
-    expect(w.findAll('[data-test="prediction-date"]')[2].text()).toBe('Jan 1, 2027');
-    expect(w.get('.screen-head [data-test="trend"]').text()).toBe('Cycle trend: cycles are gradually getting longer');
+    expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('Oct 31 – Nov 5');
+    expect(w.findAll('[data-test="prediction-date"]')[2].text()).toBe('Jan 1, 2027 – Jan 6');
+    expect(w.findAll('[data-test="prediction-period"]')[0].text()).toBe('Period about 6 days');
+    expect(w.get('[data-test="trend"]').text()).toBe('Cycle trend: cycles are gradually getting longer');
     expect(w.findAll('[data-test="prediction-confidence"]').map((c) => c.text())).toEqual(['Fairly sure', 'Approximate', 'Rough guess']);
     expect(w.findAll('[data-test="chart-legend"] li').map((li) => li.text())).toEqual(['Predicted start', 'Possible range', 'Each tick = 7 days']);
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
@@ -1034,9 +1086,10 @@ describe('Forecast', () => {
     expect(w.findAll('.langs button').map((b) => b.text())).toEqual(['中文', 'EN', 'FR']);
     await w.get('[data-lang="fr"]').trigger('click');
     await toggleSettings(w);
-    expect(w.get('[data-tab="forecast"]').text()).toBe('Prévisions');
-    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('31 oct.');
-    expect(w.findAll('[data-test="prediction-date"]')[2].text()).toBe('1 janv. 2027');
+    expect(w.get('[data-tab="calendar"]').text()).toBe('Calendrier');
+    expect(w.get('[data-list="predictions"]').text()).toBe('Prévisions');
+    expect(w.findAll('[data-test="prediction"]')[0].get('[data-test="prediction-date"]').text()).toBe('31 oct. – 5 nov.');
+    expect(w.findAll('[data-test="prediction-date"]')[2].text()).toBe('1 janv. 2027 – 6 janv.');
     expect(w.findAll('[data-test="prediction-confidence"]').map((c) => c.text())).toEqual(['Assez fiable', 'Approximatif', 'Simple estimation']);
     expect(w.get('[data-test="chart-legend"] li:last-child').text()).toBe('Chaque graduation = 7 jours');
     expect(localStorage.getItem('yueyun.lang')).toBe('fr');
@@ -1057,7 +1110,7 @@ describe('Forecast', () => {
       today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] },
       forecast: { stats: STATS, predictions },
     });
-    localStorage.setItem('yueyun.tab', 'forecast');
+    showList('predictions', 'forecast');
     return mountApp();
   }
 
@@ -1065,14 +1118,14 @@ describe('Forecast', () => {
     const dates = ['2026-10-31', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-04'];
     const w = await openForecast(dates.map((d, k) => prediction(k + 1, d, 'high')));
     const shown = () => w.findAll('[data-test="prediction-date"]').map((d) => d.text());
-    expect(shown()).toEqual(['10月31日', '12月1日', '2027年1月1日']);
+    expect(shown()).toEqual(['10月31日 – 11月5日', '12月1日 – 12月6日', '2027年1月1日 – 1月6日']);
     // The count tells them all.
     const button = w.get('[data-test="more-predictions"]');
     expect(button.text()).toBe('显示更多预测（还有 2 个）');
     expect(button.attributes('aria-expanded')).toBe('false');
     await button.trigger('click');
     expect(shown()).toHaveLength(5);
-    expect(shown()[4]).toBe('2027年3月4日');
+    expect(shown()[4]).toBe('2027年3月4日 – 3月9日');
     expect(button.attributes('aria-expanded')).toBe('true');
     expect(button.text()).toBe('收起');
     setLang('en');
@@ -1107,7 +1160,7 @@ describe('Forecast', () => {
     expect(pct(bands()[2].left)).toBeCloseTo((8 / cells) * 100, 6); // 3 days before, skewed
     // A range over new year: the year only where it differs from the prediction's date.
     const third = w.findAll('[data-test="prediction"]')[2];
-    expect(third.get('[data-test="prediction-date"]').text()).toBe('2027年1月1日');
+    expect(third.get('[data-test="prediction-date"]').text()).toBe('2027年1月1日 – 1月6日');
     expect(third.get('[data-test="prediction-range"]').text()).toBe('可能范围：2026年12月29日 – 1月7日');
     await click(w, 'more-predictions');
     expect(dots()).toHaveLength(4);
@@ -1120,12 +1173,379 @@ describe('Forecast', () => {
 
   it('shows no trend line without statistics', async () => {
     fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
-    localStorage.setItem('yueyun.tab', 'forecast');
+    showList('predictions', 'forecast');
     const w = await mountApp();
     expect(w.find('[data-test="forecast-empty"]').exists()).toBe(true);
     expect(w.find('[data-test="trend"]').exists()).toBe(false);
     expect(w.find('[data-test="forecast-note"]').exists()).toBe(false);
     expect(w.find('[data-test="notes"]').exists()).toBe(false);
+  });
+});
+
+describe('Calendar', () => {
+  beforeEach(() => pinToday(2026, 11, 25)); // a Wednesday
+
+  const CAL_CYCLES: Cycle[] = [
+    { id: 3, start: '2026-10-28', end: '2026-11-01', length: 5 }, // over a month end
+    { id: 2, start: '2026-09-29', end: '2026-10-03', length: 5 },
+    { id: 1, start: '2026-08-31', end: '2026-09-04', length: 5 },
+  ];
+  const CAL_STATS: Stats = { ...STATS, 'cycle-lengths': [29, 29] };
+  const NEXT: YearlyPrediction = {
+    'cycle-number': 1,
+    date: '2026-11-28',
+    'end-date': '2026-12-02',
+    'predicted-duration': 5,
+    'predicted-cycle-length': 31,
+    confidence: 'high',
+    'range-min': '2026-11-26',
+    'range-max': '2026-11-30',
+  };
+  const AFTER: YearlyPrediction = {
+    'cycle-number': 2,
+    date: '2026-12-29',
+    'end-date': '2027-01-02',
+    'predicted-duration': 5,
+    'predicted-cycle-length': 31,
+    confidence: 'medium',
+    'range-min': '2026-12-25',
+    'range-max': '2027-01-02',
+  };
+
+  async function openCalendar(overrides: Record<string, () => Response | Promise<Response>> = {}) {
+    const server = fakeServer(
+      {
+        records: recordsOf(CAL_CYCLES),
+        today: { stats: CAL_STATS, prediction: null, phase: phase({ 'next-period-date': '2026-11-27' }), stage: STAGE, signs: [] },
+        forecast: { stats: CAL_STATS, predictions: [NEXT, AFTER] },
+      },
+      overrides,
+    );
+    localStorage.setItem('yueyun.tab', 'calendar');
+    const w = await mountApp();
+    return { w, ...server };
+  }
+
+  const cell = (w: VueWrapper, day: string) => w.get(`[data-test="day"][data-day="${day}"]`);
+  const pickDay = async (w: VueWrapper, day: string) => {
+    await cell(w, day).trigger('click');
+    await flushPromises();
+  };
+  const stateOf = (w: VueWrapper, day: string) => cell(w, day).attributes('data-state');
+  const monthName = (w: VueWrapper) => w.get('[data-test="month-name"]').text();
+  const panel = (w: VueWrapper, test: string) => w.get(`[data-test="day-panel"] [data-test="${test}"]`).text();
+  const has = (w: VueWrapper, test: string) => w.find(`[data-test="${test}"]`).exists();
+  const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET');
+
+  /** A finger moving on the days from `from` to `to` (jsdom has no PointerEvent: a mouse one). */
+  async function swipe(w: VueWrapper, from: [number, number], to: [number, number]) {
+    const grid = w.get('[data-test="grid"]').element;
+    grid.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: from[0], clientY: from[1] }));
+    grid.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: to[0], clientY: to[1] }));
+    await flushPromises();
+  }
+
+  it('opens in place of the former Records and Forecast screens', async () => {
+    for (const former of ['records', 'forecast']) {
+      fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
+      localStorage.setItem('yueyun.tab', former);
+      const w = await mountApp();
+      expect(w.findAll('.tabs .tab').map((b) => b.attributes('data-tab'))).toEqual(['today', 'calendar']);
+      expect(w.findAll('.tabs .tab').map((b) => b.text())).toEqual(['今日', '日历']);
+      expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+      expect(w.get('.screen-title').text()).toBe('日历');
+      expect(localStorage.getItem('yueyun.tab')).toBe('calendar');
+      w.unmount();
+      wrapper = null;
+    }
+  });
+
+  it('shows the month filled from the records and the forecast, today chosen', async () => {
+    const { w } = await openCalendar();
+    expect(monthName(w)).toBe('2026年11月');
+    expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['一', '二', '三', '四', '五', '六', '日']);
+    const days = w.findAll('[data-test="day"]');
+    expect(days).toHaveLength(42);
+    expect(days[0].attributes('data-day')).toBe('2026-10-26'); // Monday first
+    expect(days[41].attributes('data-day')).toBe('2026-12-06');
+    // The recorded period over the month end, faint where it is October's.
+    expect(['2026-10-27', '2026-10-28', '2026-10-31', '2026-11-01', '2026-11-02'].map((d) => stateOf(w, d))).toEqual([
+      'none',
+      'period',
+      'period',
+      'period',
+      'none',
+    ]);
+    expect(cell(w, '2026-10-28').classes()).toContain('outside');
+    expect(cell(w, '2026-11-01').classes()).not.toContain('outside');
+    // Predicted and possible days from the forecast.
+    expect(['2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'].map((d) => stateOf(w, d))).toEqual([
+      'none',
+      'possible',
+      'possible',
+      'predicted',
+      'predicted',
+      'possible',
+      'possible',
+      'none',
+    ]);
+    // Days of one period read as one band: joined to their neighbours, over the week end too.
+    expect(cell(w, '2026-11-29').classes()).toEqual(expect.arrayContaining(['join-prev', 'join-next']));
+    expect(cell(w, '2026-11-28').classes()).not.toContain('join-prev'); // after a possible day: another band
+    expect(cell(w, '2026-11-01').classes()).not.toContain('join-next');
+    // Today: its own mark, and chosen.
+    expect(cell(w, '2026-11-25').attributes('aria-current')).toBe('date');
+    expect(cell(w, '2026-11-25').attributes('aria-pressed')).toBe('true');
+    expect(w.findAll('[data-test="day"][aria-pressed="true"]')).toHaveLength(1);
+    expect(cell(w, '2026-11-28').attributes('aria-label')).toBe('2026年11月28日星期六 · 预计经期');
+    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['实际经期', '预计经期', '可能范围']);
+    expect(w.get('[data-test="calendar-note"]').text()).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
+    // The chosen day under the month: today, a plain day of the cycle.
+    expect(panel(w, 'day-heading')).toBe('11月25日星期三');
+    expect(panel(w, 'day-cycle-day')).toBe('周期第 29 天');
+    expect(panel(w, 'start-here')).toBe('从这天开始一次经期');
+    // No ovulation nor fertile day anywhere on the calendar.
+    expect(w.get('.calendar').text()).not.toMatch(/排卵|易孕|卵泡|黄体/);
+    setLang('en');
+    await flushPromises();
+    expect(monthName(w)).toBe('November 2026');
+    expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(panel(w, 'day-heading')).toBe('Wednesday, November 25');
+    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['Period', 'Predicted period', 'Possible range']);
+    expect(w.get('.calendar').text()).not.toMatch(/ovulat|fertil|follic|luteal/i);
+    setLang('fr');
+    await flushPromises();
+    expect(monthName(w)).toBe('novembre 2026');
+    expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
+    expect(panel(w, 'start-here')).toBe('Début des règles ce jour-là');
+  });
+
+  it('turns the months with the arrows, a swipe, the picker, and comes back to today', async () => {
+    const { w } = await openCalendar();
+    await click(w, 'next-month');
+    expect(monthName(w)).toBe('2026年12月');
+    // Predicted over new year: filled on both months.
+    expect(['2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'].map((d) => stateOf(w, d))).toEqual(['predicted', 'predicted', 'predicted', 'possible']);
+    await click(w, 'prev-month');
+    await click(w, 'prev-month');
+    expect(monthName(w)).toBe('2026年10月');
+
+    // Left: the next month; right: the previous one.
+    await swipe(w, [300, 400], [150, 410]);
+    expect(monthName(w)).toBe('2026年11月');
+    await swipe(w, [150, 400], [300, 390]);
+    expect(monthName(w)).toBe('2026年10月');
+    // Not a swipe: too short, mostly vertical, or from the screen's edge (the system's back gesture).
+    await swipe(w, [300, 400], [270, 400]);
+    await swipe(w, [300, 400], [200, 600]);
+    await swipe(w, [10, 400], [200, 400]);
+    await swipe(w, [window.innerWidth - 10, 400], [600, 400]);
+    expect(monthName(w)).toBe('2026年10月');
+    // The day a swipe ends on is not chosen; the next tap is.
+    await swipe(w, [300, 400], [150, 400]);
+    await pickDay(w, '2026-11-10');
+    expect(cell(w, '2026-11-10').attributes('aria-pressed')).toBe('false');
+    await pickDay(w, '2026-11-10');
+    expect(cell(w, '2026-11-10').attributes('aria-pressed')).toBe('true');
+    expect(panel(w, 'day-heading')).toBe('11月10日星期二');
+
+    // The title: a month of any year.
+    await click(w, 'month-title');
+    expect(w.find('[data-test="month-picker"]').exists()).toBe(true);
+    expect(w.get('[data-test="picker-year"]').text()).toBe('2026');
+    expect(w.findAll('[data-test="month-picker"] [data-month]').map((b) => b.text())).toHaveLength(12);
+    expect(w.get('[data-month="11"]').attributes('aria-pressed')).toBe('true');
+    await click(w, 'picker-next');
+    expect(w.get('[data-test="picker-year"]').text()).toBe('2027');
+    expect(w.get('[data-month="11"]').attributes('aria-pressed')).toBe('false');
+    await w.get('[data-month="3"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-test="month-picker"]').exists()).toBe(false);
+    expect(monthName(w)).toBe('2027年3月');
+
+    // A day of the month around: chosen, and its month shown.
+    // March 2027 starts on a Monday: no day of February before it.
+    expect(w.findAll('[data-test="day"]')[0].attributes('data-day')).toBe('2027-03-01');
+    await pickDay(w, '2027-04-05');
+    expect(monthName(w)).toBe('2027年4月');
+    expect(cell(w, '2027-04-05').attributes('aria-pressed')).toBe('true');
+
+    await click(w, 'go-today');
+    expect(monthName(w)).toBe('2026年11月');
+    expect(cell(w, '2026-11-25').attributes('aria-pressed')).toBe('true');
+    expect(panel(w, 'day-heading')).toBe('11月25日星期三');
+  });
+
+  it('tells a recorded day, and edits or deletes its record from there', async () => {
+    const { w, calls } = await openCalendar();
+    await pickDay(w, '2026-11-01');
+    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('period');
+    expect(panel(w, 'day-status')).toBe('经期第 5 天');
+    expect(panel(w, 'day-range')).toBe('经期：10月28日 – 11月1日');
+    expect(panel(w, 'day-length')).toBe('经期 5 天');
+    expect(panel(w, 'day-cycle')).toBe('周期 29 天');
+    // In a recorded period: nothing to start; no period going on: nothing to end.
+    expect(has(w, 'start-here')).toBe(false);
+    expect(has(w, 'end-here')).toBe(false);
+    setLang('en');
+    await flushPromises();
+    expect(panel(w, 'day-status')).toBe('Period day 5');
+    expect(panel(w, 'day-range')).toBe('Period: Oct 28 – Nov 1');
+    setLang('zh');
+    await flushPromises();
+
+    await click(w, 'day-edit');
+    expect(w.get('.sheet h2').text()).toBe('修改周期记录');
+    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-10-28');
+    await w.get('[data-test="end"]').setValue('2026-11-02');
+    await w.get('[data-test="cycle-form"]').trigger('submit');
+    await flushPromises();
+    expect(writes(calls)).toEqual([{ method: 'PUT', url: 'api/cycles/3', body: { start: '2026-10-28', end: '2026-11-02' } }]);
+    expect(stateOf(w, '2026-11-02')).toBe('period');
+    expect(panel(w, 'day-range')).toBe('经期：10月28日 – 11月2日');
+
+    await click(w, 'day-delete');
+    expect(w.get('[role="alertdialog"]').text()).toContain('确定要删除这条记录吗？');
+    await w.get('.confirm-ok').trigger('click');
+    await flushPromises();
+    expect(writes(calls)[1]).toEqual({ method: 'DELETE', url: 'api/cycles/3', body: undefined });
+    expect(stateOf(w, '2026-11-01')).toBe('none');
+    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('none');
+  });
+
+  it('tells a predicted day as an estimate and a possible one as uncertain, recording nothing ahead', async () => {
+    const { w } = await openCalendar();
+    await pickDay(w, '2026-11-29');
+    expect(panel(w, 'day-status')).toBe('预计经期第 2 天');
+    expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
+    expect(panel(w, 'day-length')).toBe('经期约 5 天');
+    expect(panel(w, 'day-possible')).toBe('可能的经期日子：11月26日 – 12月4日');
+    expect(panel(w, 'day-cycle')).toBe('周期 31 天');
+    expect(panel(w, 'day-confidence')).toBe('可信度：比较准');
+    expect(w.findAll('[data-test="day-confidence"] .gauge-dot.on')).toHaveLength(3);
+    expect(has(w, 'start-here')).toBe(false);
+    expect(has(w, 'end-here')).toBe(false);
+    expect(has(w, 'day-edit')).toBe(false);
+
+    await pickDay(w, '2026-11-27');
+    expect(panel(w, 'day-status')).toBe('可能是经期');
+    expect(panel(w, 'day-possible')).toBe('可能的经期日子：11月26日 – 12月4日');
+    expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
+    expect(panel(w, 'day-hint')).toContain('只是估计');
+    expect(has(w, 'start-here')).toBe(false);
+    setLang('en');
+    await flushPromises();
+    expect(panel(w, 'day-status')).toBe('Possibly a period day');
+    await pickDay(w, '2026-11-29');
+    expect(panel(w, 'day-status')).toBe('Estimated period day 2');
+    expect(panel(w, 'day-confidence')).toBe('Confidence: Fairly sure');
+    setLang('zh');
+    await flushPromises();
+
+    // A plain day to come: the date only (after the next predicted start, no cycle day), nothing to record.
+    await click(w, 'next-month');
+    await pickDay(w, '2026-12-15');
+    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('none');
+    expect(panel(w, 'day-heading')).toBe('12月15日星期二');
+    expect(has(w, 'day-cycle-day')).toBe(false);
+    expect(has(w, 'start-here')).toBe(false);
+    // Over new year: the end's year.
+    await pickDay(w, '2026-12-30');
+    expect(panel(w, 'day-range')).toBe('预计经期：12月29日 – 2027年1月2日');
+    expect(panel(w, 'day-confidence')).toBe('可信度：大致');
+  });
+
+  it('starts a period on a past day, then ends it on another', async () => {
+    const { w, calls } = await openCalendar();
+    await pickDay(w, '2026-11-20');
+    expect(panel(w, 'day-cycle-day')).toBe('周期第 24 天');
+    await click(w, 'start-here');
+    expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-11-20', end: null } }]);
+    // Going on: from its start up to today only.
+    expect(['2026-11-19', '2026-11-20', '2026-11-25', '2026-11-26'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'period', 'possible']);
+    expect(panel(w, 'day-status')).toBe('经期第 1 天');
+    expect(panel(w, 'day-range')).toBe('经期：11月20日 – 进行中');
+    expect(panel(w, 'day-length')).toBe('等待经期结束');
+    // While it goes on: no second start, before it or in the future.
+    await pickDay(w, '2026-11-15');
+    expect(has(w, 'start-here')).toBe(false);
+    expect(has(w, 'end-here')).toBe(false);
+    await pickDay(w, '2026-11-26');
+    expect(has(w, 'end-here')).toBe(false);
+
+    await pickDay(w, '2026-11-24');
+    expect(panel(w, 'end-preview')).toBe('将记为 11月20日 – 11月24日，经期 5 天');
+    expect(panel(w, 'end-here')).toBe('在这天结束');
+    setLang('fr');
+    await flushPromises();
+    expect(panel(w, 'end-preview')).toBe('Sera enregistré\u00a0: 20 nov. – 24 nov., règles de 5 jours');
+    setLang('zh');
+    await flushPromises();
+    await click(w, 'end-here');
+    expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-11-20', end: '2026-11-24' } });
+    expect(['2026-11-24', '2026-11-25'].map((d) => stateOf(w, d))).toEqual(['period', 'none']);
+    expect(panel(w, 'day-range')).toBe('经期：11月20日 – 11月24日');
+    // Ended: a new period can start again, from the day after it.
+    await pickDay(w, '2026-11-25');
+    expect(has(w, 'start-here')).toBe(true);
+  });
+
+  it('shows the refusal of a day’s record in the panel', async () => {
+    const { w } = await openCalendar({ 'POST api/cycles': () => new Response('another record starts on 2026-11-20', { status: 400 }) });
+    await pickDay(w, '2026-11-20');
+    await click(w, 'start-here');
+    expect(panel(w, 'day-error')).toBe('保存失败：another record starts on 2026-11-20');
+    expect(stateOf(w, '2026-11-20')).toBe('none');
+    await pickDay(w, '2026-11-19');
+    expect(has(w, 'day-error')).toBe(false);
+  });
+
+  it('adds a record from the chosen day, or from today for a day to come', async () => {
+    const { w } = await openCalendar();
+    await pickDay(w, '2026-11-20');
+    await click(w, 'calendar-add');
+    expect(w.get('.sheet h2').text()).toBe('记录新周期');
+    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-11-20');
+    expect((w.get('[data-test="end"]').element as HTMLInputElement).value).toBe('2026-11-25'); // round(5.5) days
+    await w.get('[aria-label="关闭"]').trigger('click');
+    await pickDay(w, '2026-11-29');
+    await click(w, 'calendar-add');
+    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-11-25');
+  });
+
+  it('switches to the lists of records and predictions, and remembers the choice', async () => {
+    const { w } = await openCalendar();
+    expect(w.get('[data-view="month"]').attributes('aria-pressed')).toBe('true');
+    expect(w.findAll('[data-test="view-switch"] button').map((b) => b.text())).toEqual(['日历', '列表']);
+    await w.get('[data-view="list"]').trigger('click');
+    await flushPromises();
+    expect(localStorage.getItem('yueyun.calendar')).toBe('list');
+    expect(has(w, 'month')).toBe(false);
+    expect(has(w, 'go-today')).toBe(false);
+    expect(w.findAll('[data-test="list-switch"] button').map((b) => b.text())).toEqual(['记录', '预测']);
+    expect(w.get('[data-list="records"]').attributes('aria-pressed')).toBe('true');
+    expect(w.findAll('[data-test="record"]')).toHaveLength(3);
+    // The list's records are edited with the same form.
+    await recordAction(w, 3, 'edit');
+    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-10-28');
+    await w.get('[aria-label="关闭"]').trigger('click');
+
+    await w.get('[data-list="predictions"]').trigger('click');
+    await flushPromises();
+    expect(localStorage.getItem('yueyun.list')).toBe('predictions');
+    expect(w.findAll('[data-test="prediction"]')).toHaveLength(2);
+    expect(w.findAll('[data-test="prediction-date"]').map((d) => d.text())).toEqual(['11月28日 – 12月2日', '12月29日 – 2027年1月2日']);
+    expect(has(w, 'forecast-note')).toBe(true);
+    expect(has(w, 'record')).toBe(false);
+
+    // Back on the screen later: the same list.
+    await tabTo(w, 'today');
+    await tabTo(w, 'calendar');
+    expect(w.get('[data-list="predictions"]').attributes('aria-pressed')).toBe('true');
+    await w.get('[data-view="month"]').trigger('click');
+    await flushPromises();
+    expect(has(w, 'month')).toBe(true);
+    expect(localStorage.getItem('yueyun.calendar')).toBe('month');
   });
 });
 
@@ -1138,7 +1558,7 @@ describe('Import and export in Settings', () => {
       { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST },
       overrides,
     );
-    localStorage.setItem('yueyun.tab', 'records');
+    showList('records', 'records');
     const w = await mountApp();
     return { w, ...server };
   }
@@ -1242,7 +1662,7 @@ describe('Import and export in Settings', () => {
     expect(posted[1].body).toEqual({ cycles: [] });
 
     // The new records are those shown on Records.
-    await tabTo(w, 'records');
+    await tabTo(w, 'calendar');
     expect(w.findAll('[data-test="record"]')).toHaveLength(2);
   });
 });
@@ -1269,7 +1689,7 @@ describe('Settings', () => {
     await toggleSettings(w);
     expect(w.get('[data-test="menu"]').attributes('aria-pressed')).toBe('true');
     expect(w.find('[data-test="settings"]').exists()).toBe(true);
-    expect(w.find('[data-test="records"]').exists()).toBe(false);
+    expect(w.find('[data-test="month"]').exists()).toBe(false);
     expect(w.findAll('[aria-current="page"]')).toHaveLength(0);
     expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('Test phone');
     expect(w.get('[data-test="sync-status"]').text()).toBe('同步已开启 · 已连接中继服务器');
@@ -1280,7 +1700,8 @@ describe('Settings', () => {
     // The menu again: back to the tab that was open.
     await toggleSettings(w);
     expect(w.find('[data-test="settings"]').exists()).toBe(false);
-    expect(w.get('[data-tab="records"]').attributes('aria-current')).toBe('page');
+    expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+    expect(w.find('[data-test="month"]').exists()).toBe(true);
 
     // A tab, even another one, leaves Settings.
     await toggleSettings(w);

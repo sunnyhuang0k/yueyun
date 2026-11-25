@@ -4,9 +4,11 @@
 Starts the RELEASE binary (``cargo build --release`` first, after
 ``npm run build``) on a free port with a temporary data directory,
 imports a SYNTHETIC desktop ``data.json`` through the interface, then
-checks the three screens against what the API computes for the same
-"today", the add / edit / delete flows, the language switch, export and
-import.  Never touches real records: everything lives in a temp dir.
+checks the two screens (Today; Calendar: its month of days, its lists of
+records and predictions) against what the API computes for the same
+"today", the add / end / edit / delete flows on the calendar and the
+list, the language switch, export and import.  Never touches real
+records: everything lives in a temp dir.
 
     python3 frontend/e2e/phone.py [--shots DIR] [--headed]
 
@@ -43,7 +45,7 @@ TEXT = {
     "zh": {
         "todayEmpty": "还没有周期记录",
         "recordsEmpty": "还没有记录，点「添加记录」开始",
-        "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先在“记录”页添加更多数据",
+        "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先添加更多记录",
         "ongoing": "进行中",
         "ongoingMeta": "等待经期结束",
         "period": "经期 {days}",
@@ -54,12 +56,12 @@ TEXT = {
         "stage": {"early": "围绝经期早期", "late": "围绝经期晚期", "post": "可能已经绝经"},
         "lateLabel": "月经已推迟",
         "untilLabel": "距下次月经",
-        "nextPeriod": "预计开始 {date}",
+        "nextPeriod": "预计 {range} · 约 {days}",
         "nextPeriodWas": "原定开始 {date}",
-        "hint": "经期进行中 — 结束时记得到「记录」标签点「补填结束日期」。",
+        "hint": "经期进行中 — 结束时到「日历」点那一天，选「在这天结束」。",
         "cycleDay": "周期第 {n} 天",
         "legend": ["经期", "卵泡期", "排卵", "黄体期"],
-        "about": "经期约 {days}，至 {date}",
+        "about": "经期约 {days}",
         "confidence": {"high": "比较准", "medium": "大致", "low": "仅供参考"},
         "range": "可能范围：{a} – {b}",
         "showMore": "显示更多预测（还有 {n} 个）",
@@ -78,11 +80,23 @@ TEXT = {
         "duplicateStart": "已有一条开始日期为 {date} 的记录",
         "importFailed": "导入失败：{message}",
         "close": "关闭",
+        "month": lambda y, m: f"{y}年{m}月",
+        "weekdays": ["一", "二", "三", "四", "五", "六", "日"],
+        "calLegend": ["实际经期", "预计经期", "可能范围"],
+        "periodDay": "经期第 {n} 天",
+        "predictedDay": "预计经期第 {n} 天",
+        "possibleDay": "可能是经期",
+        "recorded": "经期：{range}",
+        "predicted": "预计经期：{range}",
+        "possible": "可能的经期日子：{range}",
+        "startHere": "从这天开始一次经期",
+        "endHere": "在这天结束",
+        "endPreview": "将记为 {range}，经期 {days}",
     },
     "en": {
         "todayEmpty": "No cycle records yet",
         "recordsEmpty": "No records yet — tap “Add record” to start",
-        "forecastEmpty": "A forecast needs at least 3 period records. Add more on the Records screen first",
+        "forecastEmpty": "A forecast needs at least 3 period records. Add more records first",
         "ongoing": "ongoing",
         "ongoingMeta": "Waiting for the period to end",
         "period": "Period {days}",
@@ -93,12 +107,12 @@ TEXT = {
         "stage": {"early": "Early perimenopause", "late": "Late perimenopause", "post": "Possibly menopause"},
         "lateLabel": "Period late by",
         "untilLabel": "Next period in",
-        "nextPeriod": "Expected on {date}",
+        "nextPeriod": "Expected {range} · about {days}",
         "nextPeriodWas": "Was due on {date}",
-        "hint": "Period in progress — when it ends, open the Records tab and tap “Add end date”.",
+        "hint": "Period in progress — when it ends, tap that day in the Calendar and choose “End on this day”.",
         "cycleDay": "Cycle day {n}",
         "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
-        "about": "Period about {days}, until {date}",
+        "about": "Period about {days}",
         "confidence": {"high": "Fairly sure", "medium": "Approximate", "low": "Rough guess"},
         "range": "Possible range: {a} – {b}",
         "showMore": "Show {n} more predictions",
@@ -121,6 +135,18 @@ TEXT = {
         "duplicateStart": "Another record already starts on {date}",
         "importFailed": "Import failed: {message}",
         "close": "Close",
+        "month": lambda y, m: f"{EN_MONTHS_LONG[m - 1]} {y}",
+        "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "calLegend": ["Period", "Predicted period", "Possible range"],
+        "periodDay": "Period day {n}",
+        "predictedDay": "Estimated period day {n}",
+        "possibleDay": "Possibly a period day",
+        "recorded": "Period: {range}",
+        "predicted": "Estimated period: {range}",
+        "possible": "Possible period days: {range}",
+        "startHere": "Start a period on this day",
+        "endHere": "End on this day",
+        "endPreview": "Will be saved as {range}, period {days}",
     },
 }
 
@@ -161,6 +187,15 @@ def near(text: str, lang: str, today: str, weekday: bool = False) -> str:
     if lang == "zh":
         return f"{d.month}月{d.day}日{ZH_WEEKDAYS[d.weekday()]}"
     return f"{EN_WEEKDAYS[d.weekday()]}, {EN_MONTHS_LONG[d.month - 1]} {d.day}"
+
+
+def span(start: str, end: str, lang: str, today: str) -> str:
+    """A period as the screens write it: the start near today, the end near the start."""
+    return TEXT[lang]["dayRange"].format(a=near(start, lang, today), b=near(end, lang, start))
+
+
+def plus(text: str, n: int) -> str:
+    return (day(text) + dt.timedelta(days=n)).isoformat()
 
 
 def js_round(value: float) -> int:
@@ -280,6 +315,95 @@ def text_of(page: Page, selector: str) -> str:
     return norm(page.locator(selector).first.text_content())
 
 
+def show_list(page: Page, kind: str) -> None:
+    """The Calendar screen's list of `kind` (records, predictions)."""
+    tab(page, "calendar")
+    page.click('[data-view="list"]')
+    page.click(f'[data-list="{kind}"]')
+    expect(page.locator(f'[data-list="{kind}"]')).to_have_attribute("aria-pressed", "true")
+
+
+def show_month(page: Page) -> None:
+    """The Calendar screen's month, back on today."""
+    tab(page, "calendar")
+    page.click('[data-view="month"]')
+    page.click('[data-test="go-today"]')
+    expect(page.locator('[data-test="day"][aria-current="date"]')).to_have_attribute("aria-pressed", "true")
+
+
+def month_grid(year: int, month: int) -> list[str]:
+    """Python twin of monthGrid() in frontend/src/calendar.ts: six weeks, Monday first."""
+    first = dt.date(year, month, 1)
+    start = first - dt.timedelta(days=first.weekday())
+    return [(start + dt.timedelta(days=k)).isoformat() for k in range(42)]
+
+
+def day_state(d: str, records: list, predictions: list, today: str) -> str:
+    """Python twin of dayInfo().state: recorded wins over predicted, predicted over possible."""
+    for c in records:
+        end = c["end"] or max(today, c["start"])  # ongoing: up to today only
+        if c["start"] <= d <= end:
+            return "period"
+    for p in predictions:
+        if p["date"] <= d <= p["end-date"]:
+            return "predicted"
+    for p in predictions:
+        if p["range-min"] <= d <= plus(p["range-max"], p["predicted-duration"] - 1):
+            return "possible"
+    return "none"
+
+
+def select_day(page: Page, d: str) -> None:
+    """Choose day `d`, turning the months with the arrows until it is shown."""
+    cell = page.locator(f'[data-test="day"][data-day="{d}"]')
+    for _ in range(24):
+        if cell.count():
+            break
+        first = page.locator('[data-test="day"]').first.get_attribute("data-day") or ""
+        page.click('[data-test="prev-month"]' if d < first else '[data-test="next-month"]')
+    cell.click()
+    expect(cell).to_have_attribute("aria-pressed", "true")
+
+
+def panel_text(page: Page, test: str) -> str:
+    return text_of(page, f'[data-test="day-panel"] [data-test="{test}"]')
+
+
+def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
+    """The month of today and the next one, every day as api/records and api/forecast say."""
+    tx = TEXT[lang]
+    records = server.get("api/records")["cycles"]
+    predictions = server.get(f"api/forecast?today={today}")["predictions"] or []
+    show_month(page)
+    year, month = int(today[:4]), int(today[5:7])
+    for step in range(2):
+        if step:
+            page.click('[data-test="next-month"]')
+            year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+        equal(text_of(page, '[data-test="month-name"]'), tx["month"](year, month), "month title")
+        equal([norm(t) for t in page.locator('[data-test="weekdays"] li').all_text_contents()], tx["weekdays"], "weekdays")
+        cells = page.locator('[data-test="day"]').evaluate_all(
+            "cells => cells.map((c) => [c.dataset.day, c.dataset.state, c.classList.contains('outside')])")
+        grid = month_grid(year, month)
+        equal([c[0] for c in cells], grid, f"days of {year}-{month}")
+        expected = [day_state(d, records, predictions, today) for d in grid]
+        equal([c[1] for c in cells], expected, f"day states of {year}-{month}")
+        equal([c[2] for c in cells], [d[:7] != f"{year}-{month:02d}" for d in grid], f"outside days of {year}-{month}")
+        # Cells are finger targets.
+        box = page.locator('[data-test="day"]').first.bounding_box()
+        assert box is not None
+        check(box["height"] >= 43.9, f"day cell too small: {box['height']}")
+    equal([norm(t) for t in page.locator('[data-test="calendar-legend"] li').all_text_contents()], tx["calLegend"], "calendar legend")
+    note = page.locator('[data-test="calendar-note"]')
+    if predictions:
+        equal(norm(note.text_content()), tx["forecastNote"], "calendar note")
+    else:
+        expect(note).to_have_count(0)
+    page.click('[data-test="go-today"]')
+    equal(text_of(page, '[data-test="day-heading"]'), near(today, lang, today, weekday=True), "chosen day: today")
+    equal(page.locator('[data-test="day"][aria-current="date"]').get_attribute("data-day"), today, "today's mark")
+
+
 def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     tx = TEXT[lang]
     info = server.get(f"api/today?today={today}")
@@ -311,9 +435,19 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     equal(text_of(page, ".hero-count"), tx["days"](count), "countdown with its unit")
     equal(text_of(page, '[data-test="countdown-label"]'), tx["lateLabel"] if late else tx["untilLabel"], "late/until label")
     equal("late" in (page.locator('[data-test="hero"]').get_attribute("class") or "").split(), late, "late look")
-    expected_day = near(phase["next-period-date"], lang, today)
-    equal(text_of(page, '[data-test="next-period"]'), expected_day, "next period")
-    equal(text_of(page, ".hero-next"), tx["nextPeriodWas" if late else "nextPeriod"].format(date=expected_day), "next line")
+    # The days expected: Today's own next date (not the forecast's), as
+    # long as the forecast's first period, else the average period.
+    start = phase["next-period-date"]
+    if late:
+        expected_day = near(start, lang, today)
+        equal(text_of(page, '[data-test="next-period"]'), expected_day, "next period")
+        equal(text_of(page, ".hero-next"), tx["nextPeriodWas"].format(date=expected_day), "next line")
+    else:
+        predictions = server.get(f"api/forecast?today={today}")["predictions"]
+        days = predictions[0]["predicted-duration"] if predictions else js_round(info["stats"]["avg-period-length"])
+        expected_range = span(start, plus(start, days - 1), lang, today)
+        equal(text_of(page, '[data-test="next-period"]'), expected_range, "next period")
+        equal(text_of(page, ".hero-next"), tx["nextPeriod"].format(range=expected_range, days=tx["days"](days)), "next line")
     # The number is the largest text of the screen.
     sizes = page.evaluate("""() => [...document.querySelectorAll('.today *')]
         .filter((el) => el.childElementCount === 0 && el.textContent.trim())
@@ -376,7 +510,7 @@ def check_records(page: Page, server: Server, today: str, lang: str) -> list:
     tx = TEXT[lang]
     records = server.get("api/records")["cycles"]
     stats = server.get(f"api/today?today={today}")["stats"]
-    tab(page, "records")
+    show_list(page, "records")
     rows = page.locator('[data-test="record"]')
     if not records:
         expect(page.locator('[data-test="records-empty"]')).to_contain_text(tx["recordsEmpty"])
@@ -426,15 +560,14 @@ def record_action(page: Page, record_id: int, action: str) -> None:
 def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
     tx = TEXT[lang]
     forecast = server.get(f"api/forecast?today={today}")
-    tab(page, "forecast")
-    # The trend: one line under the title (with statistics), no notes card.
+    show_list(page, "predictions")
+    # The trend: one line above the list (with statistics), no notes card.
     expect(page.locator('[data-test="notes"]')).to_have_count(0)
     trend = page.locator('[data-test="trend"]')
     if forecast["stats"] is None:
         expect(trend).to_have_count(0)
     else:
         expect(trend).to_have_count(1)
-        expect(page.locator('.screen-head [data-test="trend"]')).to_have_count(1)
         equal(text_of(page, '[data-test="trend"]'), tx["trend"].format(t=tx["trends"][forecast["stats"]["trend"]]), "trend")
     predictions = forecast["predictions"]
     if predictions is None:
@@ -477,10 +610,8 @@ def check_forecast(page: Page, server: Server, today: str, lang: str) -> dict:
         item = items.nth(i)
         get = lambda name: norm(item.locator(f'[data-test="{name}"]').text_content())  # noqa: E731
         equal(norm(item.locator(".item-number").text_content()), str(p["cycle-number"]), f"#{i} number")
-        equal(get("prediction-date"), near(p["date"], lang, today), f"#{i} date")
-        equal(get("prediction-period"),
-              tx["about"].format(days=tx["days"](p["predicted-duration"]), date=near(p["end-date"], lang, p["date"])),
-              f"#{i} period")
+        equal(get("prediction-date"), span(p["date"], p["end-date"], lang, today), f"#{i} days")
+        equal(get("prediction-period"), tx["about"].format(days=tx["days"](p["predicted-duration"])), f"#{i} period")
         equal(get("prediction-confidence"), tx["confidence"][p["confidence"]], f"#{i} confidence")
         equal(get("prediction-cycle"), tx["cycle"].format(days=tx["days"](p["predicted-cycle-length"])), f"#{i} cycle")
         equal(get("prediction-range"),
@@ -506,7 +637,8 @@ TYPE = """el => { const s = getComputedStyle(el); return [s.fontFamily, s.fontSi
 
 def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | None = None) -> None:
     titles, dates = {}, {}
-    for name, run in (("today", check_today), ("records", check_records), ("forecast", check_forecast)):
+    for name, run in (("today", check_today), ("calendar", check_calendar), ("records", check_records),
+                      ("forecast", check_forecast)):
         run(page, server, today, lang)
         titles[name] = page.locator(".screen-head .screen-title").first.evaluate(TYPE)
         strong = page.locator(".date-strong")
@@ -514,7 +646,7 @@ def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | N
             dates[name] = strong.first.evaluate(TYPE)
         if shots:
             shot(page, shots / f"{name}-{lang}.png")
-    # One heading style and one emphasised-date style on the three screens.
+    # One heading style and one emphasised-date style on every screen.
     equal(len({tuple(v) for v in titles.values()}), 1, f"screen titles alike: {titles}")
     check(len({tuple(v) for v in dates.values()}) <= 1, f"emphasised dates alike: {dates}")
     if server.get("api/records")["cycles"]:
@@ -575,8 +707,8 @@ def run(shots: Path, headed: bool) -> None:
                 shot(page, shots / "empty-records-zh.png")
 
                 # 2. Import the synthetic desktop file through the interface (in Settings).
-                tab(page, "records")
-                expect(page.locator('[data-test="data"]')).to_have_count(0)  # not on Records any more
+                show_list(page, "records")
+                expect(page.locator('[data-test="data"]')).to_have_count(0)  # not on the records list
                 open_settings(page)
                 expect(page.locator('[data-test="data"]')).to_be_visible()
                 page.set_input_files('[data-test="import-file"]', str(bad_file))
@@ -594,19 +726,24 @@ def run(shots: Path, headed: bool) -> None:
                     TEXT["zh"]["imported"].format(n=len(desktop["cycles"])))
                 equal(len(server.get("api/records")["cycles"]), 5, "records after import")
 
-                # 3. The three screens, zh, against the API: the latest period is late.
+                # 3. The two screens, zh, against the API: the latest period is late.
                 check_all(page, server, today, "zh", shots)
                 check(server.get(f"api/today?today={today}")["phase"]["is-late"], "synthetic data should be late")
+                first = server.get(f"api/forecast?today={today}")["predictions"][0]
+                print(f"Today's next period {server.get(f'api/today?today={today}')['phase']['next-period-date']},"
+                      f" the forecast's first {first['date']}")
 
                 # 4. Language switch, persisted across a reload with the last tab
-                #    (Settings being open is not remembered).
+                #    and the last list (Settings being open is not remembered).
                 set_lang(page, "en", "today")
                 expect(page).to_have_title("Yueyun")
                 check_all(page, server, today, "en", shots)
                 open_settings(page)
                 page.reload()
                 expect(page.locator('[data-test="settings"]')).to_have_count(0)
-                expect(page.locator('[data-tab="forecast"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator('[data-tab="calendar"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator('[data-view="list"]')).to_have_attribute("aria-pressed", "true")
+                expect(page.locator('[data-list="predictions"]')).to_have_attribute("aria-pressed", "true")
                 expect(page).to_have_title("Yueyun")
                 equal(page.evaluate("document.documentElement.lang"), "en", "html lang")
                 open_settings(page)
@@ -618,56 +755,90 @@ def run(shots: Path, headed: bool) -> None:
                 equal(page.evaluate("document.documentElement.lang"), "fr", "html lang")
                 tab(page, "today")
                 equal(text_of(page, '[data-tab="today"]'), "Aujourd’hui", "fr tab")
+                equal(text_of(page, '[data-tab="calendar"]'), "Calendrier", "fr tab")
                 fr_phase = server.get(f"api/today?today={today}")["phase"]["phase"]
                 equal(text_of(page, '[data-test="phase-name"]'), server.get("api/phases")[fr_phase]["name"]["fr"], "fr phase name")
                 shot(page, shots / "today-fr.png")
-                tab(page, "forecast")
+                show_list(page, "predictions")
                 expect(page.locator('[data-test="forecast-note"]')).to_contain_text("à titre indicatif")
                 shot(page, shots / "forecast-fr.png")
+                show_month(page)
+                equal(text_of(page, '[data-test="month-name"]'),
+                      f"{['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][today_date.month - 1]} {today_date.year}",
+                      "fr month")
+                shot(page, shots / "calendar-fr.png")
                 open_settings(page)
                 shot(page, shots / "settings-fr.png")
                 page.click('[data-lang="zh"]')
                 expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
                 expect(page).to_have_title("月韵")
 
-                # 5. Add: prefilled with today and the average period, saved as ongoing.
-                tab(page, "records")
+                # 5. The add form of the list: prefilled with today and the
+                #    average period; a start another record has is refused in the page.
+                show_list(page, "records")
                 stats = server.get(f"api/today?today={today}")["stats"]
                 page.click('[data-test="add"]')
                 expect(page.locator('[data-test="start"]')).to_have_value(today)
                 avg_end = (today_date + dt.timedelta(days=js_round(stats["avg-period-length"]) - 1)).isoformat()
                 expect(page.locator('[data-test="end"]')).to_have_value(avg_end)
                 expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endFilled"])
-                # A start date another record already has is refused in the page.
                 taken = server.get("api/records")["cycles"][1]["start"]
                 page.fill('[data-test="start"]', taken)
                 page.click('[data-test="clear-end"]')
                 refused_locally(TEXT["zh"]["duplicateStart"].format(date=fmt(taken, "zh")), "duplicate start")
-                start = (today_date - dt.timedelta(days=2)).isoformat()
-                page.fill('[data-test="start"]', start)
-                expect(page.locator('[data-test="form-error"]')).to_have_count(0)
-                expect(page.locator('[data-test="end"]')).to_have_value("")
                 expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endEmpty"])
-                sent = len(writes)
-                page.click('[data-test="save"]')
+                page.click(f'.sheet [aria-label="{TEXT["zh"]["close"]}"]')
                 expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
-                equal(len(writes) - sent, 1, "add: requests to api/cycles")
-                records = check_records(page, server, today, "zh")
-                equal(len(records), 6, "records after add")
+
+                # 6. On the calendar: nothing to record in the future; a period
+                #    started two days ago with one tap, going on up to today.
+                show_month(page)
+                tomorrow = plus(today, 1)
+                select_day(page, tomorrow)
+                expect(page.locator('[data-test="start-here"], [data-test="end-here"]')).to_have_count(0)
+                page.click('[data-test="go-today"]')
+                start = plus(today, -2)
+                select_day(page, start)
+                equal(text_of(page, '[data-test="start-here"]'), TEXT["zh"]["startHere"], "start button")
+                sent = len(writes)
+                page.click('[data-test="start-here"]')
+                expect(page.locator(f'[data-test="day"][data-day="{start}"]')).to_have_attribute("data-state", "period")
+                equal(writes[sent:], [f"POST {server.base}api/cycles"], "start: requests to api/cycles")
+                records = server.get("api/records")["cycles"]
+                equal(len(records), 6, "records after start")
                 added = records[0]
-                equal((added["start"], added["end"]), (start, None), "added record")
+                equal((added["start"], added["end"]), (start, None), "started record")
+                equal(panel_text(page, "day-status"), TEXT["zh"]["periodDay"].format(n=1), "started day")
+                check_calendar(page, server, today, "zh")
+                expect(page.locator(f'[data-test="day"][data-day="{tomorrow}"]')).not_to_have_attribute("data-state", "period")
+                check_records(page, server, today, "zh")
                 check_today(page, server, today, "zh")
                 expect(page.locator('[data-test="ongoing-hint"]')).to_be_visible()
                 shot(page, shots / "today-ongoing-zh.png")
 
-                # 6. Edit: an end before the start is refused in the page, in the
-                #    reader's language and without a request; then a valid end.
-                tab(page, "records")
-                row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
-                before = (today_date - dt.timedelta(days=5)).isoformat()
+                # 7. End it today from the calendar, with the preview of what is saved.
+                show_month(page)
+                equal(panel_text(page, "end-preview"),
+                      TEXT["zh"]["endPreview"].format(range=span(start, today, "zh", today), days=TEXT["zh"]["days"](3)),
+                      "end preview")
+                shot(page, shots / "calendar-end-zh.png")
+                sent = len(writes)
+                page.click('[data-test="end-here"]')
+                expect(page.locator('[data-test="end-here"]')).to_have_count(0)
+                equal(writes[sent:], [f"PUT {server.base}api/cycles/{added['id']}"], "end: requests to api/cycles")
+                records = server.get("api/records")["cycles"]
+                equal((records[0]["end"], records[0]["length"]), (today, 3), "ended record")
+                equal(panel_text(page, "day-range"), TEXT["zh"]["recorded"].format(range=span(start, today, "zh", today)), "ended range")
+                check_calendar(page, server, today, "zh")
+
+                # 8. Edit from the calendar: an end before the start is refused in
+                #    the page, in the reader's language and without a request;
+                #    then a valid end.
+                before = plus(today, -5)
                 for lang in ("en", "zh"):
-                    set_lang(page, lang, "records")
-                    row.locator('[data-test="add-end"]').click()
+                    set_lang(page, lang, "calendar")
+                    select_day(page, start)
+                    page.click('[data-test="day-edit"]')
                     expect(page.locator('[data-test="start"]')).to_have_value(start)
                     page.fill('[data-test="end"]', before)
                     refused_locally(TEXT[lang]["endBeforeStart"], f"end before start ({lang})")
@@ -675,22 +846,25 @@ def run(shots: Path, headed: bool) -> None:
                     if lang == "en":
                         page.click(f'.sheet [aria-label="{TEXT[lang]["close"]}"]')
                         expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
-                page.fill('[data-test="end"]', today)
+                yesterday = plus(today, -1)
+                page.fill('[data-test="end"]', yesterday)
                 expect(page.locator('[data-test="form-error"]')).to_have_count(0)
                 sent = len(writes)
                 page.click('[data-test="save"]')
                 expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
                 equal(writes[sent:], [f"PUT {server.base}api/cycles/{added['id']}"], "edit: requests to api/cycles")
                 records = check_records(page, server, today, "zh")
-                equal((records[0]["end"], records[0]["length"]), (today, 3), "edited record")
+                equal((records[0]["end"], records[0]["length"]), (yesterday, 2), "edited record")
+                check_calendar(page, server, today, "zh")
                 check_today(page, server, today, "zh")
                 check_forecast(page, server, today, "zh")
 
-                # 7. Delete through the in-app dialog (cancel first, then confirm).
-                tab(page, "records")
+                # 9. The list's "more" menu closes on Escape (focus back on its
+                #    button) and on a tap outside; then delete from the calendar
+                #    through the in-app dialog (cancel first, then confirm).
+                show_list(page, "records")
                 row = page.locator(f'[data-test="record"][data-id="{added["id"]}"]')
                 menu = page.locator('[data-test="record-menu"]')
-                # The "more" menu closes on Escape (focus back on its button) and on a tap outside.
                 row.locator('[data-test="more"]').click()
                 expect(menu).to_have_count(1)
                 expect(row.locator('[role="menuitem"]').first).to_be_focused()
@@ -705,18 +879,22 @@ def run(shots: Path, headed: bool) -> None:
                     check(box["height"] >= 43.9, f"menu item too small: {box['height']}")
                 page.mouse.click(5, 300)
                 expect(menu).to_have_count(0)
-                record_action(page, added["id"], "delete")
+                show_month(page)
+                select_day(page, start)
+                page.click('[data-test="day-delete"]')
                 expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
                 page.click('[role="alertdialog"] button:has-text("取消")')
                 expect(page.locator('[role="alertdialog"]')).to_have_count(0)
                 equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
-                record_action(page, added["id"], "delete")
+                page.click('[data-test="day-delete"]')
                 page.click(".confirm-ok")
-                expect(page.locator(f'[data-test="record"][data-id="{added["id"]}"]')).to_have_count(0)
+                expect(page.locator(f'[data-test="day"][data-day="{start}"]')).not_to_have_attribute("data-state", "period")
+                equal(len(server.get("api/records")["cycles"]), 5, "records after delete")
+                check_calendar(page, server, today, "zh")
                 equal(len(check_records(page, server, today, "zh")), 5, "records after delete")
                 check_today(page, server, today, "zh")
 
-                # 8. Export (in Settings): a download named by the server, holding the records.
+                # 10. Export (in Settings): a download named by the server, holding the records.
                 open_settings(page)
                 with page.expect_download() as download_info:
                     page.click('[data-test="export"]')
@@ -728,7 +906,7 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-test="data-note"]')).to_have_text(
                     TEXT["zh"]["exported"].format(name=f"yueyun-{today}.json"))
 
-                # 9. Import the export again: replaces 5 records with 5.
+                # 11. Import the export again: replaces 5 records with 5.
                 again = tmp_path / download.suggested_filename
                 download.save_as(str(again))
                 page.set_input_files('[data-test="import-file"]', str(again))
@@ -738,14 +916,15 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-test="data-note"]')).to_have_text(TEXT["zh"]["imported"].format(n=5))
                 check_all(page, server, today, "zh")
 
-                # 10. Phone layout: tab bar at the bottom, big enough targets, no sideways scroll.
+                # 12. Phone layout: tab bar at the bottom, big enough targets, no sideways scroll.
                 box = page.locator(".tabs").bounding_box()
                 assert box is not None
                 check(abs(box["y"] + box["height"] - VIEWPORT["height"]) < 1, "tab bar at the bottom")
                 def check_targets() -> None:
                     # The finger target: the box, grown by an invisible ::after
                     # margin where compact buttons have one.
-                    for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice').all():
+                    for target in page.locator('.tab, [data-test="menu"], .langs button, .btn, .choice, .seg-btn, '
+                                               '[data-test="day"], [data-test="month-title"], [data-month]').all():
                         if not target.is_visible():
                             continue
                         height = target.evaluate("""el => {
@@ -757,7 +936,18 @@ def run(shots: Path, headed: bool) -> None:
                         check(height >= 43.9, f"touch target too small: {norm(target.text_content())!r} {height}")
                     equal(page.evaluate("document.documentElement.scrollWidth"), VIEWPORT["width"], "page width")
 
+                check_targets()  # the predictions list
+                show_list(page, "records")
                 check_targets()
+                show_month(page)
+                check_targets()
+                page.click('[data-test="month-title"]')
+                expect(page.locator('[data-test="month-picker"]')).to_be_visible()
+                check_targets()
+                page.locator('[data-test="month-picker"] [data-month="1"]').click()
+                expect(page.locator('[data-test="month-picker"]')).to_have_count(0)
+                equal(text_of(page, '[data-test="month-name"]'), TEXT["zh"]["month"](today_date.year, 1), "picked month")
+                page.click('[data-test="go-today"]')
                 open_settings(page)
                 expect(page.locator('[data-test="show-code"]')).to_be_visible()
                 shot(page, shots / "settings-zh.png")
@@ -767,7 +957,7 @@ def run(shots: Path, headed: bool) -> None:
                 equal(text_of(page, '[data-test="version"]'), f"版本 {version}", "version")
                 equal(page.get_attribute('[data-test="link-privacy"]', "href"),
                       "https://yueyun.0k.io/privacy/?lang=zh", "privacy link")
-                tab(page, "records")
+                tab(page, "calendar")
                 check(not errors, f"page errors: {errors}")
                 browser.close()
         finally:

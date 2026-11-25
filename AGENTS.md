@@ -3,7 +3,8 @@
 Perimenopause cycle tracker for the phone (Android) first, from one code
 base that also runs in a browser and on the desktop.  Successor of the
 desktop app `~/Projects/yueyun` (Python + pywebview + compiled React),
-limited to three screens: **Today**, **Records**, **Yearly forecast**.
+limited to two screens: **Today** and **Calendar** (records looking back,
+forecast looking ahead, with a list view of each).
 
 ## Architecture
 

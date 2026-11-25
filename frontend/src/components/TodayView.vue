@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Today: one main card — the days until the next period (or late by), the
-// day it is expected, then the phase, the cycle day and where today sits
+// days it is expected on and how long it should last, then the phase, the cycle day and where today sits
 // among the four phases — and below it, folded, what deserves a doctor,
 // the stage of the transition and what the phase means (hormones,
 // symptoms, precautions, relief).
 import { computed } from 'vue';
 import { showKnowledge } from '../prefs';
-import { formatDayNear, yearsBetween } from '../dates';
-import { daysAround, lang, localList, localText, phaseBarName, t, textAround, type MessageKey } from '../i18n';
+import { addDays, formatDayNear, yearsBetween } from '../dates';
+import { daysAround, daysText, lang, localList, localText, phaseBarName, t, textAround, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import { PHASE_IDS, type CurrentPhase, type PhaseId, type SignId, type StageId } from '../types';
 import AppIcon from './AppIcon.vue';
@@ -91,6 +91,29 @@ const countdown = computed(() => {
   return p['is-late'] ? lateBy.value : p['days-until-next'];
 });
 
+/**
+ * How long the next period should last: the forecast's first prediction,
+ * else the average period rounded as the desktop app does.  Its start
+ * stays Today's own next-period date (the desktop app's two algorithms
+ * may differ by a day; neither is changed).
+ */
+const nextDuration = computed<number | null>(() => {
+  const first = data.forecast.value?.predictions?.[0];
+  if (first) return first['predicted-duration'];
+  const avg = info.value?.stats?.['avg-period-length'];
+  return avg ? Math.round(avg) : null;
+});
+
+/** "11月30日 – 12月4日": the expected days; the end's year only when it differs from the start's. */
+const nextRange = computed(() => {
+  const p = phase.value;
+  const days = nextDuration.value;
+  if (!p || days === null) return null;
+  const start = p['next-period-date'];
+  const end = addDays(start, days - 1);
+  return t('dayRange', { from: formatDayNear(start, lang.value, data.today), to: formatDayNear(end, lang.value, start) });
+});
+
 /** "天" / "days" after the big number. */
 const countdownUnit = computed(() => daysAround(countdown.value)[1]);
 
@@ -148,15 +171,20 @@ const retry = () => void store.load();
               <p class="hero-count">
                 <span class="hero-number" data-test="days-until-next">{{ countdown }}</span><span class="hero-unit">{{ countdownUnit }}</span>
               </p>
-              <p class="hero-next">
-                <span class="hero-next-label">{{ phase['is-late'] ? t('nextPeriodWas') : t('nextPeriod') }}</span> <span class="date-strong" data-test="next-period">{{ formatDayNear(phase['next-period-date'], lang, data.today) }}</span>
-              </p>
             </div>
             <!-- The phase's picture in its soft glow: warmth, not information -->
             <div class="hero-orb" aria-hidden="true">
               <PhaseIcon :phase="phase.phase" class="hero-icon" data-test="phase-icon" />
             </div>
           </div>
+          <!-- Late: the day it was due only.  Otherwise the days expected,
+               and how many (the whole card's width: it is a long line) -->
+          <p v-if="phase['is-late'] || !nextRange || nextDuration === null" class="hero-next">
+            <span class="hero-next-label">{{ phase['is-late'] ? t('nextPeriodWas') : t('nextPeriod') }}</span> <span class="date-strong" data-test="next-period">{{ formatDayNear(phase['next-period-date'], lang, data.today) }}</span>
+          </p>
+          <p v-else class="hero-next">
+            <span class="hero-next-label">{{ t('nextPeriodExpected') }}</span> <span class="date-strong" data-test="next-period">{{ nextRange }}</span><span class="hero-next-days" data-test="next-duration"> · {{ t('aboutDays', { days: daysText(nextDuration) }) }}</span>
+          </p>
 
           <div class="phase-row">
             <div class="phase-text">
@@ -339,9 +367,13 @@ const retry = () => void store.load();
 
 .hero-unit { font-size: var(--fs-l); }
 
-.hero-next { margin-top: var(--s-1); }
+.hero-next { margin-top: var(--s-2); }
 
-.hero-next-label { color: var(--muted); font-size: var(--fs-s); }
+.hero-next .date-strong { white-space: nowrap; }
+
+.hero-next-label, .hero-next-days { color: var(--muted); font-size: var(--fs-s); }
+
+.hero-next-days { white-space: nowrap; }
 
 /* Late: the number and its label in amber, the words say it. */
 .hero.late .hero-label, .hero.late .hero-unit { color: var(--amber-ink); }

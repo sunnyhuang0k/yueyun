@@ -10,3 +10,21 @@ const KNOWLEDGE_KEY = 'yueyun.knowledge';
 export const showKnowledge = ref(localStorage.getItem(KNOWLEDGE_KEY) !== 'off');
 
 watch(showKnowledge, (on) => localStorage.setItem(KNOWLEDGE_KEY, on ? 'on' : 'off'));
+
+/** How the Calendar screen shows the periods: a month grid, or lists. */
+export type CalendarMode = 'month' | 'list';
+
+const CALENDAR_KEY = 'yueyun.calendar';
+
+export const calendarMode = ref<CalendarMode>(localStorage.getItem(CALENDAR_KEY) === 'list' ? 'list' : 'month');
+
+watch(calendarMode, (mode) => localStorage.setItem(CALENDAR_KEY, mode));
+
+/** Which list the Calendar's list view shows: the records, or the predictions. */
+export type ListKind = 'records' | 'predictions';
+
+const LIST_KEY = 'yueyun.list';
+
+export const listKind = ref<ListKind>(localStorage.getItem(LIST_KEY) === 'predictions' ? 'predictions' : 'records');
+
+watch(listKind, (kind) => localStorage.setItem(LIST_KEY, kind));

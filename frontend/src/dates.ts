@@ -75,6 +75,24 @@ export function formatDayNear(day: string, lang: Lang, today: string, weekday = 
   return formatDay(day, lang, style);
 }
 
+/** A month as a calendar's title: "2026年12月" / "December 2026" / "décembre 2026". */
+export function formatMonth(year: number, month: number, lang: Lang): string {
+  return new Intl.DateTimeFormat(LOCALES[lang], { year: 'numeric', month: 'long' }).format(new Date(year, month - 1, 1));
+}
+
+/** The twelve months, short: "1月"… / "Jan"… / "janv."…, for a month picker. */
+export function monthNames(lang: Lang): string[] {
+  const format = new Intl.DateTimeFormat(LOCALES[lang], { month: 'short' });
+  return Array.from({ length: 12 }, (_, k) => format.format(new Date(2026, k, 1)));
+}
+
+/** The days of the week, Monday first, as a calendar's column heads: "一"… / "Mon"… / "lun"…. */
+export function weekdayNames(lang: Lang): string[] {
+  const format = new Intl.DateTimeFormat(LOCALES[lang], { weekday: lang === 'zh' ? 'narrow' : 'short' });
+  // 2024-01-01 was a Monday.  French abbreviations lose their dot: a column head, not a word in a sentence.
+  return Array.from({ length: 7 }, (_, k) => format.format(new Date(2024, 0, 1 + k)).replace(/\.$/, ''));
+}
+
 /** Whole years from `from` to `to` (both `YYYY-MM-DD`): an age. */
 export function yearsBetween(from: string, to: string): number {
   const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));

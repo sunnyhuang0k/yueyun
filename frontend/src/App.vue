@@ -3,30 +3,34 @@ import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { t, type MessageKey } from './i18n';
 import { createStore, STORE } from './state';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
-import ForecastView from './components/ForecastView.vue';
-import RecordsView from './components/RecordsView.vue';
+import CalendarView from './components/CalendarView.vue';
 import SettingsView from './components/SettingsView.vue';
 import TodayView from './components/TodayView.vue';
 
-type Tab = 'today' | 'records' | 'forecast';
+type Tab = 'today' | 'calendar';
 
 const TABS: readonly { id: Tab; label: MessageKey; icon: IconName }[] = [
   { id: 'today', label: 'tabToday', icon: 'sun' },
-  { id: 'records', label: 'tabRecords', icon: 'calendar' },
-  { id: 'forecast', label: 'tabForecast', icon: 'trend' },
+  { id: 'calendar', label: 'tabCalendar', icon: 'calendar' },
 ];
 
 const TAB_KEY = 'yueyun.tab';
 
+/** The screens of before the calendar, now in it. */
+const FORMER_TABS: Record<string, Tab> = { records: 'calendar', forecast: 'calendar' };
+
 function initialTab(): Tab {
   const saved = localStorage.getItem(TAB_KEY);
-  return TABS.some((tab) => tab.id === saved) ? (saved as Tab) : 'today';
+  if (saved !== null && saved in FORMER_TABS) return FORMER_TABS[saved];
+  return TABS.find((tab) => tab.id === saved)?.id ?? 'today';
 }
 
 const store = createStore();
 provide(STORE, store);
 
 const tab = ref<Tab>(initialTab());
+// A former screen's name becomes the name of the one it moved to.
+if (localStorage.getItem(TAB_KEY) !== null && localStorage.getItem(TAB_KEY) !== tab.value) localStorage.setItem(TAB_KEY, tab.value);
 watch(tab, (value) => {
   localStorage.setItem(TAB_KEY, value);
   document.documentElement.scrollTop = 0;
@@ -46,10 +50,10 @@ function openTab(id: Tab): void {
   tab.value = id;
 }
 
-/** Bumped to open the "new record" form on the Records screen. */
+/** Bumped to open the "new record" form on the Calendar screen. */
 const addRequest = ref(0);
 function addFromToday(): void {
-  openTab('records');
+  openTab('calendar');
   addRequest.value += 1;
 }
 
@@ -90,8 +94,7 @@ onBeforeUnmount(() => {
     <main class="main">
       <SettingsView v-if="settingsOpen" />
       <TodayView v-else-if="tab === 'today'" @add="addFromToday" />
-      <RecordsView v-else-if="tab === 'records'" :add-request="addRequest" />
-      <ForecastView v-else />
+      <CalendarView v-else :add-request="addRequest" />
     </main>
 
     <nav class="tabs" :aria-label="t('screens')">

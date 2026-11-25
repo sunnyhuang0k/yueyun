@@ -1,20 +1,19 @@
 <script setup lang="ts">
-// Records: every period, newest first, grouped by the year it started;
-// add, edit, delete.  Import and export of the desktop app's data.json
-// live in Settings (SettingsData).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { addDays, formatDay } from '../dates';
-import { daysText, errorText, lang, rangeText, t } from '../i18n';
+// The records list of the Calendar screen: every period, newest first,
+// grouped by the year it started (what a doctor wants to see), what sync
+// left to decide on top.  Adding, editing and deleting are the Calendar
+// screen's (one form, one confirmation for the month view and the list).
+// Import and export of the desktop app's data.json live in Settings.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { formatDay } from '../dates';
+import { daysText, lang, rangeText, t } from '../i18n';
 import { useStore } from '../state';
-import type { Cycle, NewCycle } from '../types';
+import type { Cycle } from '../types';
 import AppIcon from './AppIcon.vue';
-import ConfirmDialog from './ConfirmDialog.vue';
-import CycleSheet from './CycleSheet.vue';
 import LoadState from './LoadState.vue';
 import RecordDecisions from './RecordDecisions.vue';
 
-/** Incremented by the parent to open the "new record" form. */
-const props = defineProps<{ addRequest: number }>();
+const emit = defineEmits<{ add: []; edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
 
 const store = useStore();
 const data = store.data;
@@ -84,40 +83,8 @@ const groups = computed<YearGroup[]>(() => {
   return out;
 });
 
-// --- Add / edit form ---------------------------------------------------
-
-interface FormState {
-  cycle: Cycle | null;
-  start: string;
-  end: string;
-}
-const form = ref<FormState | null>(null);
-
-function openAdd(): void {
-  const avg = stats.value?.['avg-period-length'];
-  form.value = {
-    cycle: null,
-    start: data.today,
-    end: avg ? addDays(data.today, Math.round(avg) - 1) : '',
-  };
-}
-
-const openEdit = (cycle: Cycle): void => {
-  form.value = { cycle, start: cycle.start, end: cycle.end ?? '' };
-};
-
-watch(
-  () => props.addRequest,
-  (n) => {
-    if (n > 0) openAdd();
-  },
-  { immediate: true },
-);
-
-function save(value: NewCycle): Promise<unknown> {
-  const editing = form.value?.cycle;
-  return editing ? store.update(editing.id, value) : store.add(value);
-}
+const openEdit = (cycle: Cycle): void => emit('edit', cycle);
+const askDelete = (cycle: Cycle): void => emit('delete', cycle);
 
 // --- The "more" menu of a row (edit, delete) ------------------------------
 
@@ -185,39 +152,11 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeyDown);
 });
 
-// --- Delete --------------------------------------------------------------
-
-const deleting = ref<Cycle | null>(null);
-const deleteBusy = ref(false);
-const deleteError = ref<unknown>(null);
-
-function askDelete(cycle: Cycle): void {
-  deleting.value = cycle;
-  deleteError.value = null;
-}
-
-async function confirmDelete(): Promise<void> {
-  if (!deleting.value) return;
-  deleteBusy.value = true;
-  try {
-    await store.remove(deleting.value.id);
-    deleting.value = null;
-  } catch (e) {
-    deleteError.value = e;
-  } finally {
-    deleteBusy.value = false;
-  }
-}
-
 const retry = () => void store.load();
 </script>
 
 <template>
-  <section class="records" :aria-label="t('tabRecords')">
-    <header class="screen-head">
-      <h2 class="screen-title">{{ t('recordsTitle') }}</h2>
-    </header>
-
+  <section class="records" :aria-label="t('listRecords')">
     <LoadState :loading="data.records.loading" :error="data.records.error" :ready="data.records.value !== null" @retry="retry">
       <RecordDecisions />
       <div v-if="cycles.length === 0" class="card empty rise" data-test="records-empty">
@@ -302,29 +241,9 @@ const retry = () => void store.load();
     </LoadState>
 
     <!-- Always at hand, above the tab bar, under the thumb -->
-    <button type="button" class="btn btn-primary fab" data-test="add" @click="openAdd">
+    <button type="button" class="btn btn-primary fab" data-test="add" @click="emit('add')">
       <AppIcon name="plus" />{{ t('addRecord') }}
     </button>
-
-    <CycleSheet
-      v-if="form"
-      :cycle="form.cycle"
-      :start="form.start"
-      :end="form.end"
-      :cycles="cycles"
-      :save="save"
-      @close="form = null"
-    />
-
-    <ConfirmDialog
-      v-if="deleting"
-      :message="t('deleteConfirm')"
-      :confirm-label="t('delete')"
-      :busy="deleteBusy"
-      :error="deleteError ? errorText(deleteError) : null"
-      @confirm="confirmDelete"
-      @cancel="deleting = null"
-    />
   </section>
 </template>
 

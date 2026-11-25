@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// Yearly forecast: the current cycle trend under the title, then every
-// period expected within a year — the day it should start, how sure that
-// is, and the days it could start on, drawn on one time scale shared by
-// all the predictions so the uncertainty visibly grows with the distance.
-// The next three first, the rest on demand.
+// The predictions list of the Calendar screen: the current cycle trend,
+// then every period expected within a year — its predicted days and
+// length first, how sure that is, and the days it could start on, drawn
+// on one time scale shared by all the predictions so the uncertainty
+// visibly grows with the distance; the cycle length last.  The next
+// three first, the rest on demand.
 import { computed, ref } from 'vue';
 import { daysBetween, formatDayNear } from '../dates';
 import { confidenceName, daysText, lang, t, trendName } from '../i18n';
 import { useStore } from '../state';
 import type { Confidence, YearlyPrediction } from '../types';
 import AppIcon from './AppIcon.vue';
+import DayRange from './DayRange.vue';
 import LoadState from './LoadState.vue';
 
 const store = useStore();
@@ -74,13 +76,10 @@ const retry = () => void store.load();
 </script>
 
 <template>
-  <section class="forecast" :aria-label="t('tabForecast')">
-    <header class="screen-head">
-      <h2 class="screen-title">{{ t('forecastTitle') }}</h2>
-      <p v-if="stats" class="trend-line" data-test="trend">
-        <AppIcon name="trend" class="icon-s" />{{ t('trendLine', { trend: trendName(stats.trend) }) }}
-      </p>
-    </header>
+  <section class="forecast" :aria-label="t('listPredictions')">
+    <p v-if="stats" class="trend-line" data-test="trend">
+      <AppIcon name="trend" class="icon-s" />{{ t('trendLine', { trend: trendName(stats.trend) }) }}
+    </p>
 
     <LoadState :loading="data.forecast.loading" :error="data.forecast.error" :ready="forecast !== null" @retry="retry">
       <div v-if="!predictions" class="card empty rise" data-test="forecast-empty">
@@ -106,7 +105,11 @@ const retry = () => void store.load();
           >
             <div class="item-head">
               <span class="item-number" aria-hidden="true">{{ p['cycle-number'] }}</span>
-              <p class="item-date date-strong" data-test="prediction-date">{{ near(p.date) }}</p>
+              <div class="item-main">
+                <!-- The predicted days, start to end, then how long: read first -->
+                <p class="item-date date-strong" data-test="prediction-date"><DayRange :from="near(p.date)" :to="within(p['end-date'], p.date)" /></p>
+                <p class="item-period" data-test="prediction-period">{{ t('periodAboutDays', { days: daysText(p['predicted-duration']) }) }}</p>
+              </div>
               <span class="confidence">
                 <span class="gauge" aria-hidden="true">
                   <span v-for="k in 3" :key="k" class="gauge-dot" :class="{ on: k <= CONFIDENCE_DOTS[p.confidence] }" />
@@ -123,12 +126,9 @@ const retry = () => void store.load();
               <span class="dot" :style="{ left: `${at(0)}%` }" data-test="prediction-dot" />
             </div>
 
-            <p class="item-range" data-test="prediction-range">
-              {{ t('range', { from: within(p['range-min'], p.date), to: within(p['range-max'], p.date) }) }}
-            </p>
             <p class="item-meta">
-              <span data-test="prediction-period">
-                {{ t('periodAbout', { days: daysText(p['predicted-duration']), date: within(p['end-date'], p.date) }) }}
+              <span class="item-range" data-test="prediction-range">
+                {{ t('range', { from: within(p['range-min'], p.date), to: within(p['range-max'], p.date) }) }}
               </span>
               <span class="item-cycle" data-test="prediction-cycle">{{ t('cycleDays', { days: daysText(p['predicted-cycle-length']) }) }}</span>
             </p>
@@ -152,13 +152,12 @@ const retry = () => void store.load();
 </template>
 
 <style scoped>
-/* The trend, under the subtitle: a teal-washed chip. */
+/* The trend, above the list: a teal-washed chip. */
 .trend-line {
   display: inline-flex;
   align-items: flex-start;
-  align-self: flex-start;
   gap: var(--s-2);
-  margin-top: var(--s-3);
+  margin-bottom: var(--s-2);
   padding: var(--s-1) var(--s-3);
   border-radius: var(--r-m);
   background: var(--teal-wash);
@@ -203,7 +202,13 @@ const retry = () => void store.load();
 
 .item { padding: var(--s-4); }
 
-.item-head { display: flex; align-items: center; gap: var(--s-3); }
+.item-head { display: flex; align-items: flex-start; gap: var(--s-3); }
+
+.item-head .item-number, .item-head .confidence { margin-top: 0.0625rem; }
+
+.item-main { flex: 1; min-width: 0; }
+
+.item-period { color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-snug); }
 
 /* The prediction's number in a small rose pearl. */
 .item-number {
@@ -220,16 +225,10 @@ const retry = () => void store.load();
   font-variant-numeric: tabular-nums;
 }
 
-/* The predicted start: the line one reads first (.date-strong, by weight and colour). */
-.item-date { flex: 1; min-width: 0; line-height: var(--lh-snug); }
+/* The predicted days: the line one reads first (.date-strong, by weight and colour). */
+.item-date { line-height: var(--lh-snug); }
 
 .confidence { display: inline-flex; flex: none; align-items: center; gap: var(--s-2); color: var(--muted); font-size: var(--fs-xs-plus); }
-
-.gauge { display: inline-flex; gap: 0.1875rem; }
-
-.gauge-dot { width: 0.375rem; height: 0.375rem; border-radius: var(--r-full); background: var(--line); }
-
-.gauge-dot.on { background: var(--accent); }
 
 /* Range chart: a hairline axis, weekly ticks, the band, the dot. */
 .chart {
@@ -261,13 +260,19 @@ const retry = () => void store.load();
   transform: translate(-50%, -50%);
 }
 
-.item-range,
-.item-meta { margin-left: calc(var(--num) + var(--s-3)); color: var(--muted); font-size: var(--fs-xs-plus); line-height: var(--lh-snug); }
+/* The possible starts, then the cycle length, secondary; the cycle length
+   wraps as a whole under the range when both do not fit. */
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-3);
+  margin-left: calc(var(--num) + var(--s-3));
+  color: var(--muted);
+  font-size: var(--fs-xs-plus);
+  line-height: var(--lh-snug);
+}
 
 .item-range { color: var(--ink); }
-
-/* The cycle length wraps as a whole under the period when both do not fit. */
-.item-meta { display: flex; flex-wrap: wrap; column-gap: var(--s-3); margin-top: var(--s-1); }
 
 .item-cycle { white-space: nowrap; }
 
