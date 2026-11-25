@@ -581,13 +581,15 @@ def check_all(page: Page, server: Server, today: str, lang: str, shots: Path | N
     titles, dates = {}, {}
     for name, run in (("today", check_today), ("calendar", check_calendar), ("records", check_records)):
         run(page, server, today, lang)
-        titles[name] = page.locator(".screen-head .screen-title").first.evaluate(TYPE)
+        title = page.locator(".screen-head .screen-title")
+        if title.count():  # the calendar has its view switch in place of a title
+            titles[name] = title.first.evaluate(TYPE)
         strong = page.locator(".date-strong")
         if strong.count():
             dates[name] = strong.first.evaluate(TYPE)
         if shots:
             shot(page, shots / f"{name}-{lang}.png")
-    # One heading style and one emphasised-date style on every screen.
+    # One heading style (screens with a title) and one emphasised-date style.
     equal(len({tuple(v) for v in titles.values()}), 1, f"screen titles alike: {titles}")
     check(len({tuple(v) for v in dates.values()}) <= 1, f"emphasised dates alike: {dates}")
     if server.get("api/records")["cycles"]:

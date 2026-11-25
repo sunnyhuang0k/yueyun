@@ -118,29 +118,28 @@ const retry = () => void store.load();
 
 <template>
   <section class="calendar" :aria-label="t('tabCalendar')">
-    <!-- The title is the view switch: two words, the one shown in ink -->
+    <!-- On the line of the menu button: the view switch in place of a
+         title (the tab bar names the screen), 「今天」 next to the menu. -->
     <header class="screen-head">
       <div class="title-row">
-        <h2 class="screen-title views">
-          <span class="views-group" role="group" :aria-label="t('viewSwitch')" data-test="view-switch">
-            <template v-for="(m, k) in MODES" :key="m.id">
-              <span v-if="k > 0" class="views-sep" aria-hidden="true" />
-              <button
-                type="button"
-                class="view"
-                :aria-pressed="calendarMode === m.id"
-                :data-view="m.id"
-                @click="calendarMode = m.id"
-              >
-                {{ t(m.label) }}
-              </button>
-            </template>
-          </span>
-        </h2>
+        <h2 class="visually-hidden">{{ t('tabCalendar') }}</h2>
+        <div class="segmented" role="group" :aria-label="t('viewSwitch')" data-test="view-switch">
+          <button
+            v-for="m in MODES"
+            :key="m.id"
+            type="button"
+            class="seg-btn view"
+            :aria-pressed="calendarMode === m.id"
+            :data-view="m.id"
+            @click="calendarMode = m.id"
+          >
+            {{ t(m.label) }}
+          </button>
+        </div>
         <button
           v-if="calendarMode === 'month' && awayFromToday"
           type="button"
-          class="go-today"
+          class="btn btn-soft btn-small go-today"
           data-test="go-today"
           @click="goToday"
         >
@@ -185,64 +184,9 @@ const retry = () => void store.load();
 </template>
 
 <style scoped>
-/* On the line of the menu button: the view switch as the title, 「今天」
-   at its right, a quiet link. */
-.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); }
 
-/* The two words keep the title's font and size; the one not shown is
-   faint, the one shown in ink with a short rose line under it.  No
-   capsule, no border: a title that answers a tap. */
-.views-group { display: inline-flex; align-items: center; gap: var(--s-1); margin-left: calc(-1 * var(--s-2)); }
-
-.view {
-  position: relative;
-  min-height: var(--tap);
-  padding: 0 var(--s-2);
-  border: 0;
-  background: transparent;
-  color: var(--faint);
-  font: inherit;
-  letter-spacing: inherit;
-  transition: color var(--fast) var(--ease);
-}
-
-.view::after {
-  content: '';
-  position: absolute;
-  bottom: var(--s-1);
-  left: var(--s-2);
-  width: var(--s-4);
-  height: var(--stroke);
-  border-radius: var(--r-full);
-  background: var(--accent);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transform-origin: left;
-  transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease);
-}
-
-.view[aria-pressed='true'] { color: var(--ink-strong); }
-
-.view[aria-pressed='true']::after { opacity: 1; transform: none; }
-
-.view:active { color: var(--muted); }
-
-/* A thin slanted hairline between the two words. */
-.views-sep { width: var(--hairline); height: 0.9em; background: var(--faint); opacity: 0.6; transform: rotate(18deg); }
-
-.go-today {
-  min-height: var(--tap);
-  padding: 0 var(--s-2);
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-s);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
-  transition: color var(--fast) var(--ease);
-}
-
-.go-today:active { color: var(--accent-deep); }
+.go-today { white-space: nowrap; }
 
 .note { margin: var(--s-4) var(--s-2) 0; color: var(--muted); font-size: var(--fs-xs); text-align: center; }
 </style>

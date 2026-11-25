@@ -1099,7 +1099,7 @@ describe('Calendar', () => {
       expect(w.findAll('.tabs .tab').map((b) => b.attributes('data-tab'))).toEqual(['today', 'calendar']);
       expect(w.findAll('.tabs .tab').map((b) => b.text())).toEqual(['今日', '日历']);
       expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
-      expect(w.get('.screen-title [data-view="month"]').attributes('aria-pressed')).toBe('true');
+      expect(w.get('[data-view="month"]').attributes('aria-pressed')).toBe('true');
       expect(localStorage.getItem('yueyun.tab')).toBe('calendar');
       w.unmount();
       wrapper = null;
@@ -1411,9 +1411,9 @@ describe('Calendar', () => {
     localStorage.setItem('yueyun.list', 'predictions'); // the former predictions list: ignored
     const { w } = await openCalendar();
     expect(w.get('[data-view="month"]').attributes('aria-pressed')).toBe('true');
-    // The switch is the screen's title: no separate 「日历」 heading.
-    expect(w.findAll('.screen-title')).toHaveLength(1);
-    expect(w.findAll('.screen-title [data-test="view-switch"] button').map((b) => b.text())).toEqual(['日历', '列表']);
+    // The switch stands in place of the title: no visible 「日历」 heading.
+    expect(w.findAll('.calendar .screen-title')).toHaveLength(0);
+    expect(w.findAll('.screen-head [data-test="view-switch"] button').map((b) => b.text())).toEqual(['日历', '列表']);
     await w.get('[data-view="list"]').trigger('click');
     await flushPromises();
     expect(localStorage.getItem('yueyun.calendar')).toBe('list');

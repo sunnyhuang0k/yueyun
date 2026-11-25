@@ -107,6 +107,7 @@
   --s-7: 2rem;
   --s-8: 3rem;
   --tap: 2.75rem; /* smallest finger target */
+  --seg: 2.25rem; /* a segmented switch's button, seen; its finger target stays --tap */
   --tabbar: 4rem; /* tab bar height above the safe area */
   --tile-gap: 0.25rem; /* between two day tiles of the month grid */
   --tile-faint: 0.55; /* days of the months around */
@@ -399,6 +400,47 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 @keyframes pulse-soft {
   50% { opacity: 0.72; }
+}
+
+/* --- Segmented switch ---------------------------------------------- */
+
+/* Choices side by side in a capsule, one chosen (aria-pressed).  Buttons
+   look --seg high; an invisible margin keeps the finger target at --tap. */
+.segmented {
+  display: inline-flex;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border: var(--hairline) solid var(--card-edge);
+  border-radius: var(--r-full);
+  background: var(--accent-wash);
+}
+
+.seg-btn {
+  position: relative;
+  min-width: 4.5rem;
+  min-height: var(--seg);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-s);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.seg-btn::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--seg) - var(--tap)) / 2) 0;
+}
+
+.seg-btn[aria-pressed='true'] {
+  background: var(--card-solid);
+  color: var(--accent-deep);
+  font-weight: var(--fw-semi);
+  box-shadow: var(--shadow-1);
 }
 
 /* --- Form fields --------------------------------------------------- */
