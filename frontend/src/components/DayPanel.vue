@@ -115,29 +115,29 @@ function record(): void {
         <li data-test="day-possible">{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.possible)" />{{ around('possibleDays')[1] }}</li>
         <li data-test="day-cycle">{{ t('cycleDays', { days: daysText(info.prediction['predicted-cycle-length']) }) }}</li>
         <li class="confidence" data-test="day-confidence">
-          <span class="gauge" aria-hidden="true">
+          <span class="gauge" role="img" :aria-label="t('confidenceLevel', { level: confidenceName(info.prediction.confidence) })">
             <span v-for="k in 3" :key="k" class="gauge-dot" :class="{ on: k <= CONFIDENCE_DOTS[info.prediction.confidence] }" />
           </span>
-          {{ t('confidenceLevel', { level: confidenceName(info.prediction.confidence) }) }}
         </li>
       </ul>
     </template>
 
     <template v-else-if="info.state === 'possible'">
-      <p class="status status-possible" data-test="day-status">
-        <span class="swatch" aria-hidden="true" />{{ t('possibleDay') }}
-      </p>
-      <ul class="facts">
-        <li class="fact-strong" data-test="day-possible">{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.span)" />{{ around('possibleDays')[1] }}</li>
-        <li data-test="day-range">{{ around('predictedPeriod')[0] }}<DayRange v-bind="rangeOf(info.predicted)" />{{ around('predictedPeriod')[1] }}</li>
+      <!-- Said like the legend: the colour of the cell names the range. -->
+      <p class="status status-possible" data-test="day-status">{{ t('possibleDay') }}</p>
+      <ul class="facts keyed">
+        <li class="fact-strong key-possible" data-test="day-possible">
+          <span class="swatch" aria-hidden="true" />{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.span)" />{{ around('possibleDays')[1] }}
+        </li>
+        <li class="key-predicted" data-test="day-range">
+          <span class="swatch" aria-hidden="true" />{{ around('predictedPeriod')[0] }}<DayRange v-bind="rangeOf(info.predicted)" />{{ around('predictedPeriod')[1] }}
+        </li>
         <li class="confidence" data-test="day-confidence">
-          <span class="gauge" aria-hidden="true">
+          <span class="gauge" role="img" :aria-label="t('confidenceLevel', { level: confidenceName(info.prediction.confidence) })">
             <span v-for="k in 3" :key="k" class="gauge-dot" :class="{ on: k <= CONFIDENCE_DOTS[info.prediction.confidence] }" />
           </span>
-          {{ t('confidenceLevel', { level: confidenceName(info.prediction.confidence) }) }}
         </li>
       </ul>
-      <p class="hint" data-test="day-hint">{{ t('possibleHint') }}</p>
     </template>
 
     <p v-else-if="info.cycleDay !== null" class="cycle-day" data-test="day-cycle-day">{{ t('cycleDayN', { n: info.cycleDay }) }}</p>
@@ -178,7 +178,8 @@ function record(): void {
 
 .panel { padding: var(--s-4) var(--s-5) var(--s-5); }
 
-.panel-date { font-size: var(--fs-l); }
+/* Set like the month's title above. */
+.panel-date { font-family: var(--font-display); font-size: var(--fs-l); font-weight: var(--fw-display); letter-spacing: var(--track-title); }
 
 /* What the day is: one line in the colour of its cell. */
 .status {
@@ -197,7 +198,17 @@ function record(): void {
 
 .status-predicted { --swatch: var(--day-predicted); }
 
-.status-possible { --swatch: var(--day-possible); color: var(--muted); }
+/* As small as the legend's words. */
+.status-possible { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
+
+/* Lines led by the swatch of their colour, like the legend. */
+.facts.keyed { padding-left: 0; }
+
+.keyed li { display: flex; align-items: center; gap: var(--s-2); }
+
+.key-possible { --swatch: var(--day-possible); }
+
+.key-predicted { --swatch: var(--day-predicted); }
 
 
 .facts {

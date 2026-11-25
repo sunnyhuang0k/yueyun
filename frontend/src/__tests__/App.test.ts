@@ -1272,9 +1272,11 @@ describe('Calendar', () => {
     expect(panel(w, 'day-status')).toBe('预计经期第 2 天');
     expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
     expect(panel(w, 'day-length')).toBe('经期约 5 天');
-    expect(panel(w, 'day-possible')).toBe('可能的经期日子：11月26日 – 12月4日');
+    expect(panel(w, 'day-possible')).toBe('可能范围：11月26日 – 12月4日');
     expect(panel(w, 'day-cycle')).toBe('周期 31 天');
-    expect(panel(w, 'day-confidence')).toBe('可信度：比较准');
+    // The confidence as three dots only; its words for screen readers.
+    expect(panel(w, 'day-confidence')).toBe('');
+    expect(w.get('[data-test="day-confidence"] .gauge').attributes('aria-label')).toBe('可信度：比较准');
     expect(w.findAll('[data-test="day-confidence"] .gauge-dot.on')).toHaveLength(3);
     expect(has(w, 'start-here')).toBe(false);
     expect(has(w, 'end-here')).toBe(false);
@@ -1282,16 +1284,17 @@ describe('Calendar', () => {
 
     await pickDay(w, '2026-11-27');
     expect(panel(w, 'day-status')).toBe('可能是经期');
-    expect(panel(w, 'day-possible')).toBe('可能的经期日子：11月26日 – 12月4日');
+    expect(panel(w, 'day-possible')).toBe('可能范围：11月26日 – 12月4日');
     expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
-    expect(panel(w, 'day-hint')).toContain('只是估计');
+    expect(has(w, 'day-hint')).toBe(false);
+    expect(w.findAll('[data-test="day-panel"] .keyed .swatch')).toHaveLength(2); // led by their colours
     expect(has(w, 'start-here')).toBe(false);
     setLang('en');
     await flushPromises();
     expect(panel(w, 'day-status')).toBe('Possibly a period day');
     await pickDay(w, '2026-11-29');
     expect(panel(w, 'day-status')).toBe('Estimated period day 2');
-    expect(panel(w, 'day-confidence')).toBe('Confidence: Fairly sure');
+    expect(w.get('[data-test="day-confidence"] .gauge').attributes('aria-label')).toBe('Confidence: Fairly sure');
     setLang('zh');
     await flushPromises();
 
@@ -1305,7 +1308,7 @@ describe('Calendar', () => {
     // Over new year: the end's year.
     await pickDay(w, '2026-12-30');
     expect(panel(w, 'day-range')).toBe('预计经期：12月29日 – 2027年1月2日');
-    expect(panel(w, 'day-confidence')).toBe('可信度：大致');
+    expect(w.findAll('[data-test="day-confidence"] .gauge-dot.on')).toHaveLength(2);
   });
 
   it('starts a period on a past day, then ends it on another', async () => {
