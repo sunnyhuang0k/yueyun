@@ -1,17 +1,15 @@
 <script setup lang="ts">
 // Calendar: the past (the records) and the future (the forecast) on one
 // screen, either as a month of days — tap a day to see what it is and
-// record on it — or as lists: the records (what a doctor wants to see)
-// and the predictions.  Adding, editing and deleting records, from the
-// month or from the list, all go through here.
-import { computed, ref, watch } from 'vue';
+// record a period's start or end on it — or as lists: the records (what
+// a doctor wants to see) and the predictions.  Editing and deleting
+// records, from the month or from the list, go through here.
+import { computed, ref } from 'vue';
 import { addMonths, inMonth, monthOf, type CalendarData, type Month } from '../calendar';
-import { addDays } from '../dates';
 import { errorText, t, type MessageKey } from '../i18n';
 import { calendarMode, listKind, type CalendarMode, type ListKind } from '../prefs';
 import { useStore } from '../state';
 import type { Cycle, NewCycle } from '../types';
-import AppIcon from './AppIcon.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import CycleSheet from './CycleSheet.vue';
 import DayPanel from './DayPanel.vue';
@@ -20,9 +18,6 @@ import LoadState from './LoadState.vue';
 import MonthCalendar from './MonthCalendar.vue';
 import MonthPicker from './MonthPicker.vue';
 import RecordList from './RecordList.vue';
-
-/** Incremented by the parent to open the "new record" form. */
-const props = defineProps<{ addRequest: number }>();
 
 const store = useStore();
 const data = store.data;
@@ -79,39 +74,18 @@ function pick(month: Month): void {
   show(month);
 }
 
-// --- Add / edit form ------------------------------------------------------
+// --- Edit form ---------------------------------------------------------------
 
-interface FormState {
-  cycle: Cycle | null;
-  start: string;
-  end: string;
-}
-const form = ref<FormState | null>(null);
-
-/** A new record from `start` (today or before), its end prefilled from the average period. */
-function openAdd(start: string = data.today): void {
-  const avg = data.todayInfo.value?.stats?.['avg-period-length'];
-  form.value = { cycle: null, start, end: avg ? addDays(start, Math.round(avg) - 1) : '' };
-}
-
-/** From the month: the chosen day, unless it is still to come. */
-const addFromMonth = (): void => openAdd(selected.value <= data.today ? selected.value : data.today);
+/** The record whose dates are being edited. */
+const editing = ref<Cycle | null>(null);
 
 const openEdit = (cycle: Cycle): void => {
-  form.value = { cycle, start: cycle.start, end: cycle.end ?? '' };
+  editing.value = cycle;
 };
 
-watch(
-  () => props.addRequest,
-  (n) => {
-    if (n > 0) openAdd();
-  },
-  { immediate: true },
-);
-
 function save(value: NewCycle): Promise<unknown> {
-  const editing = form.value?.cycle;
-  return editing ? store.update(editing.id, value) : store.add(value);
+  const cycle = editing.value;
+  return cycle ? store.update(cycle.id, value) : Promise.resolve();
 }
 
 // --- Delete -----------------------------------------------------------------
@@ -182,9 +156,6 @@ const retry = () => void store.load();
         />
         <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" @delete="askDelete" />
       </div>
-      <button type="button" class="btn btn-block add" data-test="calendar-add" @click="addFromMonth">
-        <AppIcon name="plus" />{{ t('addRecord') }}
-      </button>
       <p v-if="hasPredictions" class="note" data-test="calendar-note">{{ t('forecastNote') }}</p>
     </LoadState>
 
@@ -202,21 +173,13 @@ const retry = () => void store.load();
           {{ t(l.label) }}
         </button>
       </div>
-      <RecordList v-if="listKind === 'records'" @add="openAdd()" @edit="openEdit" @delete="askDelete" />
+      <RecordList v-if="listKind === 'records'" @edit="openEdit" @delete="askDelete" />
       <ForecastList v-else />
     </template>
 
     <MonthPicker v-if="picking" :month="shown" :today="data.today" @pick="pick" @close="picking = false" />
 
-    <CycleSheet
-      v-if="form"
-      :cycle="form.cycle"
-      :start="form.start"
-      :end="form.end"
-      :cycles="cycles"
-      :save="save"
-      @close="form = null"
-    />
+    <CycleSheet v-if="editing" :cycle="editing" :cycles="cycles" :save="save" @close="editing = null" />
 
     <ConfirmDialog
       v-if="deleting"
@@ -240,8 +203,6 @@ const retry = () => void store.load();
   /* Under the menu button's line: the whole width again. */
   margin: var(--s-2) calc(-1 * (var(--tap) + var(--s-2))) 0 0;
 }
-
-.add { margin-top: var(--s-4); background: var(--card); color: var(--accent-deep); }
 
 .note { margin: var(--s-4) var(--s-2) 0; color: var(--muted); font-size: var(--fs-xs); text-align: center; }
 

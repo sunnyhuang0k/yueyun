@@ -1,7 +1,8 @@
 // The month calendar, as pure functions of the records, the forecast and
 // today, on `YYYY-MM-DD` texts (dates.ts): which days are recorded
 // period days, which are predicted, which are possible, and what can be
-// recorded on a day.
+// recorded on a day.  The past shows only what was recorded: predicted
+// and possible days start today.
 //
 // Predictions come only from api/forecast, unchanged (algorithm parity
 // with the desktop app): this module only lays them out on days.
@@ -55,10 +56,28 @@ export const within = (day: string, span: Span): boolean => span.start <= day &&
 /** Days a span covers, both ends included. */
 export const spanLength = (span: Span): number => daysBetween(span.start, span.end) + 1;
 
-/** The days a record covers; an ongoing period, from its start up to today only. */
-export function recordSpan(cycle: Cycle, today: string): Span {
+/** The first day of the next newer record after `cycle`, if any. */
+export function nextStart(cycle: Cycle, cycles: readonly Cycle[]): string | null {
+  return cycles.reduce<string | null>((next, c) => (c.start > cycle.start && (next === null || c.start < next) ? c.start : next), null);
+}
+
+/**
+ * An open record (no end yet) followed by a newer one: an older period
+ * being back-filled, its start given and its end still to come.  The
+ * open record without a newer one is the period going on now.
+ */
+export const endMissing = (cycle: Cycle, cycles: readonly Cycle[]): boolean =>
+  cycle.end === null && nextStart(cycle, cycles) !== null;
+
+/**
+ * The days a record covers.  The period going on: from its start up to
+ * today only.  An older period whose end is not given yet: its first day
+ * only (nothing is known of the others).
+ */
+export function recordSpan(cycle: Cycle, data: CalendarData): Span {
   if (cycle.end) return { start: cycle.start, end: cycle.end };
-  return { start: cycle.start, end: today < cycle.start ? cycle.start : today };
+  if (endMissing(cycle, data.cycles)) return { start: cycle.start, end: cycle.start };
+  return { start: cycle.start, end: data.today < cycle.start ? cycle.start : data.today };
 }
 
 /** The predicted period: its predicted start to its predicted end. */
@@ -73,7 +92,7 @@ export const possibleSpan = (p: YearlyPrediction): Span => ({
   end: addDays(p['range-max'], p['predicted-duration'] - 1),
 });
 
-/** The newest record still without an end: the period going on now. */
+/** The record still without an end (one at most): the period going on, or an older one being back-filled. */
 export const ongoingCycle = (cycles: readonly Cycle[]): Cycle | null => cycles.find((c) => c.end === null) ?? null;
 
 /** What the calendar is drawn from. */
@@ -94,7 +113,10 @@ export type DayInfo =
       /** Day of the period, 1 on its first day. */
       dayN: number;
       span: Span;
+      /** No end yet: the period going on now. */
       ongoing: boolean;
+      /** No end yet, and a newer record after it: an older period being back-filled. */
+      endMissing: boolean;
     }
   | { state: 'predicted'; prediction: YearlyPrediction; dayN: number; span: Span; possible: Span }
   | { state: 'possible'; prediction: YearlyPrediction; span: Span; predicted: Span }
@@ -109,15 +131,20 @@ export type DayState = DayInfo['state'];
 /**
  * What `day` is.  A recorded day wins over a predicted one, a predicted
  * day over a possible one; a day possible for two predictions belongs to
- * the one whose predicted start is nearest.
+ * the one whose predicted start is nearest.  Days before today are never
+ * predicted nor possible: the past shows only what was recorded (a late
+ * period's expected days are not painted behind today).
  */
 export function dayInfo(day: string, data: CalendarData): DayInfo {
   for (const [index, cycle] of data.cycles.entries()) {
-    const span = recordSpan(cycle, data.today);
+    const span = recordSpan(cycle, data);
     if (within(day, span)) {
-      return { state: 'period', cycle, index, dayN: daysBetween(span.start, day) + 1, span, ongoing: cycle.end === null };
+      const missing = endMissing(cycle, data.cycles);
+      const ongoing = cycle.end === null && !missing;
+      return { state: 'period', cycle, index, dayN: daysBetween(span.start, day) + 1, span, ongoing, endMissing: missing };
     }
   }
+  if (day < data.today) return { state: 'none', cycleDay: cycleDay(day, data) };
   for (const prediction of data.predictions) {
     const span = predictedSpan(prediction);
     if (within(day, span)) {
@@ -164,13 +191,19 @@ export type DayAction =
   | null;
 
 /**
- * Only today or earlier (a period starts and ends when it happened):
- * with a period going on, end it on any day from its start to today;
- * otherwise start one on any day not already in a recorded period.
+ * Only today or earlier (a period starts and ends when it happened), one
+ * record open at a time.  With one open, end it on any day from its
+ * start up to today and before the next record's start; nothing else.
+ * Otherwise start one on any day not already in a recorded period: an
+ * old period is back-filled by its start, then its end.
  */
 export function dayAction(day: string, data: CalendarData): DayAction {
   if (day > data.today) return null;
-  const ongoing = ongoingCycle(data.cycles);
-  if (ongoing) return day >= ongoing.start ? { kind: 'end', cycle: ongoing, span: { start: ongoing.start, end: day } } : null;
+  const open = ongoingCycle(data.cycles);
+  if (open) {
+    const next = nextStart(open, data.cycles);
+    const last = next !== null && addDays(next, -1) < data.today ? addDays(next, -1) : data.today;
+    return day >= open.start && day <= last ? { kind: 'end', cycle: open, span: { start: open.start, end: day } } : null;
+  }
   return dayInfo(day, data).state === 'period' ? null : { kind: 'start' };
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Add or edit one period: start date, optional end date (empty while it
-// lasts).  The common mistakes are caught here, in the reader's language,
+// Edit the dates of one recorded period: start date, optional end date
+// (empty while it lasts).  New periods are recorded on the calendar
+// (经期开始 / 经期结束).  The common mistakes are caught here, in the reader's language,
 // before anything is sent; the server stays the judge of everything else
 // and its refusal is shown after a translated "could not save".
 import { computed, ref, watch } from 'vue';
@@ -10,19 +11,16 @@ import type { Cycle, NewCycle } from '../types';
 import BottomSheet from './BottomSheet.vue';
 
 const props = defineProps<{
-  /** The record being edited, or null for a new one. */
-  cycle: Cycle | null;
-  /** Prefilled dates of a new record. */
-  start: string;
-  end: string;
+  /** The record being edited. */
+  cycle: Cycle;
   /** Every current record, to catch a start date already taken. */
   cycles: readonly Cycle[];
   save: (value: NewCycle) => Promise<unknown>;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const start = ref(props.cycle ? props.cycle.start : props.start);
-const end = ref(props.cycle ? (props.cycle.end ?? '') : props.end);
+const start = ref(props.cycle.start);
+const end = ref(props.cycle.end ?? '');
 const saving = ref(false);
 
 type Problem =
@@ -30,15 +28,12 @@ type Problem =
   | { kind: 'server'; error: unknown };
 const problem = ref<Problem | null>(null);
 
-const editing = computed(() => props.cycle !== null);
-
 /** What is wrong with the dates before asking the server, or null. */
 function check(): Problem | null {
   if (!start.value || !isValidDay(start.value)) return { kind: 'invalid', key: 'startRequired' };
   // `YYYY-MM-DD` texts sort like the days they name.
   if (end.value && end.value < start.value) return { kind: 'invalid', key: 'endBeforeStart' };
-  const editedId = props.cycle?.id;
-  if (props.cycles.some((c) => c.id !== editedId && c.start === start.value)) {
+  if (props.cycles.some((c) => c.id !== props.cycle.id && c.start === start.value)) {
     return { kind: 'invalid', key: 'duplicateStart', params: { date: start.value } };
   }
   return null;
@@ -74,7 +69,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <BottomSheet :title="editing ? t('formEditTitle') : t('formNewTitle')" @close="emit('close')">
+  <BottomSheet :title="t('formEditTitle')" @close="emit('close')">
     <form class="cycle-form" data-test="cycle-form" novalidate @submit.prevent="submit">
       <label class="field">
         <span class="label">{{ t('startDate') }}</span>
@@ -92,7 +87,7 @@ async function submit(): Promise<void> {
       </div>
       <p v-if="message" class="alert" role="alert" data-test="form-error">{{ message }}</p>
       <button type="submit" class="btn btn-primary btn-block submit" :disabled="saving" data-test="save">
-        {{ saving ? t('saving') : editing ? t('saveEdit') : t('saveNew') }}
+        {{ saving ? t('saving') : t('saveEdit') }}
       </button>
     </form>
   </BottomSheet>

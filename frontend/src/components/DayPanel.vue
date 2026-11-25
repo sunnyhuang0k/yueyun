@@ -32,6 +32,13 @@ const rangeOf = (span: Span): { from: string; to: string } => ({
   to: formatDayNear(span.end, lang.value, span.start),
 });
 
+/** A recorded period's days; without an end: going on now, or its end still to give. */
+function openRange(i: { span: Span; ongoing: boolean; endMissing: boolean }): { from: string; to: string } {
+  if (i.ongoing) return { from: near(i.span.start), to: t('ongoing') };
+  if (i.endMissing) return { from: near(i.span.start), to: t('endMissing') };
+  return rangeOf(i.span);
+}
+
 /** The words of a line around its span of days, other values filled in. */
 const around = (key: MessageKey, params: Record<string, string> = {}): [string, string] => textAround(key, 'range', params);
 
@@ -89,11 +96,13 @@ function record(): void {
       </p>
       <ul class="facts">
         <li class="fact-strong" data-test="day-range">
-          {{ around('recordedPeriod')[0] }}<DayRange v-bind="info.ongoing ? { from: near(info.span.start), to: t('ongoing') } : rangeOf(info.span)" />{{ around('recordedPeriod')[1] }}
+          {{ around('recordedPeriod')[0] }}<DayRange v-bind="openRange(info)" />{{ around('recordedPeriod')[1] }}
         </li>
-        <li data-test="day-length">{{ info.ongoing ? t('recordOngoingMeta') : t('periodDays', { days: daysText(spanLength(info.span)) }) }}</li>
+        <li v-if="!info.endMissing" data-test="day-length">{{ info.ongoing ? t('recordOngoingMeta') : t('periodDays', { days: daysText(spanLength(info.span)) }) }}</li>
         <li v-if="cycleLength !== null" data-test="day-cycle">{{ t('cycleDays', { days: daysText(cycleLength) }) }}</li>
       </ul>
+      <!-- Back-filling an old period: its start is in, its end comes next -->
+      <p v-if="info.endMissing" class="hint" data-test="backfill-hint">{{ t('backfillHint') }}</p>
     </template>
 
     <template v-else-if="info.state === 'predicted'">

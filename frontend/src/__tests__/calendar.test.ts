@@ -9,6 +9,8 @@ import {
   monthDays,
   monthGrid,
   monthOf,
+  endMissing,
+  nextStart,
   ongoingCycle,
   possibleSpan,
   recordSpan,
@@ -127,17 +129,18 @@ describe('recorded periods', () => {
   it('fills an ongoing period from its start up to today only', () => {
     const d = data([cycle(2, '2026-11-22', null), cycle(1, '2026-10-20', '2026-10-24')], [], '2026-11-25');
     expect(daysIn({ year: 2026, month: 11 }, d, 'period')).toEqual(['2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25']);
-    expect(recordSpan(d.cycles[0], d.today)).toEqual({ start: '2026-11-22', end: '2026-11-25' });
+    expect(recordSpan(d.cycles[0], d)).toEqual({ start: '2026-11-22', end: '2026-11-25' });
     const info = dayInfo('2026-11-25', d);
     expect(info.state).toBe('period');
     if (info.state === 'period') {
       expect(info.dayN).toBe(4);
       expect(info.ongoing).toBe(true);
+      expect(info.endMissing).toBe(false);
       expect(info.index).toBe(0);
     }
     expect(ongoingCycle(d.cycles)?.id).toBe(2);
     // An ongoing period starting today: just today.
-    expect(recordSpan(cycle(3, '2026-11-25', null), '2026-11-25')).toEqual({ start: '2026-11-25', end: '2026-11-25' });
+    expect(recordSpan(cycle(3, '2026-11-25', null), data([], [], '2026-11-25'))).toEqual({ start: '2026-11-25', end: '2026-11-25' });
   });
 
   it('fills every day of a period crossing a week end and a month end, faint outside the month', () => {
@@ -200,7 +203,7 @@ describe('predictions', () => {
     const early = cycle(2, '2026-11-28', null);
     const now = data([early, LAST], [NEXT], '2026-11-30');
     const s = states({ year: 2026, month: 11 }, now);
-    expect(s['2026-11-27']).toBe('possible');
+    expect(s['2026-11-27']).toBe('none'); // possible, but in the past
     expect(s['2026-11-28']).toBe('period');
     expect(s['2026-11-30']).toBe('period'); // predicted too, recorded wins
     const dec = states({ year: 2026, month: 12 }, now);
@@ -214,16 +217,35 @@ describe('predictions', () => {
   });
 
   it('lets an ongoing period win over a first prediction overlapping it', () => {
-    // Late period recorded today; the forecast still begins from the previous start.
+    // Late period recorded yesterday; the forecast still begins from the previous start.
     const ongoing = cycle(2, '2026-11-24', null);
-    const overlap = prediction(1, '2026-11-22', '2026-11-26', '2026-11-20', '2026-11-24');
+    const overlap = prediction(1, '2026-11-22', '2026-11-28', '2026-11-20', '2026-11-26');
     const d2 = data([ongoing, LAST], [overlap], '2026-11-25');
     const s = states({ year: 2026, month: 11 }, d2);
-    expect(['2026-11-22', '2026-11-23'].map((day) => s[day])).toEqual(['predicted', 'predicted']);
+    expect(['2026-11-22', '2026-11-23'].map((day) => s[day])).toEqual(['none', 'none']); // the past: recorded only
     expect(['2026-11-24', '2026-11-25'].map((day) => s[day])).toEqual(['period', 'period']);
     expect(s['2026-11-26']).toBe('predicted');
-    expect(s['2026-11-27']).toBe('possible');
-    expect(s['2026-11-20']).toBe('possible');
+    expect(s['2026-11-29']).toBe('possible');
+  });
+
+  it('shows only what was recorded before today: a late period paints nothing behind today', () => {
+    // Expected 11-20..11-24 (possible 11-18..11-28); today 11-23, nothing recorded since 11-01.
+    const late = prediction(1, '2026-11-20', '2026-11-24', '2026-11-18', '2026-11-24');
+    const d2 = data([LAST], [late], '2026-11-23');
+    const s = states({ year: 2026, month: 11 }, d2);
+    expect(['2026-11-17', '2026-11-18', '2026-11-20', '2026-11-22'].map((day) => s[day])).toEqual(['none', 'none', 'none', 'none']);
+    // From today on, the forecast as it is.
+    expect(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-28', '2026-11-29'].map((day) => s[day])).toEqual([
+      'predicted',
+      'predicted',
+      'possible',
+      'possible',
+      'none',
+    ]);
+    // A past day is a plain day of the cycle, never "predicted day N".
+    expect(dayInfo('2026-11-21', d2)).toEqual({ state: 'none', cycleDay: null }); // past the next predicted start
+    expect(dayInfo('2026-11-15', d2)).toEqual({ state: 'none', cycleDay: 15 });
+    expect(dayInfo('2026-11-23', d2)).toMatchObject({ state: 'predicted', dayN: 4 });
   });
 
   it('starts a predicted period on its day 1, right after possible days', () => {
@@ -252,5 +274,38 @@ describe('recording on a day', () => {
     expect(dayAction('2026-11-27', d)).toBeNull(); // not in the future
     expect(dayAction('2026-11-21', d)).toBeNull(); // before it: no second period while one goes on
     expect(dayAction('2026-11-03', d)).toBeNull();
+  });
+
+  it('back-fills an old period: its start, then its end before the next record', () => {
+    const NEWER = cycle(2, '2026-11-20', '2026-11-24');
+    const before = data([NEWER, LAST], [], '2026-11-26');
+    expect(dayAction('2026-10-04', before)).toEqual({ kind: 'start' }); // between two records
+    // Started on 10-04: open, but a newer record follows it.
+    const old = cycle(3, '2026-10-04', null);
+    const d = data([NEWER, old, LAST], [], '2026-11-26');
+    expect(nextStart(old, d.cycles)).toBe('2026-11-01');
+    expect(nextStart(NEWER, d.cycles)).toBeNull();
+    expect(endMissing(old, d.cycles)).toBe(true);
+    expect(endMissing(NEWER, d.cycles)).toBe(false);
+    expect(ongoingCycle(d.cycles)?.id).toBe(3);
+    // Only its first day is drawn (not up to today over the newer periods).
+    expect(recordSpan(old, d)).toEqual({ start: '2026-10-04', end: '2026-10-04' });
+    expect(daysIn({ year: 2026, month: 10 }, d, 'period')).toEqual(['2026-10-04']);
+    expect(dayInfo('2026-10-04', d)).toMatchObject({ state: 'period', dayN: 1, ongoing: false, endMissing: true });
+    expect(dayInfo('2026-11-03', d)).toMatchObject({ state: 'period', cycle: { id: 1 } });
+    // Its end: from its start to the day before the next record.
+    expect(dayAction('2026-10-04', d)).toEqual({ kind: 'end', cycle: old, span: { start: '2026-10-04', end: '2026-10-04' } });
+    expect(dayAction('2026-10-08', d)).toEqual({ kind: 'end', cycle: old, span: { start: '2026-10-04', end: '2026-10-08' } });
+    expect(dayAction('2026-10-31', d)).toMatchObject({ kind: 'end' });
+    expect(dayAction('2026-11-01', d)).toBeNull(); // the next record's start
+    expect(dayAction('2026-11-25', d)).toBeNull(); // no other start while it is open
+    expect(dayAction('2026-10-03', d)).toBeNull();
+  });
+
+  it('ends the period going on up to today only', () => {
+    const ongoing = cycle(2, '2026-11-22', null);
+    const d = data([ongoing, LAST], [], '2026-11-24');
+    expect(dayAction('2026-11-24', d)).toMatchObject({ kind: 'end' });
+    expect(dayAction('2026-11-25', d)).toBeNull();
   });
 });

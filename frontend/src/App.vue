@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { t, type MessageKey } from './i18n';
+import { calendarMode } from './prefs';
 import { createStore, STORE } from './state';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
 import CalendarView from './components/CalendarView.vue';
@@ -50,11 +51,10 @@ function openTab(id: Tab): void {
   tab.value = id;
 }
 
-/** Bumped to open the "new record" form on the Calendar screen. */
-const addRequest = ref(0);
-function addFromToday(): void {
+/** From Today's empty state: the month of today, where a period is recorded (经期开始). */
+function recordFromToday(): void {
+  calendarMode.value = 'month';
   openTab('calendar');
-  addRequest.value += 1;
 }
 
 const onVisible = (): void => {
@@ -93,8 +93,8 @@ onBeforeUnmount(() => {
 
     <main class="main">
       <SettingsView v-if="settingsOpen" />
-      <TodayView v-else-if="tab === 'today'" @add="addFromToday" />
-      <CalendarView v-else :add-request="addRequest" />
+      <TodayView v-else-if="tab === 'today'" @add="recordFromToday" />
+      <CalendarView v-else />
     </main>
 
     <nav class="tabs" :aria-label="t('screens')">

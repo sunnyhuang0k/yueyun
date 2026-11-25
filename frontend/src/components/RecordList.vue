@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The records list of the Calendar screen: every period, newest first,
 // grouped by the year it started (what a doctor wants to see), what sync
-// left to decide on top.  Adding, editing and deleting are the Calendar
-// screen's (one form, one confirmation for the month view and the list).
+// left to decide on top.  Editing and deleting are the Calendar screen's
+// (one form, one confirmation for the month view and the list); new
+// periods are recorded on the month (经期开始 / 经期结束).
 // Import and export of the desktop app's data.json live in Settings.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { formatDay } from '../dates';
@@ -13,7 +14,7 @@ import AppIcon from './AppIcon.vue';
 import LoadState from './LoadState.vue';
 import RecordDecisions from './RecordDecisions.vue';
 
-const emit = defineEmits<{ add: []; edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
+const emit = defineEmits<{ edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
 
 const store = useStore();
 const data = store.data;
@@ -240,17 +241,10 @@ const retry = () => void store.load();
       </button>
     </LoadState>
 
-    <!-- Always at hand, above the tab bar, under the thumb -->
-    <button type="button" class="btn btn-primary fab" data-test="add" @click="emit('add')">
-      <AppIcon name="plus" />{{ t('addRecord') }}
-    </button>
   </section>
 </template>
 
 <style scoped>
-/* Room under the list for the floating add button. */
-.records { padding-bottom: calc(var(--tap) + var(--s-4)); }
-
 .year + .year { margin-top: var(--s-6); }
 
 /* Over the next years' cards while its menu is open. */
@@ -350,16 +344,4 @@ const retry = () => void store.load();
 .menu-item.danger, .menu-item.danger .icon { color: var(--danger); }
 
 .show-earlier { margin-top: var(--s-4); color: var(--muted); font-size: var(--fs-s); }
-
-.fab {
-  position: fixed;
-  right: calc(var(--s-4) + env(safe-area-inset-right));
-  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s-4));
-  z-index: 15;
-  box-shadow: var(--shadow-2);
-}
-
-@media (min-width: 48rem) {
-  .fab { right: calc((100vw - var(--content-max)) / 2 + var(--s-4)); }
-}
 </style>

@@ -44,7 +44,7 @@ VIEWPORT = {"width": 390, "height": 844}
 TEXT = {
     "zh": {
         "todayEmpty": "还没有周期记录",
-        "recordsEmpty": "还没有记录，点「添加记录」开始",
+        "recordsEmpty": "还没有记录 — 在「日历」上点经期的第一天，选「经期开始」",
         "forecastEmpty": "需要至少3条经期记录才能进行经期预测，请先添加更多记录",
         "ongoing": "进行中",
         "ongoingMeta": "等待经期结束",
@@ -58,7 +58,7 @@ TEXT = {
         "untilLabel": "距下次月经",
         "nextPeriod": "预计 {range} · 约 {days}",
         "nextPeriodWas": "原定开始 {date}",
-        "hint": "经期进行中 — 结束时到「日历」点那一天，选「在这天结束」。",
+        "hint": "经期进行中 — 结束时到「日历」点经期的最后一天，选「经期结束」。",
         "cycleDay": "周期第 {n} 天",
         "legend": ["经期", "卵泡期", "排卵", "黄体期"],
         "about": "经期约 {days}",
@@ -74,7 +74,6 @@ TEXT = {
         "imported": "已导入 {n} 条记录",
         "exported": "已导出 {name}",
         "deleteConfirm": "确定要删除这条记录吗？",
-        "endFilled": "已填。",
         "endEmpty": "进行中 ·",
         "endBeforeStart": "结束日期不能早于开始日期",
         "duplicateStart": "已有一条开始日期为 {date} 的记录",
@@ -89,13 +88,15 @@ TEXT = {
         "recorded": "经期：{range}",
         "predicted": "预计经期：{range}",
         "possible": "可能的经期日子：{range}",
-        "startHere": "从这天开始一次经期",
-        "endHere": "在这天结束",
+        "startHere": "经期开始",
+        "endHere": "经期结束",
+        "endMissing": "未填结束日期",
+        "backfillHint": "再点这次经期的最后一天，选「经期结束」。",
         "endPreview": "将记为 {range}，经期 {days}",
     },
     "en": {
         "todayEmpty": "No cycle records yet",
-        "recordsEmpty": "No records yet — tap “Add record” to start",
+        "recordsEmpty": "No records yet — in the Calendar, tap the first day of a period and choose “Period started”",
         "forecastEmpty": "A forecast needs at least 3 period records. Add more records first",
         "ongoing": "ongoing",
         "ongoingMeta": "Waiting for the period to end",
@@ -109,7 +110,7 @@ TEXT = {
         "untilLabel": "Next period in",
         "nextPeriod": "Expected {range} · about {days}",
         "nextPeriodWas": "Was due on {date}",
-        "hint": "Period in progress — when it ends, tap that day in the Calendar and choose “End on this day”.",
+        "hint": "Period in progress — when it ends, tap its last day in the Calendar and choose “Period ended”.",
         "cycleDay": "Cycle day {n}",
         "legend": ["Period", "Follicular", "Ovulation", "Luteal"],
         "about": "Period about {days}",
@@ -129,7 +130,6 @@ TEXT = {
         "imported": "{n} records imported",
         "exported": "Exported {name}",
         "deleteConfirm": "Delete this record?",
-        "endFilled": "Filled in.",
         "endEmpty": "Ongoing ·",
         "endBeforeStart": "The end date cannot be before the start date",
         "duplicateStart": "Another record already starts on {date}",
@@ -144,8 +144,10 @@ TEXT = {
         "recorded": "Period: {range}",
         "predicted": "Estimated period: {range}",
         "possible": "Possible period days: {range}",
-        "startHere": "Start a period on this day",
-        "endHere": "End on this day",
+        "startHere": "Period started",
+        "endHere": "Period ended",
+        "endMissing": "end not given yet",
+        "backfillHint": "Now tap the last day of this period and choose “Period ended”.",
         "endPreview": "Will be saved as {range}, period {days}",
     },
 }
@@ -339,11 +341,19 @@ def month_grid(year: int, month: int) -> list[str]:
 
 
 def day_state(d: str, records: list, predictions: list, today: str) -> str:
-    """Python twin of dayInfo().state: recorded wins over predicted, predicted over possible."""
+    """Python twin of dayInfo().state: recorded wins over predicted, predicted
+    over possible; before today, only what was recorded."""
     for c in records:
-        end = c["end"] or max(today, c["start"])  # ongoing: up to today only
+        if c["end"]:
+            end = c["end"]
+        elif any(o["start"] > c["start"] for o in records):
+            end = c["start"]  # an older period being back-filled: its first day until its end is given
+        else:
+            end = max(today, c["start"])  # going on: up to today only
         if c["start"] <= d <= end:
             return "period"
+    if d < today:
+        return "none"
     for p in predictions:
         if p["date"] <= d <= p["end-date"]:
             return "predicted"
@@ -369,10 +379,31 @@ def panel_text(page: Page, test: str) -> str:
     return text_of(page, f'[data-test="day-panel"] [data-test="{test}"]')
 
 
+def check_month(page: Page, server: Server, today: str, lang: str, year: int, month: int) -> None:
+    """The month shown, every day as api/records and api/forecast say."""
+    tx = TEXT[lang]
+    records = server.get("api/records")["cycles"]
+    predictions = server.get(f"api/forecast?today={today}")["predictions"] or []
+    equal(text_of(page, '[data-test="month-name"]'), tx["month"](year, month), "month title")
+    equal([norm(t) for t in page.locator('[data-test="weekdays"] li').all_text_contents()], tx["weekdays"], "weekdays")
+    cells = page.locator('[data-test="day"]').evaluate_all(
+        "cells => cells.map((c) => [c.dataset.day, c.dataset.state, c.classList.contains('outside')])")
+    grid = month_grid(year, month)
+    equal([c[0] for c in cells], grid, f"days of {year}-{month}")
+    expected = [day_state(d, records, predictions, today) for d in grid]
+    equal([c[1] for c in cells], expected, f"day states of {year}-{month}")
+    equal([c[2] for c in cells], [d[:7] != f"{year}-{month:02d}" for d in grid], f"outside days of {year}-{month}")
+    # The past shows only what was recorded: nothing expected behind today.
+    equal([c[0] for c in cells if c[0] < today and c[1] in ("predicted", "possible")], [], "expected days before today")
+    # Cells are finger targets.
+    box = page.locator('[data-test="day"]').first.bounding_box()
+    assert box is not None
+    check(box["height"] >= 43.9, f"day cell too small: {box['height']}")
+
+
 def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
     """The month of today and the next one, every day as api/records and api/forecast say."""
     tx = TEXT[lang]
-    records = server.get("api/records")["cycles"]
     predictions = server.get(f"api/forecast?today={today}")["predictions"] or []
     show_month(page)
     year, month = int(today[:4]), int(today[5:7])
@@ -380,19 +411,7 @@ def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
         if step:
             page.click('[data-test="next-month"]')
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-        equal(text_of(page, '[data-test="month-name"]'), tx["month"](year, month), "month title")
-        equal([norm(t) for t in page.locator('[data-test="weekdays"] li').all_text_contents()], tx["weekdays"], "weekdays")
-        cells = page.locator('[data-test="day"]').evaluate_all(
-            "cells => cells.map((c) => [c.dataset.day, c.dataset.state, c.classList.contains('outside')])")
-        grid = month_grid(year, month)
-        equal([c[0] for c in cells], grid, f"days of {year}-{month}")
-        expected = [day_state(d, records, predictions, today) for d in grid]
-        equal([c[1] for c in cells], expected, f"day states of {year}-{month}")
-        equal([c[2] for c in cells], [d[:7] != f"{year}-{month:02d}" for d in grid], f"outside days of {year}-{month}")
-        # Cells are finger targets.
-        box = page.locator('[data-test="day"]').first.bounding_box()
-        assert box is not None
-        check(box["height"] >= 43.9, f"day cell too small: {box['height']}")
+        check_month(page, server, today, lang, year, month)
     equal([norm(t) for t in page.locator('[data-test="calendar-legend"] li').all_text_contents()], tx["calLegend"], "calendar legend")
     note = page.locator('[data-test="calendar-note"]')
     if predictions:
@@ -705,6 +724,13 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-tab="today"]')).to_have_attribute("aria-current", "page")
                 check_all(page, server, today, "zh")
                 shot(page, shots / "empty-records-zh.png")
+                # Today's empty state opens the month on today, where a period is recorded.
+                tab(page, "today")
+                page.click('[data-test="today-add"]')
+                expect(page.locator('[data-tab="calendar"]')).to_have_attribute("aria-current", "page")
+                expect(page.locator(f'[data-test="day"][data-day="{today}"]')).to_have_attribute("aria-pressed", "true")
+                equal(text_of(page, '[data-test="start-here"]'), TEXT["zh"]["startHere"], "start on an empty calendar")
+                expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
 
                 # 2. Import the synthetic desktop file through the interface (in Settings).
                 show_list(page, "records")
@@ -773,22 +799,59 @@ def run(shots: Path, headed: bool) -> None:
                 expect(page.locator('[data-lang="zh"]')).to_have_attribute("aria-pressed", "true")
                 expect(page).to_have_title("月韵")
 
-                # 5. The add form of the list: prefilled with today and the
-                #    average period; a start another record has is refused in the page.
+                # 5. Back-fill an old period on the calendar: its first day,
+                #    经期开始, then its last day, 经期结束 (only the two actions:
+                #    no add button on the month nor on the list).
                 show_list(page, "records")
-                stats = server.get(f"api/today?today={today}")["stats"]
-                page.click('[data-test="add"]')
-                expect(page.locator('[data-test="start"]')).to_have_value(today)
-                avg_end = (today_date + dt.timedelta(days=js_round(stats["avg-period-length"]) - 1)).isoformat()
-                expect(page.locator('[data-test="end"]')).to_have_value(avg_end)
-                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endFilled"])
-                taken = server.get("api/records")["cycles"][1]["start"]
-                page.fill('[data-test="start"]', taken)
-                page.click('[data-test="clear-end"]')
-                refused_locally(TEXT["zh"]["duplicateStart"].format(date=fmt(taken, "zh")), "duplicate start")
-                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endEmpty"])
-                page.click(f'.sheet [aria-label="{TEXT["zh"]["close"]}"]')
-                expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
+                expect(page.locator('[data-test="add"]')).to_have_count(0)
+                show_month(page)
+                expect(page.locator('[data-test="calendar-add"]')).to_have_count(0)
+                old_start, old_end = plus(today, -50), plus(today, -46)
+                next_start = server.get("api/records")["cycles"][0]["start"]  # 33 days ago
+                select_day(page, old_start)
+                sent = len(writes)
+                page.click('[data-test="start-here"]')
+                expect(page.locator('[data-test="backfill-hint"]')).to_have_text(TEXT["zh"]["backfillHint"])
+                equal(writes[sent:], [f"POST {server.base}api/cycles"], "back-fill start: requests to api/cycles")
+                records = server.get("api/records")["cycles"]
+                old = next(c for c in records if c["start"] == old_start)
+                equal((len(records), old["end"]), (6, None), "back-filled start")
+                expect(page.locator(f'[data-test="day"][data-day="{old_start}"]')).to_have_attribute("aria-pressed", "true")
+                equal(panel_text(page, "day-range"),
+                      TEXT["zh"]["recorded"].format(range=TEXT["zh"]["dayRange"].format(a=near(old_start, "zh", today), b=TEXT["zh"]["endMissing"])),
+                      "back-fill range")
+                check_month(page, server, today, "zh", int(old_start[:4]), int(old_start[5:7]))
+                check_today(page, server, today, "zh")  # Today keeps the latest period's view
+                expect(page.locator('[data-test="ongoing-hint"]')).to_have_count(0)
+                show_month(page)
+                # Its end: before the next record's start; nothing else meanwhile.
+                select_day(page, next_start)
+                expect(page.locator('[data-test="start-here"], [data-test="end-here"]')).to_have_count(0)
+                select_day(page, today)
+                expect(page.locator('[data-test="start-here"], [data-test="end-here"]')).to_have_count(0)
+                select_day(page, old_end)
+                equal(panel_text(page, "end-preview"),
+                      TEXT["zh"]["endPreview"].format(range=span(old_start, old_end, "zh", today), days=TEXT["zh"]["days"](5)),
+                      "back-fill end preview")
+                shot(page, shots / "calendar-backfill-zh.png")
+                sent = len(writes)
+                page.click('[data-test="end-here"]')
+                expect(page.locator('[data-test="end-here"]')).to_have_count(0)
+                equal(writes[sent:], [f"PUT {server.base}api/cycles/{old['id']}"], "back-fill end: requests to api/cycles")
+                old = next(c for c in server.get("api/records")["cycles"] if c["id"] == old["id"])
+                equal((old["start"], old["end"], old["length"]), (old_start, old_end, 5), "back-filled period")
+                check_month(page, server, today, "zh", int(old_start[:4]), int(old_start[5:7]))
+                check_records(page, server, today, "zh")
+                # Deleted again from the list's menu (cancel first, then confirm).
+                record_action(page, old["id"], "delete")
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
+                page.click('[role="alertdialog"] button:has-text("取消")')
+                expect(page.locator('[role="alertdialog"]')).to_have_count(0)
+                equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
+                record_action(page, old["id"], "delete")
+                page.click(".confirm-ok")
+                expect(page.locator(f'[data-test="record"][data-id="{old["id"]}"]')).to_have_count(0)
+                equal(len(check_records(page, server, today, "zh")), 5, "records after deleting the back-filled period")
 
                 # 6. On the calendar: nothing to record in the future; a period
                 #    started two days ago with one tap, going on up to today.
@@ -831,10 +894,19 @@ def run(shots: Path, headed: bool) -> None:
                 equal(panel_text(page, "day-range"), TEXT["zh"]["recorded"].format(range=span(start, today, "zh", today)), "ended range")
                 check_calendar(page, server, today, "zh")
 
-                # 8. Edit from the calendar: an end before the start is refused in
-                #    the page, in the reader's language and without a request;
-                #    then a valid end.
+                # 8. Edit from the calendar: an end before the start, a start
+                #    another record has, are refused in the page, in the
+                #    reader's language and without a request; then a valid end.
                 before = plus(today, -5)
+                select_day(page, start)
+                page.click('[data-test="day-edit"]')
+                taken = server.get("api/records")["cycles"][1]["start"]
+                page.fill('[data-test="start"]', taken)
+                refused_locally(TEXT["zh"]["duplicateStart"].format(date=fmt(taken, "zh")), "duplicate start")
+                page.click('[data-test="clear-end"]')
+                expect(page.locator('[data-test="end-hint"]')).to_contain_text(TEXT["zh"]["endEmpty"])
+                page.click(f'.sheet [aria-label="{TEXT["zh"]["close"]}"]')
+                expect(page.locator('[data-test="cycle-form"]')).to_have_count(0)
                 for lang in ("en", "zh"):
                     set_lang(page, lang, "calendar")
                     select_day(page, start)

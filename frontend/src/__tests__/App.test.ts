@@ -161,8 +161,11 @@ function fakeServer(initial: Backend, overrides: Record<string, () => Response |
       case `GET api/forecast?today=${today}`:
         return json(state.forecast);
       case 'POST api/cycles': {
-        const cycle = { id: 9, ...(body as object), length: null } as Cycle;
-        state.records = { ...state.records, cycles: [cycle, ...state.records.cycles] };
+        const b = body as NewCycle;
+        const cycle: Cycle = { id: 9, start: b.start, end: b.end, length: lengthOf(b.start, b.end) };
+        // Newest first, as the server keeps them (a back-filled period goes between).
+        const cycles = [cycle, ...state.records.cycles].sort((x, y) => (x.start < y.start ? 1 : -1));
+        state.records = { ...state.records, cycles };
         return json({ id: 9, records: state.records } satisfies Mutation);
       }
       case 'GET api/settings':
@@ -317,32 +320,34 @@ describe('no data', () => {
     expect(w.find('[data-test="calendar-note"]').exists()).toBe(false);
     expect(w.find('[data-test="start-here"]').exists()).toBe(true);
     await w.get('[data-view="list"]').trigger('click');
-    expect(w.get('[data-test="records-empty"]').text()).toContain('还没有记录，点「添加记录」开始');
+    expect(w.get('[data-test="records-empty"]').text()).toBe('还没有记录 — 在「日历」上点经期的第一天，选「经期开始」');
     await w.get('[data-list="predictions"]').trigger('click');
     expect(w.get('[data-test="forecast-empty"]').text()).toContain('需要至少3条经期记录才能进行经期预测');
     expect(localStorage.getItem('yueyun.tab')).toBe('calendar');
   });
 
-  it('adds a first record from Today, prefilled with today and no end', async () => {
+  it('records a first period from Today: the calendar opens on today, 经期开始', async () => {
     const { calls } = fakeServer({ records: recordsOf([]), today: EMPTY_TODAY, forecast: EMPTY_FORECAST });
+    calendarMode.value = 'list'; // the month opens even if the list was last shown
     const w = await mountApp();
+    expect(w.get('[data-test="today-add"]').text()).toBe('添加记录');
     await w.get('[data-test="today-add"]').trigger('click');
     await flushPromises();
     const today = todayLocal();
-    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe(today);
-    expect((w.get('[data-test="end"]').element as HTMLInputElement).value).toBe('');
-    expect(w.get('[data-test="end-hint"]').text()).toContain('进行中');
-    await w.get('[data-test="cycle-form"]').trigger('submit');
-    await flushPromises();
+    expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+    expect(w.get('[data-view="month"]').attributes('aria-pressed')).toBe('true');
+    expect(w.get(`[data-test="day"][data-day="${today}"]`).attributes('aria-pressed')).toBe('true');
+    expect(w.find('[data-test="cycle-form"]').exists()).toBe(false);
+    expect(w.get('[data-test="start-here"]').text()).toBe('经期开始');
+    await click(w, 'start-here');
     expect(calls.find((c) => c.method === 'POST')).toEqual({
       method: 'POST',
       url: 'api/cycles',
       body: { start: today, end: null },
     });
-    expect(w.find('[data-test="cycle-form"]').exists()).toBe(false);
-    // On the Calendar: today is a day of the period going on.
-    expect(w.get('[data-tab="calendar"]').attributes('aria-current')).toBe('page');
+    // Today is a day of the period going on, which can end today.
     expect(w.get(`[data-test="day"][data-day="${today}"]`).attributes('data-state')).toBe('period');
+    expect(w.get('[data-test="end-here"]').text()).toBe('经期结束');
     await w.get('[data-view="list"]').trigger('click');
     expect(w.findAll('[data-test="record"]')).toHaveLength(1);
     expect(w.get('[data-test="record-range"]').text()).toContain('进行中');
@@ -633,7 +638,7 @@ describe('Records', () => {
     expect(w.find('[data-test="show-earlier"]').exists()).toBe(false);
   });
 
-  it('lists records with lengths, prefills the end from the average and deletes after confirmation', async () => {
+  it('lists records with lengths, no add button, and deletes after confirmation', async () => {
     const { calls } = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
     showList('records', 'records');
     const w = await mountApp();
@@ -646,13 +651,9 @@ describe('Records', () => {
     expect(w.find('[data-test="length-class"]').exists()).toBe(false);
     expect(w.findAll('[data-test="records"] .pill')).toHaveLength(0);
 
-    await w.get('[data-test="add"]').trigger('click');
-    const today = todayLocal();
-    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe(today);
-    const [y, m, d] = today.split('-').map(Number);
-    const end = new Date(y, m - 1, d + 5); // round(5.5) - 1
-    expect((w.get('[data-test="end"]').element as HTMLInputElement).value).toBe(todayLocal(end));
-    await w.get('[aria-label="关闭"]').trigger('click');
+    // Periods are recorded on the month (经期开始 / 经期结束): no add button here.
+    expect(w.find('[data-test="add"]').exists()).toBe(false);
+    expect(w.find('.fab').exists()).toBe(false);
 
     // Delete is in the row's "more" menu.
     expect(rows[1].find('[data-test="delete"]').exists()).toBe(false);
@@ -669,12 +670,11 @@ describe('Records', () => {
   it('shows the server refusal inside the form after a translated label', async () => {
     fakeServer(
       { records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST },
-      { 'POST api/cycles': () => new Response('cycle 7: something the server refuses', { status: 400 }) },
+      { 'PUT api/cycles/3': () => new Response('cycle 7: something the server refuses', { status: 400 }) },
     );
     showList('records', 'records');
     const w = await mountApp();
-    await w.get('[data-test="add"]').trigger('click');
-    await w.get('[data-test="start"]').setValue('2030-01-01');
+    await recordAction(w, 3, 'edit');
     await w.get('[data-test="end"]').setValue('');
     await w.get('[data-test="cycle-form"]').trigger('submit');
     await flushPromises();
@@ -961,12 +961,13 @@ describe('Sync decisions on Records', () => {
 describe('Form validation (nothing is sent)', () => {
   const writes = (calls: Call[]) => calls.filter((c) => c.method === 'POST' || c.method === 'PUT');
 
-  async function openForm(edit?: number) {
+  async function openForm(edit = 3) {
     const server = fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
     showList('records', 'records');
     const w = await mountApp();
-    if (edit === undefined) await w.get('[data-test="add"]').trigger('click');
-    else await recordAction(w, edit, 'edit');
+    await recordAction(w, edit, 'edit');
+    expect(w.get('.sheet h2').text()).toBe('修改周期记录');
+    expect(w.get('[data-test="save"]').text()).toBe('保存修改');
     return { w, calls: server.calls };
   }
 
@@ -998,11 +999,11 @@ describe('Form validation (nothing is sent)', () => {
     await w.get('[data-test="end"]').setValue('2030-11-05');
     expect(w.find('[data-test="form-error"]').exists()).toBe(false);
     await submit(w);
-    expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2030-11-05', end: '2030-11-05' } }]);
+    expect(writes(calls)).toEqual([{ method: 'PUT', url: 'api/cycles/3', body: { start: '2030-11-05', end: '2030-11-05' } }]);
   });
 
   it('refuses a start date another record already has, but not the edited one', async () => {
-    const { w, calls } = await openForm();
+    const { w, calls } = await openForm(3);
     await w.get('[data-test="start"]').setValue('2026-08-31');
     await w.get('[data-test="end"]').setValue('');
     await submit(w);
@@ -1212,12 +1213,12 @@ describe('Calendar', () => {
     'range-max': '2027-01-02',
   };
 
-  async function openCalendar(overrides: Record<string, () => Response | Promise<Response>> = {}) {
+  async function openCalendar(overrides: Record<string, () => Response | Promise<Response>> = {}, predictions = [NEXT, AFTER]) {
     const server = fakeServer(
       {
         records: recordsOf(CAL_CYCLES),
         today: { stats: CAL_STATS, prediction: null, phase: phase({ 'next-period-date': '2026-11-27' }), stage: STAGE, signs: [] },
-        forecast: { stats: CAL_STATS, predictions: [NEXT, AFTER] },
+        forecast: { stats: CAL_STATS, predictions },
       },
       overrides,
     );
@@ -1301,7 +1302,7 @@ describe('Calendar', () => {
     // The chosen day under the month: today, a plain day of the cycle.
     expect(panel(w, 'day-heading')).toBe('11月25日星期三');
     expect(panel(w, 'day-cycle-day')).toBe('周期第 29 天');
-    expect(panel(w, 'start-here')).toBe('从这天开始一次经期');
+    expect(panel(w, 'start-here')).toBe('经期开始');
     // No ovulation nor fertile day anywhere on the calendar.
     expect(w.get('.calendar').text()).not.toMatch(/排卵|易孕|卵泡|黄体/);
     setLang('en');
@@ -1315,7 +1316,7 @@ describe('Calendar', () => {
     await flushPromises();
     expect(monthName(w)).toBe('novembre 2026');
     expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
-    expect(panel(w, 'start-here')).toBe('Début des règles ce jour-là');
+    expect(panel(w, 'start-here')).toBe('Début des règles');
   });
 
   it('turns the months with the arrows, a swipe, the picker, and comes back to today', async () => {
@@ -1473,10 +1474,11 @@ describe('Calendar', () => {
 
     await pickDay(w, '2026-11-24');
     expect(panel(w, 'end-preview')).toBe('将记为 11月20日 – 11月24日，经期 5 天');
-    expect(panel(w, 'end-here')).toBe('在这天结束');
+    expect(panel(w, 'end-here')).toBe('经期结束');
     setLang('fr');
     await flushPromises();
     expect(panel(w, 'end-preview')).toBe('Sera enregistré\u00a0: 20 nov. – 24 nov., règles de 5 jours');
+    expect(panel(w, 'end-here')).toBe('Fin des règles');
     setLang('zh');
     await flushPromises();
     await click(w, 'end-here');
@@ -1498,17 +1500,59 @@ describe('Calendar', () => {
     expect(has(w, 'day-error')).toBe(false);
   });
 
-  it('adds a record from the chosen day, or from today for a day to come', async () => {
-    const { w } = await openCalendar();
+  it('back-fills an old period: its first day, 经期开始, then its last day, 经期结束', async () => {
+    const { w, calls } = await openCalendar();
+    expect(has(w, 'calendar-add')).toBe(false); // the two actions only
+    await click(w, 'prev-month');
+    await pickDay(w, '2026-10-12'); // between two recorded periods
+    await click(w, 'start-here');
+    expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-10-12', end: null } }]);
+    // Its first day only, its end asked for next; the chosen day stays on it.
+    expect(['2026-10-11', '2026-10-12', '2026-10-13'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'none']);
+    expect(cell(w, '2026-10-12').attributes('aria-pressed')).toBe('true');
+    expect(panel(w, 'day-status')).toBe('经期第 1 天');
+    expect(panel(w, 'day-range')).toBe('经期：10月12日 – 未填结束日期');
+    expect(panel(w, 'backfill-hint')).toBe('再点这次经期的最后一天，选「经期结束」。');
+    expect(has(w, 'day-length')).toBe(false);
+    // Its end: up to the day before the next record; nothing else meanwhile.
+    await pickDay(w, '2026-10-28');
+    expect(has(w, 'end-here')).toBe(false);
+    await pickDay(w, '2026-10-27');
+    expect(has(w, 'end-here')).toBe(true);
+    await pickDay(w, '2026-10-11');
+    expect(has(w, 'start-here')).toBe(false);
+    await click(w, 'next-month');
     await pickDay(w, '2026-11-20');
-    await click(w, 'calendar-add');
-    expect(w.get('.sheet h2').text()).toBe('记录新周期');
-    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-11-20');
-    expect((w.get('[data-test="end"]').element as HTMLInputElement).value).toBe('2026-11-25'); // round(5.5) days
-    await w.get('[aria-label="关闭"]').trigger('click');
-    await pickDay(w, '2026-11-29');
-    await click(w, 'calendar-add');
-    expect((w.get('[data-test="start"]').element as HTMLInputElement).value).toBe('2026-11-25');
+    expect(has(w, 'start-here')).toBe(false);
+    expect(has(w, 'end-here')).toBe(false);
+    await click(w, 'prev-month');
+    await pickDay(w, '2026-10-16');
+    expect(panel(w, 'end-preview')).toBe('将记为 10月12日 – 10月16日，经期 5 天');
+    await click(w, 'end-here');
+    expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-10-12', end: '2026-10-16' } });
+    expect(['2026-10-12', '2026-10-16', '2026-10-17'].map((d) => stateOf(w, d))).toEqual(['period', 'period', 'none']);
+    expect(panel(w, 'day-range')).toBe('经期：10月12日 – 10月16日');
+    expect(has(w, 'backfill-hint')).toBe(false);
+    // Closed: periods can be started again.
+    await click(w, 'next-month');
+    await pickDay(w, '2026-11-20');
+    expect(has(w, 'start-here')).toBe(true);
+  });
+
+  it('paints no expected day before today when late', async () => {
+    // Expected 11-20..11-24, possible 11-18..11-26; nothing recorded: late on the 25th.
+    const late: YearlyPrediction = { ...NEXT, date: '2026-11-20', 'end-date': '2026-11-24', 'range-min': '2026-11-18', 'range-max': '2026-11-22' };
+    const { w } = await openCalendar({}, [late, AFTER]);
+    expect(['2026-11-18', '2026-11-20', '2026-11-24'].map((d) => stateOf(w, d))).toEqual(['none', 'none', 'none']);
+    expect(['2026-11-25', '2026-11-26', '2026-11-27'].map((d) => stateOf(w, d))).toEqual(['possible', 'possible', 'none']);
+    // A past expected day is a plain day: no "预计", and a period can be started on it.
+    await pickDay(w, '2026-11-21');
+    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('none');
+    expect(has(w, 'day-status')).toBe(false);
+    expect(w.get('[data-test="day-panel"]').text()).not.toMatch(/预计|可能/);
+    expect(panel(w, 'start-here')).toBe('经期开始');
+    await pickDay(w, '2026-11-25');
+    expect(panel(w, 'day-status')).toBe('可能是经期');
   });
 
   it('switches to the lists of records and predictions, and remembers the choice', async () => {
