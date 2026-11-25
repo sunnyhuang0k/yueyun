@@ -149,7 +149,7 @@ function record(): void {
       </p>
       <button
         type="button"
-        class="btn btn-primary btn-block"
+        class="btn btn-primary btn-block period-action"
         :disabled="busy"
         :data-test="action.kind === 'start' ? 'start-here' : 'end-here'"
         @click="record"
@@ -171,6 +171,11 @@ function record(): void {
 </template>
 
 <style scoped>
+/* 经期开始 / 经期结束: the colour of a recorded period on the calendar. */
+.period-action { border-color: var(--day-period); background: var(--day-period); box-shadow: 0 6px 18px rgb(181 41 80 / 0.26); }
+
+.period-action:active:not(:disabled) { background: var(--day-period); filter: brightness(0.92); }
+
 .panel { padding: var(--s-4) var(--s-5) var(--s-5); }
 
 .panel-date { font-size: var(--fs-l); }
