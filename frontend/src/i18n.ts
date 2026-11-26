@@ -148,7 +148,6 @@ const MESSAGES = {
     confidenceLevel: '可信度：{level}',
     startHere: '经期开始',
     endHere: '经期结束',
-    endPreview: '将记为 {range}，经期 {days}',
     endMissing: '未填结束日期',
 
     settings: '设置',
@@ -363,7 +362,6 @@ const MESSAGES = {
     confidenceLevel: 'Confidence: {level}',
     startHere: 'Period started',
     endHere: 'Period ended',
-    endPreview: 'Will be saved as {range}, period {days}',
     endMissing: 'end not given yet',
 
     settings: 'Settings',
@@ -578,7 +576,6 @@ const MESSAGES = {
     confidenceLevel: 'Fiabilité : {level}',
     startHere: 'Début des règles',
     endHere: 'Fin des règles',
-    endPreview: 'Sera enregistré : {range}, règles de {days}',
     endMissing: 'fin non indiquée',
 
     settings: 'Réglages',

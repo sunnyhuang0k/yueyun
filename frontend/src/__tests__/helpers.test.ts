@@ -57,7 +57,7 @@ describe('i18n', () => {
     expect(textAround('cycleDayN', 'n')).toEqual(['Jour ', ' du cycle']);
     setLang('zh');
     // The other values filled in; a span of days cut between its two dates.
-    expect(textAround('endPreview', 'range', { days: '3 天' })).toEqual(['将记为 ', '，经期 3 天']);
+    expect(textAround('periodAboutDays', 'days')).toEqual(['经期约 ', '']);
     expect(textBetween('dayRange', 'from', 'to')).toEqual(['', ' – ', '']);
   });
 

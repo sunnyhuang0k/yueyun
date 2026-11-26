@@ -81,7 +81,6 @@ TEXT = {
         "startHere": "经期开始",
         "endHere": "经期结束",
         "endMissing": "未填结束日期",
-        "endPreview": "将记为 {range}，经期 {days}",
     },
     "en": {
         "todayEmpty": "No cycle records yet",
@@ -122,7 +121,6 @@ TEXT = {
         "startHere": "Period started",
         "endHere": "Period ended",
         "endMissing": "end not given yet",
-        "endPreview": "Will be saved as {range}, period {days}",
     },
 }
 
@@ -747,9 +745,7 @@ def run(shots: Path, headed: bool) -> None:
                 select_day(page, today)
                 expect(page.locator('[data-test="start-here"], [data-test="end-here"]')).to_have_count(0)
                 select_day(page, old_end)
-                equal(panel_text(page, "end-preview"),
-                      TEXT["zh"]["endPreview"].format(range=span(old_start, old_end, "zh", today), days=TEXT["zh"]["days"](5)),
-                      "back-fill end preview")
+                expect(page.locator('[data-test="end-preview"]')).to_have_count(0)
                 shot(page, shots / "calendar-backfill-zh.png")
                 sent = len(writes)
                 page.click('[data-test="end-here"]')
@@ -798,9 +794,7 @@ def run(shots: Path, headed: bool) -> None:
 
                 # 7. End it today from the calendar, with the preview of what is saved.
                 show_month(page)
-                equal(panel_text(page, "end-preview"),
-                      TEXT["zh"]["endPreview"].format(range=span(start, today, "zh", today), days=TEXT["zh"]["days"](3)),
-                      "end preview")
+                expect(page.locator('[data-test="end-preview"]')).to_have_count(0)
                 shot(page, shots / "calendar-end-zh.png")
                 sent = len(writes)
                 page.click('[data-test="end-here"]')

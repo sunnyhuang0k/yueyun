@@ -1326,10 +1326,11 @@ describe('Calendar', () => {
     expect(panel(w, 'day-status')).toBe('经期第 1 天');
     expect(['day-range', 'day-length', 'day-cycle', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false, false]);
     expect(has(w, 'day-edit') && has(w, 'day-delete')).toBe(true);
-    // A later day of it tells the rest.
+    // A later day of it: 经期第 N 天 and 经期结束, still no facts.
     await pickDay(w, '2026-11-22');
-    expect(panel(w, 'day-range')).toBe('经期：11月20日 – 进行中');
-    expect(panel(w, 'day-length')).toBe('等待经期结束');
+    expect(panel(w, 'day-status')).toBe('经期第 3 天');
+    expect(['day-range', 'day-length', 'day-cycle'].map((k) => has(w, k))).toEqual([false, false, false]);
+    expect(has(w, 'end-here')).toBe(true);
     // While it goes on: no second start, before it or in the future.
     await pickDay(w, '2026-11-15');
     expect(has(w, 'start-here')).toBe(false);
@@ -1338,11 +1339,10 @@ describe('Calendar', () => {
     expect(has(w, 'end-here')).toBe(false);
 
     await pickDay(w, '2026-11-24');
-    expect(panel(w, 'end-preview')).toBe('将记为 11月20日 – 11月24日，经期 5 天');
+    expect(has(w, 'end-preview')).toBe(false); // the calendar shows it, then the panel once ended
     expect(panel(w, 'end-here')).toBe('经期结束');
     setLang('fr');
     await flushPromises();
-    expect(panel(w, 'end-preview')).toBe('Sera enregistré\u00a0: 20 nov. – 24 nov., règles de 5 jours');
     expect(panel(w, 'end-here')).toBe('Fin des règles');
     setLang('zh');
     await flushPromises();
@@ -1391,7 +1391,6 @@ describe('Calendar', () => {
     expect(has(w, 'end-here')).toBe(false);
     await click(w, 'prev-month');
     await pickDay(w, '2026-10-16');
-    expect(panel(w, 'end-preview')).toBe('将记为 10月12日 – 10月16日，经期 5 天');
     await click(w, 'end-here');
     expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-10-12', end: '2026-10-16' } });
     expect(['2026-10-12', '2026-10-16', '2026-10-17'].map((d) => stateOf(w, d))).toEqual(['period', 'period', 'none']);

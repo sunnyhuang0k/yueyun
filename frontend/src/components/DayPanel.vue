@@ -20,10 +20,11 @@ const emit = defineEmits<{ edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
 const store = useStore();
 
 const info = computed(() => dayInfo(props.day, props.data));
-/** The first day of a period not ended yet: only 经期第 1 天, 编辑, 删除. */
-const justStarted = computed(() => {
+/** A day of a period not ended yet: only 经期第 N 天, 经期结束 (from its
+ *  second day), 编辑, 删除 — the calendar shows the rest. */
+const notEnded = computed(() => {
   const i = info.value;
-  return i.state === 'period' && (i.ongoing || i.endMissing) && i.dayN === 1;
+  return i.state === 'period' && (i.ongoing || i.endMissing);
 });
 const action = computed(() => dayAction(props.day, props.data));
 const stats = computed(() => store.data.todayInfo.value?.stats ?? null);
@@ -99,7 +100,7 @@ function record(): void {
       <p class="status status-period" data-test="day-status">
         <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
       </p>
-      <ul v-if="!justStarted" class="facts">
+      <ul v-if="!notEnded" class="facts">
         <li class="fact-strong" data-test="day-range">
           {{ around('recordedPeriod')[0] }}<DayRange v-bind="openRange(info)" />{{ around('recordedPeriod')[1] }}
         </li>
@@ -147,9 +148,6 @@ function record(): void {
 
     <!-- What can be recorded on this day: today or before only -->
     <div v-if="action" class="record">
-      <p v-if="action.kind === 'end'" class="preview" data-test="end-preview">
-        {{ around('endPreview', { days: daysText(spanLength(action.span)) })[0] }}<DayRange v-bind="rangeOf(action.span)" />{{ around('endPreview', { days: daysText(spanLength(action.span)) })[1] }}
-      </p>
       <button
         type="button"
         class="btn btn-primary btn-block period-action"
@@ -235,8 +233,6 @@ function record(): void {
 .cycle-day { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
 
 .record { margin-top: var(--s-4); }
-
-.preview { margin-bottom: var(--s-2); color: var(--ink); font-size: var(--fs-s); text-align: center; }
 
 .failure { margin-top: var(--s-3); }
 
