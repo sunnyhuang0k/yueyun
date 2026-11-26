@@ -1147,11 +1147,14 @@ describe('Calendar', () => {
     expect(cell(w, '2026-11-25').attributes('aria-pressed')).toBe('true');
     expect(w.findAll('[data-test="day"][aria-pressed="true"]')).toHaveLength(1);
     expect(cell(w, '2026-11-28').attributes('aria-label')).toBe('2026年11月28日星期六 · 预计经期');
-    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['实际经期', '预计经期', '可能范围']);
-    expect(w.get('[data-test="calendar-note"]').text()).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
-    // The chosen day under the month: today, a plain day of the cycle.
+    // The legend: the three fills, then the confidence dots said once.
+    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['实际经期', '预计经期', '可能范围', '可信度']);
+    expect(w.findAll('[data-legend="confidence"] .gauge-dot')).toHaveLength(3);
+    // The disclaimer is told where a prediction is, not under the whole month.
+    expect(has(w, 'calendar-note')).toBe(false);
+    // The chosen day under the month: today, a plain day — its date only.
     expect(panel(w, 'day-heading')).toBe('11月25日星期三');
-    expect(panel(w, 'day-cycle-day')).toBe('周期第 29 天');
+    expect(['day-status', 'day-cycle-day', 'day-note', 'day-length'].map((k) => has(w, k))).toEqual([false, false, false, false]);
     expect(panel(w, 'start-here')).toBe('经期开始');
     // No ovulation nor fertile day anywhere on the calendar.
     expect(w.get('.calendar').text()).not.toMatch(/排卵|易孕|卵泡|黄体/);
@@ -1160,13 +1163,14 @@ describe('Calendar', () => {
     expect(monthName(w)).toBe('November 2026');
     expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     expect(panel(w, 'day-heading')).toBe('Wednesday, November 25');
-    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['Period', 'Predicted period', 'Possible range']);
+    expect(w.findAll('[data-test="calendar-legend"] li').map((li) => li.text())).toEqual(['Period', 'Predicted period', 'Possible range', 'Confidence']);
     expect(w.get('.calendar').text()).not.toMatch(/ovulat|fertil|follic|luteal/i);
     setLang('fr');
     await flushPromises();
     expect(monthName(w)).toBe('novembre 2026');
     expect(w.findAll('[data-test="weekdays"] li').map((d) => d.text())).toEqual(['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
     expect(panel(w, 'start-here')).toBe('Début des règles');
+    expect(w.get('[data-legend="confidence"]').text()).toBe('Fiabilité');
   });
 
   it('turns the months with the arrows, a swipe, the picker, and comes back to today', async () => {
@@ -1237,16 +1241,17 @@ describe('Calendar', () => {
     await pickDay(w, '2026-11-01');
     expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('period');
     expect(panel(w, 'day-status')).toBe('经期第 5 天');
-    expect(panel(w, 'day-range')).toBe('经期：10月28日 – 11月1日');
-    expect(panel(w, 'day-length')).toBe('经期 5 天');
+    // Its days are on the calendar: one line, how long and the cycle.
+    expect(panel(w, 'day-length')).toBe('5 天 · 周期 29 天');
     expect(panel(w, 'day-cycle')).toBe('周期 29 天');
+    expect(['day-range', 'day-possible', 'day-confidence', 'day-note'].map((k) => has(w, k))).toEqual([false, false, false, false]);
     // In a recorded period: nothing to start; no period going on: nothing to end.
     expect(has(w, 'start-here')).toBe(false);
     expect(has(w, 'end-here')).toBe(false);
     setLang('en');
     await flushPromises();
     expect(panel(w, 'day-status')).toBe('Period day 5');
-    expect(panel(w, 'day-range')).toBe('Period: Oct 28 – Nov 1');
+    expect(panel(w, 'day-length')).toBe('5 days · Cycle 29 days');
     setLang('zh');
     await flushPromises();
 
@@ -1258,7 +1263,7 @@ describe('Calendar', () => {
     await flushPromises();
     expect(writes(calls)).toEqual([{ method: 'PUT', url: 'api/cycles/3', body: { start: '2026-10-28', end: '2026-11-02' } }]);
     expect(stateOf(w, '2026-11-02')).toBe('period');
-    expect(panel(w, 'day-range')).toBe('经期：10月28日 – 11月2日');
+    expect(panel(w, 'day-length')).toBe('6 天 · 周期 29 天');
 
     await click(w, 'day-delete');
     expect(w.get('[role="alertdialog"]').text()).toContain('确定要删除这条记录吗？');
@@ -1273,10 +1278,11 @@ describe('Calendar', () => {
     const { w } = await openCalendar();
     await pickDay(w, '2026-11-29');
     expect(panel(w, 'day-status')).toBe('预计经期第 2 天');
-    expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
-    expect(panel(w, 'day-length')).toBe('经期约 5 天');
+    // Its days are on the calendar: the uncertainty, how sure, and the disclaimer.
     expect(panel(w, 'day-possible')).toBe('可能范围：11月26日 – 12月4日');
-    expect(panel(w, 'day-cycle')).toBe('周期 31 天');
+    expect(panel(w, 'day-note')).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
+    expect(['day-range', 'day-length', 'day-cycle'].map((k) => has(w, k))).toEqual([false, false, false]);
+    expect(w.get('[data-test="day-panel"]').text()).not.toContain('经期约');
     // The confidence as three dots only; its words for screen readers.
     expect(panel(w, 'day-confidence')).toBe('');
     expect(w.get('[data-test="day-confidence"] .gauge').attributes('aria-label')).toBe('可信度：比较准');
@@ -1288,9 +1294,10 @@ describe('Calendar', () => {
     await pickDay(w, '2026-11-27');
     expect(panel(w, 'day-status')).toBe('可能是经期');
     expect(panel(w, 'day-possible')).toBe('可能范围：11月26日 – 12月4日');
-    expect(panel(w, 'day-range')).toBe('预计经期：11月28日 – 12月2日');
-    expect(has(w, 'day-hint')).toBe(false);
-    expect(w.findAll('[data-test="day-panel"] .keyed .swatch')).toHaveLength(2); // led by their colours
+    expect(w.findAll('[data-test="day-confidence"] .gauge-dot.on')).toHaveLength(3);
+    expect(panel(w, 'day-note')).toBe('月经周期和经期天数都可能受压力、生病、年龄等影响而变化，预测仅供参考。');
+    expect(['day-range', 'day-length', 'day-cycle', 'day-hint'].map((k) => has(w, k))).toEqual([false, false, false, false]);
+    expect(w.findAll('[data-test="day-panel"] .keyed .swatch')).toHaveLength(1); // led by its colour
     expect(has(w, 'start-here')).toBe(false);
     setLang('en');
     await flushPromises();
@@ -1308,16 +1315,17 @@ describe('Calendar', () => {
     expect(panel(w, 'day-heading')).toBe('12月15日星期二');
     expect(has(w, 'day-cycle-day')).toBe(false);
     expect(has(w, 'start-here')).toBe(false);
+    expect(has(w, 'day-note')).toBe(false);
     // Over new year: the end's year.
     await pickDay(w, '2026-12-30');
-    expect(panel(w, 'day-range')).toBe('预计经期：12月29日 – 2027年1月2日');
+    expect(panel(w, 'day-possible')).toBe('可能范围：12月25日 – 2027年1月6日');
     expect(w.findAll('[data-test="day-confidence"] .gauge-dot.on')).toHaveLength(2);
   });
 
   it('starts a period on a past day, then ends it on another', async () => {
     const { w, calls } = await openCalendar();
     await pickDay(w, '2026-11-20');
-    expect(panel(w, 'day-cycle-day')).toBe('周期第 24 天');
+    expect(has(w, 'day-cycle-day')).toBe(false); // a plain day: its date only
     await click(w, 'start-here');
     expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-11-20', end: null } }]);
     // Going on: from its start up to today only.
@@ -1349,7 +1357,9 @@ describe('Calendar', () => {
     await click(w, 'end-here');
     expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-11-20', end: '2026-11-24' } });
     expect(['2026-11-24', '2026-11-25'].map((d) => stateOf(w, d))).toEqual(['period', 'none']);
-    expect(panel(w, 'day-range')).toBe('经期：11月20日 – 11月24日');
+    // Ended: its length on one line (the cycle after it comes from the server's statistics).
+    expect(panel(w, 'day-length').startsWith('5 天 · ')).toBe(true);
+    expect(has(w, 'day-range')).toBe(false);
     // Ended: a new period can start again, from the day after it.
     await pickDay(w, '2026-11-25');
     expect(has(w, 'start-here')).toBe(true);
@@ -1394,7 +1404,8 @@ describe('Calendar', () => {
     await click(w, 'end-here');
     expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-10-12', end: '2026-10-16' } });
     expect(['2026-10-12', '2026-10-16', '2026-10-17'].map((d) => stateOf(w, d))).toEqual(['period', 'period', 'none']);
-    expect(panel(w, 'day-range')).toBe('经期：10月12日 – 10月16日');
+    expect(panel(w, 'day-length').startsWith('5 天')).toBe(true);
+    expect(has(w, 'day-range')).toBe(false);
     // Closed: periods can be started again.
     await click(w, 'next-month');
     await pickDay(w, '2026-11-20');
@@ -1448,7 +1459,8 @@ describe('Calendar', () => {
     await w.get('[data-view="month"]').trigger('click');
     await flushPromises();
     expect(has(w, 'month')).toBe(true);
-    expect(has(w, 'calendar-note')).toBe(true);
+    expect(has(w, 'calendar-note')).toBe(false); // gone from under the month too
+    expect(w.findAll('[data-test="calendar-legend"] li')).toHaveLength(4);
     expect(localStorage.getItem('yueyun.calendar')).toBe('month');
   });
 });

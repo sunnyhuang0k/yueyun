@@ -34,7 +34,6 @@ const calendar = computed<CalendarData>(() => ({
   predictions: data.forecast.value?.predictions ?? [],
   today: data.today,
 }));
-const hasPredictions = computed(() => (data.forecast.value?.predictions?.length ?? 0) > 0);
 
 // --- The month shown and the chosen day ----------------------------------
 
@@ -162,7 +161,6 @@ const retry = () => void store.load();
         />
         <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" @delete="askDelete" />
       </div>
-      <p v-if="hasPredictions" class="note" data-test="calendar-note">{{ t('forecastNote') }}</p>
     </LoadState>
 
     <RecordList v-else @edit="openEdit" @delete="askDelete" />
@@ -188,5 +186,4 @@ const retry = () => void store.load();
 
 .go-today { white-space: nowrap; }
 
-.note { margin: var(--s-4) var(--s-2) 0; color: var(--muted); font-size: var(--fs-xs); text-align: center; }
 </style>

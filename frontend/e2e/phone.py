@@ -71,12 +71,11 @@ TEXT = {
         "close": "关闭",
         "month": lambda y, m: f"{y}年{m}月",
         "weekdays": ["一", "二", "三", "四", "五", "六", "日"],
-        "calLegend": ["实际经期", "预计经期", "可能范围"],
+        "calLegend": ["实际经期", "预计经期", "可能范围", "可信度"],
         "periodDay": "经期第 {n} 天",
         "predictedDay": "预计经期第 {n} 天",
         "possibleDay": "可能是经期",
-        "recorded": "经期：{range}",
-        "predicted": "预计经期：{range}",
+        "possibleDays": "可能范围：{range}",
         "possible": "可能范围：{range}",
         "startHere": "经期开始",
         "endHere": "经期结束",
@@ -111,12 +110,11 @@ TEXT = {
         "close": "Close",
         "month": lambda y, m: f"{EN_MONTHS_LONG[m - 1]} {y}",
         "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-        "calLegend": ["Period", "Predicted period", "Possible range"],
+        "calLegend": ["Period", "Predicted period", "Possible range", "Confidence"],
         "periodDay": "Period day {n}",
         "predictedDay": "Estimated period day {n}",
         "possibleDay": "Possibly a period day",
-        "recorded": "Period: {range}",
-        "predicted": "Estimated period: {range}",
+        "possibleDays": "Possible range: {range}",
         "possible": "Possible range: {range}",
         "startHere": "Period started",
         "endHere": "Period ended",
@@ -381,6 +379,52 @@ def check_month(page: Page, server: Server, today: str, lang: str, year: int, mo
     check(box["height"] >= 43.9, f"day cell too small: {box['height']}")
 
 
+def next_month(today: str) -> tuple[int, int]:
+    year, month = int(today[:4]), int(today[5:7])
+    return (year + 1, 1) if month == 12 else (year, month + 1)
+
+
+CONFIDENCE_DOTS = {"high": 3, "medium": 2, "low": 1}
+
+
+def check_panel(page: Page, server: Server, today: str, lang: str, d: str) -> None:
+    """The panel of day `d`: only what the calendar cannot show (Python twin of DayPanel)."""
+    tx = TEXT[lang]
+    records = server.get("api/records")["cycles"]
+    predictions = server.get(f"api/forecast?today={today}")["predictions"] or []
+    stats = server.get(f"api/today?today={today}")["stats"]
+    state = day_state(d, records, predictions, today)
+    select_day(page, d)
+    panel = page.locator('[data-test="day-panel"]')
+    expect(panel).to_have_attribute("data-state", state)
+    has = lambda name: panel.locator(f'[data-test="{name}"]').count()  # noqa: E731
+    equal([has(n) for n in ("day-range", "day-cycle-day", "end-preview")], [0, 0, 0], f"{d}: lines gone")
+    if state == "period":
+        i, cycle = next((i, c) for i, c in enumerate(records) if c["start"] <= d)
+        equal(panel_text(page, "day-status"), tx["periodDay"].format(n=(day(d) - day(cycle["start"])).days + 1), f"{d}: status")
+        line = tx["days"](cycle["length"])
+        if stats and i < len(records) - 1 and i < len(stats["cycle-lengths"]):
+            line += " · " + tx["cycle"].format(days=tx["days"](stats["cycle-lengths"][i]))
+        equal(panel_text(page, "day-length"), line, f"{d}: length")
+        equal([has(n) for n in ("day-possible", "day-confidence", "day-note")], [0, 0, 0], f"{d}: no forecast lines")
+        return
+    if state == "none":
+        equal([has(n) for n in ("day-status", "day-length", "day-possible", "day-note")], [0, 0, 0, 0], f"{d}: date only")
+        return
+    if state == "predicted":
+        p = next(p for p in predictions if p["date"] <= d <= p["end-date"])
+        equal(panel_text(page, "day-status"), tx["predictedDay"].format(n=(day(d) - day(p["date"])).days + 1), f"{d}: status")
+    else:
+        inside = [p for p in predictions if p["range-min"] <= d <= plus(p["range-max"], p["predicted-duration"] - 1)]
+        p = min(inside, key=lambda q: abs((day(q["date"]) - day(d)).days))
+        equal(panel_text(page, "day-status"), tx["possibleDay"], f"{d}: status")
+    possible_end = plus(p["range-max"], p["predicted-duration"] - 1)
+    equal(panel_text(page, "day-possible"), tx["possibleDays"].format(range=span(p["range-min"], possible_end, lang, today)), f"{d}: possible")
+    equal(panel.locator('[data-test="day-confidence"] .gauge-dot.on').count(), CONFIDENCE_DOTS[p["confidence"]], f"{d}: dots")
+    equal(panel_text(page, "day-note"), tx["forecastNote"], f"{d}: note")
+    equal([has(n) for n in ("day-length", "day-cycle")], [0, 0], f"{d}: no length nor cycle")
+
+
 def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
     """The month of today and the next one, every day as api/records and api/forecast say."""
     tx = TEXT[lang]
@@ -393,11 +437,21 @@ def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
         check_month(page, server, today, lang, year, month)
     equal([norm(t) for t in page.locator('[data-test="calendar-legend"] li').all_text_contents()], tx["calLegend"], "calendar legend")
-    note = page.locator('[data-test="calendar-note"]')
-    if predictions:
-        equal(norm(note.text_content()), tx["forecastNote"], "calendar note")
-    else:
-        expect(note).to_have_count(0)
+    equal(page.locator('[data-legend="confidence"] .gauge-dot').count(), 3, "legend confidence dots")
+    # The disclaimer is in the panel of a predicted or possible day, not under the month.
+    expect(page.locator('[data-test="calendar-note"]')).to_have_count(0)
+    # The panel of one day of each kind in these two months, against the API.
+    go_today(page)
+    records = server.get("api/records")["cycles"]
+    grid = month_grid(int(today[:4]), int(today[5:7])) + month_grid(*next_month(today))
+    seen: dict[str, str] = {}
+    for d in grid:
+        state = day_state(d, records, predictions, today)
+        if state == "period" and not next(c for c in records if c["start"] <= d)["end"]:
+            continue  # a period not ended: told by the calendar only (checked in the flows)
+        seen.setdefault(state, d)
+    for d in seen.values():
+        check_panel(page, server, today, lang, d)
     go_today(page)
     equal(text_of(page, '[data-test="day-heading"]'), near(today, lang, today, weekday=True), "chosen day: today")
     equal(page.locator('[data-test="day"][aria-current="date"]').get_attribute("data-day"), today, "today's mark")
@@ -703,7 +757,8 @@ def run(shots: Path, headed: bool) -> None:
                 show_list(page)
                 shot(page, shots / "records-fr.png")
                 show_month(page)
-                expect(page.locator('[data-test="calendar-note"]')).to_contain_text("à titre indicatif")
+                expect(page.locator('[data-test="calendar-note"]')).to_have_count(0)
+                equal(text_of(page, '[data-legend="confidence"]'), "Fiabilité", "fr legend")
                 equal(text_of(page, '[data-test="month-name"]'),
                       f"{['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][today_date.month - 1]} {today_date.year}",
                       "fr month")
@@ -728,7 +783,7 @@ def run(shots: Path, headed: bool) -> None:
                 page.click('[data-test="start-here"]')
                 # Its first day: only 经期第 1 天, 编辑, 删除.
                 expect(page.locator('[data-test="day-status"]')).to_have_text(TEXT["zh"]["periodDay"].format(n=1))
-                expect(page.locator('[data-test="day-range"], [data-test="end-here"]')).to_have_count(0)
+                expect(page.locator('[data-test="day-range"], [data-test="day-length"], [data-test="end-here"]')).to_have_count(0)
                 expect(page.locator('[data-test="day-edit"]')).to_be_visible()
                 equal(writes[sent:], [f"POST {server.base}api/cycles"], "back-fill start: requests to api/cycles")
                 records = server.get("api/records")["cycles"]
@@ -802,7 +857,7 @@ def run(shots: Path, headed: bool) -> None:
                 equal(writes[sent:], [f"PUT {server.base}api/cycles/{added['id']}"], "end: requests to api/cycles")
                 records = server.get("api/records")["cycles"]
                 equal((records[0]["end"], records[0]["length"]), (today, 3), "ended record")
-                equal(panel_text(page, "day-range"), TEXT["zh"]["recorded"].format(range=span(start, today, "zh", today)), "ended range")
+                check_panel(page, server, today, "zh", today)  # ended: its length on one line
                 check_calendar(page, server, today, "zh")
 
                 # 8. Edit from the calendar: an end before the start, a start

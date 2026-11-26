@@ -38,13 +38,6 @@ const rangeOf = (span: Span): { from: string; to: string } => ({
   to: formatDayNear(span.end, lang.value, span.start),
 });
 
-/** A recorded period's days; without an end: going on now, or its end still to give. */
-function openRange(i: { span: Span; ongoing: boolean; endMissing: boolean }): { from: string; to: string } {
-  if (i.ongoing) return { from: near(i.span.start), to: t('ongoing') };
-  if (i.endMissing) return { from: near(i.span.start), to: t('endMissing') };
-  return rangeOf(i.span);
-}
-
 /** The words of a line around its span of days, other values filled in. */
 const around = (key: MessageKey, params: Record<string, string> = {}): [string, string] => textAround(key, 'range', params);
 
@@ -100,30 +93,27 @@ function record(): void {
       <p class="status status-period" data-test="day-status">
         <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
       </p>
-      <ul v-if="!notEnded" class="facts">
-        <li class="fact-strong" data-test="day-range">
-          {{ around('recordedPeriod')[0] }}<DayRange v-bind="openRange(info)" />{{ around('recordedPeriod')[1] }}
-        </li>
-        <li v-if="!info.endMissing" data-test="day-length">{{ info.ongoing ? t('recordOngoingMeta') : t('periodDays', { days: daysText(spanLength(info.span)) }) }}</li>
-        <li v-if="cycleLength !== null" data-test="day-cycle">{{ t('cycleDays', { days: daysText(cycleLength) }) }}</li>
-      </ul>
+      <!-- Its days are on the calendar: only how long, and the cycle. -->
+      <p v-if="!notEnded" class="facts-line" data-test="day-length">
+        {{ daysText(spanLength(info.span)) }}<template v-if="cycleLength !== null"> · <span data-test="day-cycle">{{ t('cycleDays', { days: daysText(cycleLength) }) }}</span></template>
+      </p>
     </template>
 
     <template v-else-if="info.state === 'predicted'">
       <p class="status status-predicted" data-test="day-status">
         <span class="swatch" aria-hidden="true" />{{ t('predictedDayN', { n: info.dayN }) }}
       </p>
+      <!-- Its days are on the calendar: what it cannot show, the range of
+           the uncertainty and how sure. -->
       <ul class="facts">
-        <li class="fact-strong" data-test="day-range">{{ around('predictedPeriod')[0] }}<DayRange v-bind="rangeOf(info.span)" />{{ around('predictedPeriod')[1] }}</li>
-        <li data-test="day-length">{{ t('periodAboutDays', { days: daysText(info.prediction['predicted-duration']) }) }}</li>
         <li data-test="day-possible">{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.possible)" />{{ around('possibleDays')[1] }}</li>
-        <li data-test="day-cycle">{{ t('cycleDays', { days: daysText(info.prediction['predicted-cycle-length']) }) }}</li>
         <li class="confidence" data-test="day-confidence">
           <span class="gauge" role="img" :aria-label="t('confidenceLevel', { level: confidenceName(info.prediction.confidence) })">
             <span v-for="k in 3" :key="k" class="gauge-dot" :class="{ on: k <= CONFIDENCE_DOTS[info.prediction.confidence] }" />
           </span>
         </li>
       </ul>
+      <p class="note" data-test="day-note">{{ t('forecastNote') }}</p>
     </template>
 
     <template v-else-if="info.state === 'possible'">
@@ -131,10 +121,7 @@ function record(): void {
       <p class="status status-possible" data-test="day-status">{{ t('possibleDay') }}</p>
       <ul class="facts keyed">
         <li class="fact-strong key-possible" data-test="day-possible">
-          <span class="swatch" aria-hidden="true" />{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.span)" />{{ around('possibleDays')[1] }}
-        </li>
-        <li class="key-predicted" data-test="day-range">
-          <span class="swatch" aria-hidden="true" />{{ around('predictedPeriod')[0] }}<DayRange v-bind="rangeOf(info.predicted)" />{{ around('predictedPeriod')[1] }}
+          <span class="swatch" aria-hidden="true" /><span>{{ around('possibleDays')[0] }}<DayRange v-bind="rangeOf(info.span)" />{{ around('possibleDays')[1] }}</span>
         </li>
         <li class="confidence" data-test="day-confidence">
           <span class="gauge" role="img" :aria-label="t('confidenceLevel', { level: confidenceName(info.prediction.confidence) })">
@@ -142,9 +129,9 @@ function record(): void {
           </span>
         </li>
       </ul>
+      <p class="note" data-test="day-note">{{ t('forecastNote') }}</p>
     </template>
 
-    <p v-else-if="info.cycleDay !== null" class="cycle-day" data-test="day-cycle-day">{{ t('cycleDayN', { n: info.cycleDay }) }}</p>
 
     <!-- What can be recorded on this day: today or before only -->
     <div v-if="action" class="record">
@@ -230,7 +217,10 @@ function record(): void {
 
 .hint { margin-top: var(--s-3); padding-left: calc(var(--s-3) + var(--s-2)); color: var(--muted); font-size: var(--fs-xs); }
 
-.cycle-day { margin-top: var(--s-1); color: var(--muted); font-size: var(--fs-s); }
+.facts-line { margin-top: var(--s-2); padding-left: calc(var(--s-3) + var(--s-2)); color: var(--muted); font-size: var(--fs-s); }
+
+/* The disclaimer, where a prediction is told. */
+.note { margin-top: var(--s-3); color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 
 .record { margin-top: var(--s-4); }
 

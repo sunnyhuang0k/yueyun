@@ -141,6 +141,10 @@ function onClickCapture(event: Event): void {
       <li v-for="item in LEGEND" :key="item.state" :data-legend="item.state">
         <span class="swatch" :class="`day-${item.state}`" aria-hidden="true" />{{ t(item.label) }}
       </li>
+      <!-- Said once here, so the panels show the dots alone. -->
+      <li data-legend="confidence">
+        <span class="gauge" aria-hidden="true"><span v-for="k in 3" :key="k" class="gauge-dot on" /></span>{{ t('legendConfidence') }}
+      </li>
     </ul>
   </article>
 </template>
