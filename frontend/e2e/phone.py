@@ -81,7 +81,6 @@ TEXT = {
         "startHere": "经期开始",
         "endHere": "经期结束",
         "endMissing": "未填结束日期",
-        "backfillHint": "再点这次经期的最后一天，选「经期结束」。",
         "endPreview": "将记为 {range}，经期 {days}",
     },
     "en": {
@@ -123,7 +122,6 @@ TEXT = {
         "startHere": "Period started",
         "endHere": "Period ended",
         "endMissing": "end not given yet",
-        "backfillHint": "Now tap the last day of this period and choose “Period ended”.",
         "endPreview": "Will be saved as {range}, period {days}",
     },
 }
@@ -730,15 +728,15 @@ def run(shots: Path, headed: bool) -> None:
                 select_day(page, old_start)
                 sent = len(writes)
                 page.click('[data-test="start-here"]')
-                expect(page.locator('[data-test="backfill-hint"]')).to_have_text(TEXT["zh"]["backfillHint"])
+                # Its first day: only 经期第 1 天, 编辑, 删除.
+                expect(page.locator('[data-test="day-status"]')).to_have_text(TEXT["zh"]["periodDay"].format(n=1))
+                expect(page.locator('[data-test="day-range"], [data-test="end-here"]')).to_have_count(0)
+                expect(page.locator('[data-test="day-edit"]')).to_be_visible()
                 equal(writes[sent:], [f"POST {server.base}api/cycles"], "back-fill start: requests to api/cycles")
                 records = server.get("api/records")["cycles"]
                 old = next(c for c in records if c["start"] == old_start)
                 equal((len(records), old["end"]), (6, None), "back-filled start")
                 expect(page.locator(f'[data-test="day"][data-day="{old_start}"]')).to_have_attribute("aria-pressed", "true")
-                equal(panel_text(page, "day-range"),
-                      TEXT["zh"]["recorded"].format(range=TEXT["zh"]["dayRange"].format(a=near(old_start, "zh", today), b=TEXT["zh"]["endMissing"])),
-                      "back-fill range")
                 check_month(page, server, today, "zh", int(old_start[:4]), int(old_start[5:7]))
                 check_today(page, server, today, "zh")  # Today keeps the latest period's view
                 expect(page.locator('[data-test="ongoing-hint"]')).to_have_count(0)

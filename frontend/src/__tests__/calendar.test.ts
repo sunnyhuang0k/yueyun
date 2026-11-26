@@ -270,7 +270,7 @@ describe('recording on a day', () => {
     const ongoing = cycle(2, '2026-11-22', null);
     const d = data([ongoing, LAST], [], '2026-11-26');
     expect(dayAction('2026-11-26', d)).toEqual({ kind: 'end', cycle: ongoing, span: { start: '2026-11-22', end: '2026-11-26' } });
-    expect(dayAction('2026-11-22', d)).toEqual({ kind: 'end', cycle: ongoing, span: { start: '2026-11-22', end: '2026-11-22' } });
+    expect(dayAction('2026-11-22', d)).toBeNull(); // its first day: just started, not ending
     expect(dayAction('2026-11-27', d)).toBeNull(); // not in the future
     expect(dayAction('2026-11-21', d)).toBeNull(); // before it: no second period while one goes on
     expect(dayAction('2026-11-03', d)).toBeNull();
@@ -294,7 +294,7 @@ describe('recording on a day', () => {
     expect(dayInfo('2026-10-04', d)).toMatchObject({ state: 'period', dayN: 1, ongoing: false, endMissing: true });
     expect(dayInfo('2026-11-03', d)).toMatchObject({ state: 'period', cycle: { id: 1 } });
     // Its end: from its start to the day before the next record.
-    expect(dayAction('2026-10-04', d)).toEqual({ kind: 'end', cycle: old, span: { start: '2026-10-04', end: '2026-10-04' } });
+    expect(dayAction('2026-10-04', d)).toBeNull(); // its first day
     expect(dayAction('2026-10-08', d)).toEqual({ kind: 'end', cycle: old, span: { start: '2026-10-04', end: '2026-10-08' } });
     expect(dayAction('2026-10-31', d)).toMatchObject({ kind: 'end' });
     expect(dayAction('2026-11-01', d)).toBeNull(); // the next record's start

@@ -20,6 +20,11 @@ const emit = defineEmits<{ edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
 const store = useStore();
 
 const info = computed(() => dayInfo(props.day, props.data));
+/** The first day of a period not ended yet: only 经期第 1 天, 编辑, 删除. */
+const justStarted = computed(() => {
+  const i = info.value;
+  return i.state === 'period' && (i.ongoing || i.endMissing) && i.dayN === 1;
+});
 const action = computed(() => dayAction(props.day, props.data));
 const stats = computed(() => store.data.todayInfo.value?.stats ?? null);
 
@@ -94,15 +99,13 @@ function record(): void {
       <p class="status status-period" data-test="day-status">
         <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
       </p>
-      <ul class="facts">
+      <ul v-if="!justStarted" class="facts">
         <li class="fact-strong" data-test="day-range">
           {{ around('recordedPeriod')[0] }}<DayRange v-bind="openRange(info)" />{{ around('recordedPeriod')[1] }}
         </li>
         <li v-if="!info.endMissing" data-test="day-length">{{ info.ongoing ? t('recordOngoingMeta') : t('periodDays', { days: daysText(spanLength(info.span)) }) }}</li>
         <li v-if="cycleLength !== null" data-test="day-cycle">{{ t('cycleDays', { days: daysText(cycleLength) }) }}</li>
       </ul>
-      <!-- Back-filling an old period: its start is in, its end comes next -->
-      <p v-if="info.endMissing" class="hint" data-test="backfill-hint">{{ t('backfillHint') }}</p>
     </template>
 
     <template v-else-if="info.state === 'predicted'">

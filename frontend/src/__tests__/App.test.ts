@@ -341,9 +341,12 @@ describe('no data', () => {
       url: 'api/cycles',
       body: { start: today, end: null },
     });
-    // Today is a day of the period going on, which can end today.
+    // Today is the first day of the period going on: only that, 编辑 and 删除.
     expect(w.get(`[data-test="day"][data-day="${today}"]`).attributes('data-state')).toBe('period');
-    expect(w.get('[data-test="end-here"]').text()).toBe('经期结束');
+    const shown = (k: string) => w.find(`[data-test="${k}"]`).exists();
+    expect(w.get('[data-test="day-status"]').text()).toBe('经期第 1 天');
+    expect(['end-here', 'day-range'].map(shown)).toEqual([false, false]);
+    expect(['day-edit', 'day-delete'].map(shown)).toEqual([true, true]);
     await w.get('[data-view="list"]').trigger('click');
     expect(w.findAll('[data-test="record"]')).toHaveLength(1);
     expect(w.get('[data-test="record-range"]').text()).toContain('进行中');
@@ -1319,7 +1322,12 @@ describe('Calendar', () => {
     expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-11-20', end: null } }]);
     // Going on: from its start up to today only.
     expect(['2026-11-19', '2026-11-20', '2026-11-25', '2026-11-26'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'period', 'possible']);
+    // Its first day: just 经期第 1 天, 编辑, 删除 — no end yet, no facts.
     expect(panel(w, 'day-status')).toBe('经期第 1 天');
+    expect(['day-range', 'day-length', 'day-cycle', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false, false]);
+    expect(has(w, 'day-edit') && has(w, 'day-delete')).toBe(true);
+    // A later day of it tells the rest.
+    await pickDay(w, '2026-11-22');
     expect(panel(w, 'day-range')).toBe('经期：11月20日 – 进行中');
     expect(panel(w, 'day-length')).toBe('等待经期结束');
     // While it goes on: no second start, before it or in the future.
@@ -1368,9 +1376,8 @@ describe('Calendar', () => {
     expect(['2026-10-11', '2026-10-12', '2026-10-13'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'none']);
     expect(cell(w, '2026-10-12').attributes('aria-pressed')).toBe('true');
     expect(panel(w, 'day-status')).toBe('经期第 1 天');
-    expect(panel(w, 'day-range')).toBe('经期：10月12日 – 未填结束日期');
-    expect(panel(w, 'backfill-hint')).toBe('再点这次经期的最后一天，选「经期结束」。');
-    expect(has(w, 'day-length')).toBe(false);
+    expect(['day-range', 'day-length', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false]);
+    expect(has(w, 'day-edit') && has(w, 'day-delete')).toBe(true);
     // Its end: up to the day before the next record; nothing else meanwhile.
     await pickDay(w, '2026-10-28');
     expect(has(w, 'end-here')).toBe(false);
@@ -1389,7 +1396,6 @@ describe('Calendar', () => {
     expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-10-12', end: '2026-10-16' } });
     expect(['2026-10-12', '2026-10-16', '2026-10-17'].map((d) => stateOf(w, d))).toEqual(['period', 'period', 'none']);
     expect(panel(w, 'day-range')).toBe('经期：10月12日 – 10月16日');
-    expect(has(w, 'backfill-hint')).toBe(false);
     // Closed: periods can be started again.
     await click(w, 'next-month');
     await pickDay(w, '2026-11-20');

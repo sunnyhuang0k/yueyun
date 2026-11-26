@@ -203,7 +203,9 @@ export function dayAction(day: string, data: CalendarData): DayAction {
   if (open) {
     const next = nextStart(open, data.cycles);
     const last = next !== null && addDays(next, -1) < data.today ? addDays(next, -1) : data.today;
-    return day >= open.start && day <= last ? { kind: 'end', cycle: open, span: { start: open.start, end: day } } : null;
+    // Not on its first day: just started, it is not ending (a one-day
+    // period is set through 编辑).
+    return day > open.start && day <= last ? { kind: 'end', cycle: open, span: { start: open.start, end: day } } : null;
   }
   return dayInfo(day, data).state === 'period' ? null : { kind: 'start' };
 }

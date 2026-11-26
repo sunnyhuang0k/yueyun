@@ -150,7 +150,6 @@ const MESSAGES = {
     endHere: '经期结束',
     endPreview: '将记为 {range}，经期 {days}',
     endMissing: '未填结束日期',
-    backfillHint: '再点这次经期的最后一天，选「经期结束」。',
 
     settings: '设置',
     settingsSubtitle: '本机、配对设备与同步',
@@ -366,7 +365,6 @@ const MESSAGES = {
     endHere: 'Period ended',
     endPreview: 'Will be saved as {range}, period {days}',
     endMissing: 'end not given yet',
-    backfillHint: 'Now tap the last day of this period and choose “Period ended”.',
 
     settings: 'Settings',
     settingsSubtitle: 'This device, paired devices and sync',
@@ -582,7 +580,6 @@ const MESSAGES = {
     endHere: 'Fin des règles',
     endPreview: 'Sera enregistré : {range}, règles de {days}',
     endMissing: 'fin non indiquée',
-    backfillHint: 'Touchez maintenant le dernier jour de ces règles et choisissez « Fin des règles ».',
 
     settings: 'Réglages',
     settingsSubtitle: 'Cet appareil, appareils associés et synchronisation',
