@@ -1670,7 +1670,7 @@ describe('Settings', () => {
 
     // Cancel and Save side by side, Cancel first.
     await click(w, 'edit-name');
-    expect(w.get('[data-test="this-device"]').findAll('.actions button').map((b) => b.attributes('data-test'))).toEqual(['cancel-name', 'save-name']);
+    expect(w.get('[data-test="this-device"]').findAll('.field-actions button').map((b) => b.attributes('data-test'))).toEqual(['cancel-name', 'save-name']);
     // No name: Save waits for one.
     await w.get('[data-test="device-name"]').setValue('   ');
     expect(w.get('[data-test="save-name"]').attributes('disabled')).toBeDefined();
@@ -1963,15 +1963,48 @@ describe('Settings', () => {
     const { calls } = fakeServer(base());
     const w = await mountApp();
     await toggleSettings(w);
-    expect(w.get('[data-test="age"]').text()).toBe('还没有填写出生日期');
-    expect(w.get('[data-test="save-birth"]').attributes('disabled')).toBeDefined();
+    const births = () => calls.filter((c) => c.url === 'api/birth').map((c) => c.body);
+    // Shown, not a field: none yet.
+    expect(w.get('[data-test="birth-shown"]').text()).toBe('还没有填写出生日期');
+    expect(w.find('[data-test="birth"]').exists()).toBe(false);
+
+    // Edit, Save with no change: back, nothing sent or said.
+    await click(w, 'edit-birth');
+    expect(w.get('[data-test="profile"]').findAll('.field-actions button').map((b) => b.attributes('data-test'))).toEqual(['cancel-birth', 'save-birth']);
+    await click(w, 'save-birth');
+    expect(w.find('[data-test="birth"]').exists()).toBe(false);
+    expect(w.find('[data-test="birth-note"]').exists()).toBe(false);
+
+    // Edit, Cancel: the typed date is dropped.
+    await click(w, 'edit-birth');
+    await w.get('[data-test="birth"]').setValue('1990-01-01');
+    await click(w, 'cancel-birth');
+    expect(w.get('[data-test="birth-shown"]').text()).toBe('还没有填写出生日期');
+    expect(births()).toEqual([]);
+
+    // Edit, a date, Save: closed, the date and the age shown.
+    await click(w, 'edit-birth');
+    expect((w.get('[data-test="birth"]').element as HTMLInputElement).value).toBe('');
     await w.get('[data-test="birth"]').setValue('1982-05-14');
     await click(w, 'save-birth');
     await flushPromises();
-    expect(calls.find((c) => c.url === 'api/birth')?.body).toEqual({ birth: '1982-05-14' });
+    expect(births()).toEqual([{ birth: '1982-05-14' }]);
+    expect(w.find('[data-test="birth"]').exists()).toBe(false);
+    expect(w.get('[data-test="birth-note"]').text()).toBe('已保存');
     const [y, md] = [Number(todayLocal().slice(0, 4)), todayLocal().slice(5)];
     const age = y - 1982 - (md < '05-14' ? 1 : 0);
+    expect(w.get('[data-test="birth-shown"]').text()).toBe(`1982年5月14日 · ${age} 岁`);
     expect(w.get('[data-test="age"]').text()).toBe(`${age} 岁`);
+
+    // The date is optional: emptied and saved, it is removed.
+    await click(w, 'edit-birth');
+    expect((w.get('[data-test="birth"]').element as HTMLInputElement).value).toBe('1982-05-14');
+    await w.get('[data-test="birth"]').setValue('');
+    expect(w.get('[data-test="save-birth"]').attributes('disabled')).toBeUndefined();
+    await click(w, 'save-birth');
+    await flushPromises();
+    expect(births()).toEqual([{ birth: '1982-05-14' }, { birth: null }]);
+    expect(w.get('[data-test="birth-shown"]').text()).toBe('还没有填写出生日期');
   });
 
   it('exports through the save picker in the phone app', async () => {

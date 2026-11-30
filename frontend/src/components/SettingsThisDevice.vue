@@ -86,10 +86,10 @@ const status = computed(() =>
         </p>
       </div>
     </div>
-    <div v-if="!editing" class="name-row">
-      <div class="name-text">
+    <div v-if="!editing" class="shown-row">
+      <div class="shown-text">
         <span class="label">{{ t('deviceName') }}</span>
-        <span class="name" data-test="device-name-shown">{{ settings.device.name }}</span>
+        <span class="shown-value" data-test="device-name-shown">{{ settings.device.name }}</span>
       </div>
       <button type="button" class="btn btn-small" data-test="edit-name" @click="startEditing">{{ t('edit') }}</button>
     </div>
@@ -108,7 +108,7 @@ const status = computed(() =>
       />
       <p class="hint">{{ t('deviceNameHint') }}</p>
       <!-- Side by side and alike, as in the confirm dialog: Cancel, then Save. -->
-      <div class="actions">
+      <div class="field-actions">
         <button type="button" class="btn" :disabled="busy" data-test="cancel-name" @click="cancel">{{ t('cancel') }}</button>
         <button type="submit" class="btn btn-primary" :disabled="!named || busy" data-test="save-name">
           {{ busy ? t('saving') : t('save') }}
@@ -122,20 +122,7 @@ const status = computed(() =>
 <style scoped>
 .field { margin-bottom: 0; }
 
-.field + *, .name-row + * { margin-top: var(--s-3); }
-
-.name-row { display: flex; align-items: center; gap: var(--s-3); }
-
-.name-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
-
-/* Like the field's label when editing (.compact .field > .label). */
-.name-text .label { margin: 0; color: var(--muted); font-size: var(--fs-xs-plus); font-weight: var(--fw-semi); }
-
-.name { overflow: hidden; color: var(--ink-strong); font-size: var(--fs-m); text-overflow: ellipsis; white-space: nowrap; }
-
-.actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
-
-.actions .btn { flex: 1; }
+.field + *, .shown-row + * { margin-top: var(--s-3); }
 
 .status { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
 

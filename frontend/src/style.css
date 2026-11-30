@@ -454,6 +454,22 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .input-row { display: flex; gap: var(--s-2); }
 
+/* A setting set once (device name, date of birth): its value shown with
+   Edit; Edit opens the field, which ends with Cancel | Save. */
+.shown-row { display: flex; align-items: center; gap: var(--s-3); }
+
+.shown-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
+
+.shown-text > .label { color: var(--muted); font-size: var(--fs-xs-plus); font-weight: var(--fw-semi); }
+
+.shown-value { overflow: hidden; color: var(--ink-strong); font-size: var(--fs-m); text-overflow: ellipsis; white-space: nowrap; }
+
+.shown-value.unset { color: var(--muted); font-size: var(--fs-s); white-space: normal; }
+
+.field-actions { display: flex; gap: var(--s-2); margin-top: var(--s-1); }
+
+.field-actions .btn { flex: 1; }
+
 .input {
   flex: 1;
   width: 100%;
