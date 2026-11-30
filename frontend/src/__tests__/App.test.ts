@@ -1497,9 +1497,11 @@ describe('Import and export in Settings', () => {
     const card = w.get('[data-test="data"]');
     expect(card.text()).toContain('导入与导出');
     expect(card.text()).toContain('与桌面版月韵的 data.json 文件互通。');
-    // After the relay servers, before the language.
-    const order = w.findAll('[data-test="relays"], [data-test="data"], [data-test="language"]').map((e) => e.attributes('data-test'));
-    expect(order).toEqual(['relays', 'data', 'language']);
+    // After pairing, before the language; the relay servers come near the end.
+    const order = w
+      .findAll('[data-test="pairing"], [data-test="relays"], [data-test="data"], [data-test="language"], [data-test="about"]')
+      .map((e) => e.attributes('data-test'));
+    expect(order).toEqual(['pairing', 'data', 'language', 'relays', 'about']);
   });
 
   it('exports the records as the file the server names', async () => {
@@ -1681,6 +1683,14 @@ describe('Settings', () => {
     const { calls, state } = fakeServer(base());
     const w = await mountApp();
     await toggleSettings(w);
+    // Folded: the head shows the saved choice; the head opens it.
+    const card = w.get('[data-test="relays"]').element as HTMLDetailsElement;
+    expect(card.tagName).toBe('DETAILS');
+    expect(card.open).toBe(false);
+    expect(w.get('[data-test="relays-current"]').text()).toBe('n0 公共中继（默认）');
+    (w.get('[data-test="relays-head"]').element as HTMLElement).click();
+    expect(card.open).toBe(true);
+
     expect((w.get('[data-test="relays-default"]').element as HTMLInputElement).checked).toBe(true);
     expect(w.find('[data-test="relays-list"]').exists()).toBe(false);
 
@@ -1696,10 +1706,13 @@ describe('Settings', () => {
     expect(puts()).toEqual([{ name: 'Test phone', relays: ['https://relay.example.org', 'https://relay2.example.org'] }]);
     expect(state.settings.relays).toEqual(['https://relay.example.org', 'https://relay2.example.org']);
     expect(w.get('[data-test="relays-note"]').text()).toBe('已保存');
+    expect(w.get('[data-test="relays-current"]').text()).toBe('我的中继服务器');
+    expect(card.open).toBe(true); // saving keeps it open
 
     await w.get('[data-test="relays-default"]').setValue(true);
     await click(w, 'save-relays');
     expect(puts()[1]).toEqual({ name: 'Test phone', relays: [] });
+    expect(w.get('[data-test="relays-current"]').text()).toBe('n0 公共中继（默认）');
   });
 
   it('shows the server refusal of the relay servers', async () => {

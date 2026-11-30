@@ -69,14 +69,18 @@ const OPTIONS: readonly { id: Choice; label: 'relaysDefault' | 'relaysCustom'; t
 </script>
 
 <template>
-  <section class="card rise" style="--i: 3" data-test="relays">
-    <div class="card-head">
+  <!-- Folded: most people never need it; the head shows the saved choice. -->
+  <details class="card fold rise" data-test="relays">
+    <summary class="card-head fold-head" data-test="relays-head">
       <span class="chip-icon tint-amber"><AppIcon name="globe" /></span>
-      <div>
+      <div class="head-text">
         <h3>{{ t('relaysTitle') }}</h3>
-        <p class="muted tiny">{{ t('relaysHint') }}</p>
+        <p class="muted tiny" data-test="relays-current">{{ t(props.settings.relays.length > 0 ? 'relaysCustom' : 'relaysDefault') }}</p>
       </div>
-    </div>
+      <AppIcon name="chevron" class="fold-arrow" />
+    </summary>
+
+    <p class="muted tiny hint">{{ t('relaysHint') }}</p>
 
     <div class="choices" role="radiogroup" :aria-label="t('relaysTitle')">
       <label v-for="option in OPTIONS" :key="option.id" class="choice" :class="{ chosen: choice === option.id }">
@@ -107,10 +111,25 @@ const OPTIONS: readonly { id: Choice; label: 'relaysDefault' | 'relaysCustom'; t
       {{ busy ? t('saving') : t('save') }}
     </button>
     <OutcomeNote v-if="note" :note="note" class="note" data-test="relays-note" />
-  </section>
+  </details>
 </template>
 
 <style scoped>
+.fold-head { min-height: var(--tap); cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+
+.fold-head::-webkit-details-marker { display: none; }
+
+/* Closed, the head is the whole card: no space under it. */
+.fold:not([open]) .fold-head { margin-bottom: 0; }
+
+.head-text { flex: 1; min-width: 0; }
+
+.fold-arrow { flex: none; margin-left: auto; color: var(--faint); transition: transform var(--slow) var(--ease); }
+
+.fold[open] .fold-arrow { transform: rotate(180deg); }
+
+.hint { margin-bottom: var(--s-3); }
+
 .choices { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); }
 
 .choice {

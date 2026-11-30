@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings, opened by the header's menu button: this device, the paired
-// devices, pairing a new one, the relay servers, import and export of the
-// desktop app's data.json, the language, what Today shows, about the app.
+// devices, pairing a new one, import and export of the desktop app's
+// data.json, the language, what Today shows, the relay servers (folded),
+// about the app.
 import { onBeforeUnmount, onMounted, reactive } from 'vue';
 import * as api from '../api';
 import { LANG_NAMES, LANGS, lang, setLang, t } from '../i18n';
@@ -93,7 +94,6 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
         <SettingsThisDevice :settings="settings.value" @saved="saved" />
         <SettingsDevices :devices="devices.value" @update="devicesLeft" @synced="synced" />
         <SettingsPairing @paired="paired" />
-        <SettingsRelays :settings="settings.value" @saved="saved" />
       </div>
     </LoadState>
 
@@ -130,7 +130,10 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       </label>
     </section>
 
-    <SettingsAbout class="after-stack" style="--i: 7" :version="settings.value?.version ?? null" />
+    <!-- Folded, near the end: hardly anyone needs other relay servers. -->
+    <SettingsRelays v-if="settings.value" class="after-stack" style="--i: 7" :settings="settings.value" @saved="saved" />
+
+    <SettingsAbout class="after-stack" style="--i: 8" :version="settings.value?.version ?? null" />
   </section>
 </template>
 
