@@ -1609,7 +1609,9 @@ describe('Settings', () => {
     expect(w.find('[data-test="settings"]').exists()).toBe(true);
     expect(w.find('[data-test="month"]').exists()).toBe(false);
     expect(w.findAll('[aria-current="page"]')).toHaveLength(0);
-    expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('Test phone');
+    // The name is shown, not a field to fill.
+    expect(w.get('[data-test="device-name-shown"]').text()).toBe('Test phone');
+    expect(w.find('[data-test="device-name"]').exists()).toBe(false);
     expect(w.get('[data-test="sync-status"]').text()).toBe('同步已开启 · 已连接中继服务器');
     expect(w.get('[data-test="devices-empty"]').text()).toBe('还没有配对的设备');
     expect(w.get('[data-test="pairing-hint"]').text()).toContain('两台设备都需要打开应用');
@@ -1654,17 +1656,51 @@ describe('Settings', () => {
     });
     const w = await mountApp();
     await toggleSettings(w);
+    const puts = () => calls.filter((c) => c.method === 'PUT');
+
+    // Edit, then Save without a change: back to the name, nothing sent or said.
+    await click(w, 'edit-name');
+    expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('Test phone');
+    expect(w.get('[data-test="save-name"]').attributes('disabled')).toBeUndefined();
+    await click(w, 'save-name');
+    expect(w.find('[data-test="device-name"]').exists()).toBe(false);
+    expect(w.get('[data-test="device-name-shown"]').text()).toBe('Test phone');
+    expect(w.find('[data-test="name-note"]').exists()).toBe(false);
+    expect(puts()).toEqual([]);
+
+    // Cancel and Save side by side, Cancel first.
+    await click(w, 'edit-name');
+    expect(w.get('[data-test="this-device"]').findAll('.actions button').map((b) => b.attributes('data-test'))).toEqual(['cancel-name', 'save-name']);
+    // No name: Save waits for one.
+    await w.get('[data-test="device-name"]').setValue('   ');
     expect(w.get('[data-test="save-name"]').attributes('disabled')).toBeDefined();
+
+    // Then Cancel: nothing sent, the name shown again.
+    await w.get('[data-test="device-name"]').setValue('Draft');
+    await click(w, 'cancel-name');
+    expect(w.find('[data-test="device-name"]').exists()).toBe(false);
+    expect(w.get('[data-test="device-name-shown"]').text()).toBe('Test phone');
+    expect(puts()).toEqual([]);
+
+    // Edit again starts from the saved name; Save closes the field.
+    await click(w, 'edit-name');
+    expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('Test phone');
     await w.get('[data-test="device-name"]').setValue('  My phone ');
     await click(w, 'save-name');
-    expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', url: 'api/settings', body: { name: 'My phone', relays: [] } }]);
+    expect(puts()).toEqual([{ method: 'PUT', url: 'api/settings', body: { name: 'My phone', relays: [] } }]);
     expect(w.get('[data-test="name-note"]').text()).toBe('已保存');
+    expect(w.find('[data-test="device-name"]').exists()).toBe(false);
+    expect(w.get('[data-test="device-name-shown"]').text()).toBe('My phone');
 
+    // A refusal keeps the field open with what was typed.
     refuse = true;
+    await click(w, 'edit-name');
+    expect(w.find('[data-test="name-note"]').exists()).toBe(false);
     await w.get('[data-test="device-name"]').setValue('x'.repeat(100));
     await click(w, 'save-name');
     expect(w.get('[data-test="name-note"]').attributes('role')).toBe('alert');
     expect(w.get('[data-test="name-note"]').text()).toBe('invalid name: too long');
+    expect((w.get('[data-test="device-name"]').element as HTMLInputElement).value).toBe('x'.repeat(100));
   });
 
   it('says when sync did not start or no relay is connected', async () => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // This device: the name the paired devices show, and whether sync runs.
-import { computed, ref, useId, watch } from 'vue';
+// The name has a default (the phone's model): it is shown, and only
+// "Edit" opens the field to change it.
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import * as api from '../api';
 import { t } from '../i18n';
 import type { Settings } from '../types';
@@ -17,21 +19,44 @@ watch(
   (value) => (name.value = value),
 );
 
+const editing = ref(false);
+const input = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
 const note = ref<Note | null>(null);
-const changed = computed(() => name.value.trim() !== '' && name.value.trim() !== props.settings.device.name);
+/** A device always has a name: Save waits for one. */
+const named = computed(() => name.value.trim() !== '');
 
 /** Typing again: the last outcome no longer applies. */
 function edited(): void {
   note.value = null;
 }
 
+async function startEditing(): Promise<void> {
+  name.value = props.settings.device.name;
+  note.value = null;
+  editing.value = true;
+  await nextTick();
+  input.value?.focus();
+}
+
+function cancel(): void {
+  name.value = props.settings.device.name;
+  note.value = null;
+  editing.value = false;
+}
+
+/** Save closes the field; an unchanged name is not sent, and says nothing. */
 async function save(): Promise<void> {
-  if (!changed.value || busy.value) return;
+  if (!named.value || busy.value) return;
+  if (name.value.trim() === props.settings.device.name) {
+    cancel();
+    return;
+  }
   busy.value = true;
   note.value = null;
   try {
     emit('saved', await api.saveSettings({ name: name.value.trim(), relays: props.settings.relays }));
+    editing.value = false;
     note.value = { tone: 'ok', key: 'saved' };
   } catch (error) {
     note.value = { tone: 'error', error };
@@ -61,24 +86,34 @@ const status = computed(() =>
         </p>
       </div>
     </div>
-    <form class="field" @submit.prevent="save">
+    <div v-if="!editing" class="name-row">
+      <div class="name-text">
+        <span class="label">{{ t('deviceName') }}</span>
+        <span class="name" data-test="device-name-shown">{{ settings.device.name }}</span>
+      </div>
+      <button type="button" class="btn btn-small" data-test="edit-name" @click="startEditing">{{ t('edit') }}</button>
+    </div>
+    <form v-else class="field" @submit.prevent="save">
       <label class="label" :for="inputId">{{ t('deviceName') }}</label>
-      <div class="input-row">
-        <input
-          :id="inputId"
-          v-model="name"
-          class="input"
-          type="text"
-          autocomplete="off"
-          :disabled="busy"
-          data-test="device-name"
-          @input="edited"
-        />
-        <button type="button" class="btn btn-primary" :disabled="!changed || busy" data-test="save-name" @click="save">
+      <input
+        :id="inputId"
+        ref="input"
+        v-model="name"
+        class="input"
+        type="text"
+        autocomplete="off"
+        :disabled="busy"
+        data-test="device-name"
+        @input="edited"
+      />
+      <p class="hint">{{ t('deviceNameHint') }}</p>
+      <!-- Side by side and alike, as in the confirm dialog: Cancel, then Save. -->
+      <div class="actions">
+        <button type="button" class="btn" :disabled="busy" data-test="cancel-name" @click="cancel">{{ t('cancel') }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="!named || busy" data-test="save-name">
           {{ busy ? t('saving') : t('save') }}
         </button>
       </div>
-      <p class="hint">{{ t('deviceNameHint') }}</p>
     </form>
     <OutcomeNote v-if="note" :note="note" data-test="name-note" />
   </section>
@@ -87,7 +122,20 @@ const status = computed(() =>
 <style scoped>
 .field { margin-bottom: 0; }
 
-.field + * { margin-top: var(--s-3); }
+.field + *, .name-row + * { margin-top: var(--s-3); }
+
+.name-row { display: flex; align-items: center; gap: var(--s-3); }
+
+.name-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
+
+/* Like the field's label when editing (.compact .field > .label). */
+.name-text .label { margin: 0; color: var(--muted); font-size: var(--fs-xs-plus); font-weight: var(--fw-semi); }
+
+.name { overflow: hidden; color: var(--ink-strong); font-size: var(--fs-m); text-overflow: ellipsis; white-space: nowrap; }
+
+.actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
+
+.actions .btn { flex: 1; }
 
 .status { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
 
