@@ -32,7 +32,7 @@
 • 年度预测：根据你的记录，预测未来一年的月经，并给出可能的范围。
 • 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
 • 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
-• 多设备同步：在你自己的手机和电脑之间直接加密同步，不经过我们的服务器。
+• 多设备同步：配对后，只要两台设备都打开月韵，记录就会自动同步。同步过程全程加密，不经过我们的服务器。
 • 中文、英文、法文界面。
 
 隐私：你的记录只保存在你自己的设备上。没有账号，没有广告，没有统计追踪，我们收不到你的任何记录。
@@ -50,7 +50,7 @@ Yueyun is a simple, private period tracker. Open it and record: no account neede
 • Yearly forecast: your periods over the next twelve months, with a possible range, estimated from your records.
 • Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
 • Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
-• Sync between devices: direct, encrypted sync between your own phone and computer, never through our servers.
+• Sync between devices: once paired, your records sync by themselves whenever Yueyun is open on both devices. Sync is encrypted end to end and never goes through our servers.
 • Chinese, English and French interface.
 
 Privacy: your records stay on your own devices. No account, no ads, no analytics; we never receive any of your records.
@@ -68,7 +68,7 @@ Yueyun est un outil simple et privé pour noter vos règles. Ouvrez l’applicat
 • Prévisions de l’année : vos règles des douze prochains mois, avec une fourchette possible, estimées à partir de vos relevés.
 • Stade : l’évolution de la régularité de vos règles, d’après vos relevés (selon la classification internationale STRAW+10).
 • Rappels de consultation : quand vos relevés montrent certains saignements, un rappel de consulter un médecin.
-• Synchronisation entre appareils : directe et chiffrée entre votre téléphone et votre ordinateur, sans passer par nos serveurs.
+• Synchronisation entre appareils : une fois vos appareils associés, il suffit que Yueyun soit ouverte sur les deux pour que vos relevés se synchronisent tout seuls. La synchronisation est chiffrée de bout en bout et ne passe pas par nos serveurs.
 • Interface en chinois, en anglais et en français.
 
 Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte, pas de publicité, pas de mesure d’audience ; nous ne recevons aucun de vos relevés.
