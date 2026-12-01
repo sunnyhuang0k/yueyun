@@ -1497,7 +1497,7 @@ describe('Import and export in Settings', () => {
     await toggleSettings(w);
     const card = w.get('[data-test="data"]');
     expect(card.text()).toContain('导入与导出');
-    expect(card.text()).toContain('可导出 data.json 文件');
+    expect(card.text()).toContain('可导入、导出 data.json 文件');
     // After pairing, before the language; the relay servers come near the end.
     const order = w
       .findAll('[data-test="pairing"], [data-test="relays"], [data-test="data"], [data-test="language"], [data-test="about"]')
