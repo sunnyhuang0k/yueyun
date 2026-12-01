@@ -130,8 +130,9 @@ export type DayState = DayInfo['state'];
 
 /**
  * What `day` is.  A recorded day wins over a predicted one, a predicted
- * day over a possible one; a day possible for two predictions belongs to
- * the one whose predicted start is nearest.  Days before today are never
+ * day over a possible one.  Only the next period has possible days: the
+ * later ones' ranges widen until they fill whole months, so they are told
+ * in the day's details, not painted.  Days before today are never
  * predicted nor possible: the past shows only what was recorded (a late
  * period's expected days are not painted behind today).
  */
@@ -151,15 +152,9 @@ export function dayInfo(day: string, data: CalendarData): DayInfo {
       return { state: 'predicted', prediction, dayN: daysBetween(span.start, day) + 1, span, possible: possibleSpan(prediction) };
     }
   }
-  let nearest: { prediction: YearlyPrediction; distance: number } | null = null;
-  for (const prediction of data.predictions) {
-    if (!within(day, possibleSpan(prediction))) continue;
-    const distance = Math.abs(daysBetween(prediction.date, day));
-    if (!nearest || distance < nearest.distance) nearest = { prediction, distance };
-  }
-  if (nearest) {
-    const p = nearest.prediction;
-    return { state: 'possible', prediction: p, span: possibleSpan(p), predicted: predictedSpan(p) };
+  const next = data.predictions[0];
+  if (next && within(day, possibleSpan(next))) {
+    return { state: 'possible', prediction: next, span: possibleSpan(next), predicted: predictedSpan(next) };
   }
   return { state: 'none', cycleDay: cycleDay(day, data) };
 }

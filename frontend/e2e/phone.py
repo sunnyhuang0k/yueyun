@@ -320,7 +320,7 @@ def month_grid(year: int, month: int) -> list[str]:
 
 def day_state(d: str, records: list, predictions: list, today: str) -> str:
     """Python twin of dayInfo().state: recorded wins over predicted, predicted
-    over possible; before today, only what was recorded."""
+    over possible (the next period only); before today, only what was recorded."""
     for c in records:
         if c["end"]:
             end = c["end"]
@@ -335,7 +335,7 @@ def day_state(d: str, records: list, predictions: list, today: str) -> str:
     for p in predictions:
         if p["date"] <= d <= p["end-date"]:
             return "predicted"
-    for p in predictions:
+    for p in predictions[:1]:
         if p["range-min"] <= d <= plus(p["range-max"], p["predicted-duration"] - 1):
             return "possible"
     return "none"

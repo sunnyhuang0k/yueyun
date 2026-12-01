@@ -208,12 +208,18 @@ describe('predictions', () => {
     expect(s['2026-11-30']).toBe('period'); // predicted too, recorded wins
     const dec = states({ year: 2026, month: 12 }, now);
     expect(dec['2026-12-01']).toBe('predicted'); // after today: the ongoing period is not drawn ahead
-    // The next prediction's possible days reach into this one's predicted days: predicted wins.
+  });
+
+  it('paints possible days for the next period only, not the later ones', () => {
+    // The second prediction's range is wide: none of it is painted.
     const wide = prediction(2, '2026-12-27', '2026-12-31', '2026-12-02', '2027-01-21');
     const both = data([LAST], [NEXT, wide], '2026-11-10');
     expect(dayInfo('2026-12-02', both).state).toBe('predicted');
-    expect(dayInfo('2026-12-05', both)).toMatchObject({ state: 'possible', prediction: { 'cycle-number': 1 } }); // nearest start
-    expect(dayInfo('2026-12-20', both)).toMatchObject({ state: 'possible', prediction: { 'cycle-number': 2 } });
+    expect(dayInfo('2026-12-05', both)).toMatchObject({ state: 'possible', prediction: { 'cycle-number': 1 } });
+    expect(dayInfo('2026-12-20', both)).toEqual({ state: 'none', cycleDay: null });
+    expect(dayInfo('2027-01-10', both)).toEqual({ state: 'none', cycleDay: null });
+    // Its predicted days are painted, and still tell its possible range.
+    expect(dayInfo('2026-12-28', both)).toMatchObject({ state: 'predicted', possible: { start: '2026-12-02', end: '2027-01-25' } });
   });
 
   it('lets an ongoing period win over a first prediction overlapping it', () => {

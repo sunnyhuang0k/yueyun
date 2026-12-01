@@ -1181,8 +1181,8 @@ describe('Calendar', () => {
     await click(w, 'next-month');
     expect(w.get('[data-test="go-today"]').text()).toBe('今天');
     expect(monthName(w)).toBe('2026年12月');
-    // Predicted over new year: filled on both months.
-    expect(['2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'].map((d) => stateOf(w, d))).toEqual(['predicted', 'predicted', 'predicted', 'possible']);
+    // Predicted over new year: filled on both months; not the next period, so no possible days around it.
+    expect(['2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'].map((d) => stateOf(w, d))).toEqual(['predicted', 'predicted', 'predicted', 'none']);
     await click(w, 'prev-month');
     await click(w, 'prev-month');
     expect(monthName(w)).toBe('2026年10月');
