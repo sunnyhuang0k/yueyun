@@ -37,7 +37,6 @@ const knowledge = (zh: string, en: string, emoji: string): PhaseKnowledge => ({
   description: { zh: `${zh}说明`, en: `${en} description`, fr: `Description ${en}` },
   'hormone-info': { zh: `${zh}激素`, en: `${en} hormones`, fr: `Hormones ${en}` },
   symptoms: { zh: [`${zh}症状一`, `${zh}症状二`], en: [`${en} symptom 1`, `${en} symptom 2`], fr: [`Symptôme ${en} 1`, `Symptôme ${en} 2`] },
-  precautions: { zh: [`${zh}注意一`], en: [`${en} precaution 1`], fr: [`Précaution ${en} 1`] },
   relief: { zh: [`${zh}缓解一`], en: [`${en} relief 1`], fr: [`Soulagement ${en} 1`] },
 });
 
@@ -426,9 +425,11 @@ describe('Today', () => {
     expect(widths).toEqual(['20%', `${(8 / 30) * 100}%`, `${(4 / 30) * 100}%`, '40%']);
     expect(w.get('[data-segment="follicular"]').attributes('aria-current')).toBe('step');
     expect((w.get('[data-test="marker"]').element as HTMLElement).style.getPropertyValue('--at')).toBe(`${(7.5 / 30) * 100}%`);
-    expect(w.get('[data-test="symptoms"]').text()).toContain('卵症状二');
-    expect(w.get('[data-test="precautions"]').text()).toContain('卵注意一');
+    expect(w.findAll('[data-test="symptoms"] ul li').map((item) => item.text())).toEqual(['卵症状一', '卵症状二']);
+    expect(w.findAll('[data-test="knowledge"] details').map((d) => d.attributes('data-test'))).toEqual(['hormones', 'symptoms', 'relief']);
     expect(w.get('[data-test="relief"]').text()).toContain('卵缓解一');
+    expect(w.get('[data-test="relief"] summary').text()).toBe('小贴士');
+    expect(w.get('[data-test="symptoms"] summary').text()).toBe('常见感受');
     expect(w.get('[data-test="hormones"]').text()).toContain('卵激素');
   });
 
@@ -456,15 +457,15 @@ describe('Today', () => {
 
   it('folds the knowledge cards on every visit', async () => {
     fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
-    const folds = ['hormones', 'symptoms', 'precautions', 'relief'];
+    const folds = ['hormones', 'symptoms', 'relief'];
     const isOpen = (w: VueWrapper, name: string) => (w.get(`[data-test="${name}"]`).element as HTMLDetailsElement).open;
     const w = await mountApp();
-    expect(folds.map((name) => isOpen(w, name))).toEqual([false, false, false, false]);
+    expect(folds.map((name) => isOpen(w, name))).toEqual([false, false, false]);
     await w.get('[data-test="symptoms"] summary').trigger('click');
-    expect(folds.map((name) => isOpen(w, name))).toEqual([false, true, false, false]);
+    expect(folds.map((name) => isOpen(w, name))).toEqual([false, true, false]);
     w.unmount();
     const again = await mountApp();
-    expect(folds.map((name) => isOpen(again, name))).toEqual([false, false, false, false]);
+    expect(folds.map((name) => isOpen(again, name))).toEqual([false, false, false]);
   });
 
   it('tells the stage of the transition, and why when tapped', async () => {
@@ -496,7 +497,7 @@ describe('Today', () => {
   it('hides the phase knowledge when turned off in Settings, and remembers it', async () => {
     fakeServer({ records: recordsOf(CYCLES), today: { stats: STATS, prediction: null, phase: phase(), stage: STAGE, signs: [] }, forecast: EMPTY_FORECAST });
     const w = await mountApp();
-    const cards = ['hormones', 'symptoms', 'precautions', 'relief'];
+    const cards = ['hormones', 'symptoms', 'relief'];
     for (const c of cards) expect(w.find(`[data-test="${c}"]`).exists(), c).toBe(true);
     await toggleSettings(w);
     const box = w.get('[data-test="knowledge-switch"]');

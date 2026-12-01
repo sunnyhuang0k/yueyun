@@ -6,7 +6,7 @@ import { ref, watch } from 'vue';
 const KNOWLEDGE_KEY = 'yueyun.knowledge';
 
 /** Whether Today shows the phase knowledge cards (hormones, symptoms,
- *  precautions, relief).  On unless turned off in Settings. */
+ *  tips).  On unless turned off in Settings. */
 export const showKnowledge = ref(localStorage.getItem(KNOWLEDGE_KEY) !== 'off');
 
 watch(showKnowledge, (on) => localStorage.setItem(KNOWLEDGE_KEY, on ? 'on' : 'off'));

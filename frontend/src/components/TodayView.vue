@@ -3,7 +3,7 @@
 // days it is expected on and how long it should last, then the phase, the cycle day and where today sits
 // among the four phases — and below it, folded, what deserves a doctor,
 // the stage of the transition and what the phase means (hormones,
-// symptoms, precautions, relief).
+// how one may feel, tips).
 import { computed } from 'vue';
 import { showKnowledge } from '../prefs';
 import { addDays, formatDayNear, yearsBetween } from '../dates';
@@ -269,7 +269,7 @@ const retry = () => void store.load();
           </div>
         </details>
 
-        <!-- What the phase means: one card, four folded rows, opened on
+        <!-- What the phase means: one card, three folded rows, opened on
              demand, never remembered; hidden when turned off in Settings -->
         <section v-if="knowledgeShown" class="card card-flush hairlines knowledge rise" style="--i: 4" data-test="knowledge">
           <details class="fold" data-test="hormones">
@@ -289,22 +289,9 @@ const retry = () => void store.load();
               <h3>{{ t('symptoms') }}</h3>
               <AppIcon name="chevron" class="fold-arrow" />
             </summary>
-            <ul class="fold-body badges">
-              <li v-for="(s, i) in localList(knowledge.symptoms)" :key="i" class="badge">{{ s }}</li>
+            <ul class="fold-body inline-list">
+              <li v-for="(s, i) in localList(knowledge.symptoms)" :key="i">{{ s }}</li>
             </ul>
-          </details>
-
-          <details class="fold" data-test="precautions">
-            <summary class="fold-head">
-              <span class="chip-icon fold-chip tint-amber"><AppIcon name="alert" /></span>
-              <h3>{{ t('precautions') }}</h3>
-              <AppIcon name="chevron" class="fold-arrow" />
-            </summary>
-            <ol class="fold-body numbered">
-              <li v-for="(item, i) in localList(knowledge.precautions)" :key="i">
-                <span class="num" aria-hidden="true">{{ i + 1 }}</span><span>{{ item }}</span>
-              </li>
-            </ol>
           </details>
 
           <details class="fold" data-test="relief">
@@ -529,33 +516,14 @@ const retry = () => void store.load();
 .signs .dotted li { font-size: var(--fs-s); line-height: var(--lh-loose); }
 
 /* Knowledge contents */
-.badges { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; }
+/* Symptoms: one quiet line of muted text, words joined by middle dots,
+   wrapping on narrow screens (the dot is decoration, not read aloud). */
+.inline-list { display: flex; flex-wrap: wrap; list-style: none; color: var(--muted); font-size: var(--fs-s); line-height: var(--lh-loose); }
 
-.badge {
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-full);
-  background: var(--phase-soft);
-  color: var(--phase-ink);
-  font-size: var(--fs-xs-plus);
-}
+/* The dot ends its item: a wrapped line never starts with one. */
+.inline-list li:not(:last-child)::after { content: '·'; content: '·' / ''; padding: 0 var(--s-2); color: var(--faint); }
 
-.numbered, .dotted { display: flex; flex-direction: column; gap: var(--s-2); list-style: none; }
-
-.numbered li { display: flex; align-items: flex-start; gap: var(--s-3); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-body); }
-
-.num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--icon-m);
-  height: var(--icon-m);
-  margin-top: 0.0625rem;
-  border-radius: var(--r-full);
-  background: var(--amber-soft);
-  color: var(--amber-ink);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semi);
-}
+.dotted { display: flex; flex-direction: column; gap: var(--s-2); list-style: none; }
 
 .dotted li { position: relative; padding-left: var(--s-4); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-body); }
 

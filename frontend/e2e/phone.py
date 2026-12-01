@@ -543,7 +543,7 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
     at = bar["x"] + min((phase["cycle-day"] - 0.5) / avg, 1) * bar["width"]
     check(abs(tip["x"] + tip["width"] / 2 - at) < 1.5, "marker position")
     # Knowledge of the current phase: folded on arrival, opened by its head.
-    for fold in ("hormones", "symptoms", "precautions", "relief"):
+    for fold in ("hormones", "symptoms", "relief"):
         card = page.locator(f'[data-test="{fold}"]')
         expect(card).not_to_have_attribute("open", "")
         expect(card.locator("summary + *")).to_be_hidden()
@@ -551,10 +551,6 @@ def check_today(page: Page, server: Server, today: str, lang: str) -> dict:
         expect(card.locator("summary + *")).to_be_visible()
     equal(text_of(page, '[data-test="hormones"] .body-text'), k["hormone-info"][lang], "hormones")
     equal([norm(t) for t in page.locator('[data-test="symptoms"] li').all_text_contents()], k["symptoms"][lang], "symptoms")
-    equal(
-        [norm(t) for t in page.locator('[data-test="precautions"] li span:last-child').all_text_contents()],
-        k["precautions"][lang], "precautions",
-    )
     equal([norm(t) for t in page.locator('[data-test="relief"] li').all_text_contents()], k["relief"][lang], "relief")
     return info
 

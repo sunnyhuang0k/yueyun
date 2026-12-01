@@ -163,7 +163,6 @@ export interface PhaseKnowledge {
   description: Localized;
   'hormone-info': Localized;
   symptoms: LocalizedList;
-  precautions: LocalizedList;
   relief: LocalizedList;
 }
 

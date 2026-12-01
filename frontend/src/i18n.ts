@@ -69,9 +69,8 @@ const MESSAGES = {
     signsAlsoSex: '性生活后出血',
     signsSource: '标准参考美国妇产科医师学会（ACOG）。仅供参考，不是诊断。',
     hormones: '激素变化',
-    symptoms: '常见症状',
-    precautions: '注意事项',
-    relief: '缓解方法',
+    symptoms: '常见感受',
+    relief: '小贴士',
 
     noRecords: '还没有记录 — 在「日历」上点经期的第一天，选「经期开始」',
     ongoing: '进行中',
@@ -223,7 +222,7 @@ const MESSAGES = {
     privacyPolicy: '隐私政策',
     termsOfUse: '使用条款',
     knowledgeTitle: '周期知识',
-    knowledgeText: '在今日页显示激素变化、常见症状、注意事项和缓解方法',
+    knowledgeText: '在今日页显示激素变化、常见感受和小贴士',
     showEarlier: '显示更早的记录（还有 {n} 条）',
   },
   en: {
@@ -281,9 +280,8 @@ const MESSAGES = {
     signsAlsoSex: 'Bleeding after sex',
     signsSource: 'Based on the American College of Obstetricians and Gynecologists (ACOG). For information only, not a diagnosis.',
     hormones: 'Hormone changes',
-    symptoms: 'Common symptoms',
-    precautions: 'Precautions',
-    relief: 'Relief',
+    symptoms: 'How you may feel',
+    relief: 'Tips',
 
     noRecords: 'No records yet — in the Calendar, tap the first day of a period and choose “Period started”',
     ongoing: 'ongoing',
@@ -435,7 +433,7 @@ const MESSAGES = {
     privacyPolicy: 'Privacy policy',
     termsOfUse: 'Terms of use',
     knowledgeTitle: 'Cycle knowledge',
-    knowledgeText: 'Show hormone changes, common symptoms, precautions and relief on Today',
+    knowledgeText: 'Show hormone changes, how you may feel and tips on Today',
     showEarlier: 'Show earlier records ({n} more)',
   },
   fr: {
@@ -493,9 +491,8 @@ const MESSAGES = {
     signsAlsoSex: 'Saignements après un rapport sexuel',
     signsSource: 'D’après le Collège américain des obstétriciens et gynécologues (ACOG). À titre indicatif, ce n’est pas un diagnostic.',
     hormones: 'Évolution des hormones',
-    symptoms: 'Symptômes fréquents',
-    precautions: 'Précautions',
-    relief: 'Soulagement',
+    symptoms: 'Ressentis fréquents',
+    relief: 'Astuces',
 
     noRecords: 'Aucun relevé — dans le Calendrier, touchez le premier jour des règles et choisissez « Début des règles »',
     ongoing: 'en cours',
@@ -647,7 +644,7 @@ const MESSAGES = {
     privacyPolicy: 'Politique de confidentialité',
     termsOfUse: 'Conditions d’utilisation',
     knowledgeTitle: 'Connaissances du cycle',
-    knowledgeText: 'Afficher l’évolution des hormones, les symptômes, les précautions et le soulagement dans Aujourd’hui',
+    knowledgeText: 'Afficher l’évolution des hormones, les ressentis fréquents et les astuces dans Aujourd’hui',
     showEarlier: 'Afficher les relevés plus anciens (encore {n})',
   },
 } as const satisfies Record<Lang, Record<string, string>>;

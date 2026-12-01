@@ -49,7 +49,7 @@ forecast looking ahead, and a list view of the records).
   - `server/` — JSON API under `api/` + the embedded frontend
     (`rust-embed` of `frontend/dist`, SPA fallback); `cli/` — clap + kal-log.
 - `data/phases.yaml` — general knowledge about the four cycle phases
-  (hormones, symptoms, precautions, relief), zh + en + fr.  Embedded in the
+  (hormones, symptoms, relief: shown as tips), zh + en + fr.  Embedded in the
   binary.  Knowledge, not user data.
 - `frontend/` — Vite + Vue 3 + TypeScript, mobile-first.
 - User records live in the data directory given by `--data-dir`

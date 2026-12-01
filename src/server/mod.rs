@@ -94,7 +94,7 @@ pub struct PhaseKnowledge {
     description: Localized,
     hormone_info: Localized,
     symptoms: LocalizedList,
-    precautions: LocalizedList,
+    /// Shown as « tips » (小贴士): the former precautions are merged in.
     relief: LocalizedList,
 }
 
@@ -131,11 +131,7 @@ fn validate_phase(id: &str, phase: &PhaseKnowledge) -> Result<(), String> {
     if text.into_iter().any(|value| value.trim().is_empty()) {
         return Err(format!("phase {id}: text must not be empty"));
     }
-    for (name, list) in [
-        ("symptoms", &phase.symptoms),
-        ("precautions", &phase.precautions),
-        ("relief", &phase.relief),
-    ] {
+    for (name, list) in [("symptoms", &phase.symptoms), ("relief", &phase.relief)] {
         if list.zh.len() != list.en.len() || list.zh.len() != list.fr.len() {
             return Err(format!("phase {id}: {name} zh/en/fr lengths differ"));
         }
