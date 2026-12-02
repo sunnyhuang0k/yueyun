@@ -15,7 +15,7 @@ import AppIcon from './AppIcon.vue';
 import DayRange from './DayRange.vue';
 
 const props = defineProps<{ day: string; data: CalendarData }>();
-const emit = defineEmits<{ edit: [cycle: Cycle]; delete: [cycle: Cycle] }>();
+const emit = defineEmits<{ edit: [cycle: Cycle] }>();
 
 const store = useStore();
 
@@ -147,12 +147,10 @@ function record(): void {
     </div>
     <p v-if="failure" class="alert failure" role="alert" data-test="day-error">{{ t('saveFailed', { message: errorText(failure) }) }}</p>
 
+    <!-- Edit only: deleting a whole period is in the list, where a row is a period. -->
     <div v-if="info.state === 'period'" class="manage">
       <button type="button" class="btn btn-soft btn-small" data-test="day-edit" @click="emit('edit', info.cycle)">
         <AppIcon name="edit" class="icon-s" />{{ t('edit') }}
-      </button>
-      <button type="button" class="btn btn-quiet btn-small danger" data-test="day-delete" @click="emit('delete', info.cycle)">
-        <AppIcon name="trash" class="icon-s" />{{ t('delete') }}
       </button>
     </div>
   </article>
@@ -228,5 +226,4 @@ function record(): void {
 
 .manage { display: flex; gap: var(--s-2); margin-top: var(--s-4); }
 
-.manage .danger { color: var(--danger); }
 </style>

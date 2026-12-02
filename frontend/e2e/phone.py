@@ -64,7 +64,7 @@ TEXT = {
         "importConfirm": "导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。",
         "imported": "已导入 {n} 条记录",
         "exported": "已导出 {name}",
-        "deleteConfirm": "确定要删除这条记录吗？",
+        "deleteConfirm": "确定要删除 {range} 这次经期吗？",
         "endBeforeStart": "结束日期不能早于开始日期",
         "duplicateStart": "已有一条开始日期为 {date} 的记录",
         "importFailed": "导入失败：{message}",
@@ -103,7 +103,7 @@ TEXT = {
         "importConfirm": "Importing “{name}” replaces all {n} current records with the records in the file. This cannot be undone.",
         "imported": "{n} records imported",
         "exported": "Exported {name}",
-        "deleteConfirm": "Delete this record?",
+        "deleteConfirm": "Delete the period {range}?",
         "endBeforeStart": "The end date cannot be before the start date",
         "duplicateStart": "Another record already starts on {date}",
         "importFailed": "Import failed: {message}",
@@ -147,6 +147,11 @@ def fmt(text: str, lang: str, style: str = "full") -> str:
     if style == "full":
         return f"{EN_MONTHS[d.month - 1]} {d.day}, {d.year}"
     return f"{EN_WEEKDAYS[d.weekday()]}, {EN_MONTHS_LONG[d.month - 1]} {d.day}, {d.year}"
+
+
+def record_range(start: str, end: str | None, lang: str) -> str:
+    """Python twin of rangeText() in frontend/src/i18n.ts."""
+    return f"{fmt(start, lang)} - {fmt(end, lang) if end else TEXT[lang]['ongoing']}"
 
 
 def near(text: str, lang: str, today: str, weekday: bool = False) -> str:
@@ -808,7 +813,8 @@ def run(shots: Path, headed: bool) -> None:
                 check_records(page, server, today, "zh")
                 # Deleted again from the list's menu (cancel first, then confirm).
                 record_action(page, old["id"], "delete")
-                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(
+                    TEXT["zh"]["deleteConfirm"].format(range=record_range(old_start, old_end, "zh")))
                 page.click('[role="alertdialog"] button:has-text("取消")')
                 expect(page.locator('[role="alertdialog"]')).to_have_count(0)
                 equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
@@ -911,15 +917,24 @@ def run(shots: Path, headed: bool) -> None:
                     check(box["height"] >= 43.9, f"menu item too small: {box['height']}")
                 page.mouse.click(5, 300)
                 expect(menu).to_have_count(0)
+                # On the calendar a day offers 编辑 only: deleting is in the list.
                 show_month(page)
                 select_day(page, start)
-                page.click('[data-test="day-delete"]')
-                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(TEXT["zh"]["deleteConfirm"])
+                expect(page.locator('[data-test="day-edit"]')).to_have_count(1)
+                expect(page.locator('[data-test="day-delete"]')).to_have_count(0)
+                show_list(page)
+                added = next(c for c in server.get("api/records")["cycles"] if c["id"] == added["id"])
+                record_action(page, added["id"], "delete")
+                expect(page.locator('[role="alertdialog"] .confirm-message')).to_have_text(
+                    TEXT["zh"]["deleteConfirm"].format(range=record_range(added["start"], added["end"], "zh")))
                 page.click('[role="alertdialog"] button:has-text("取消")')
                 expect(page.locator('[role="alertdialog"]')).to_have_count(0)
                 equal(len(server.get("api/records")["cycles"]), 6, "records after cancel")
-                page.click('[data-test="day-delete"]')
+                record_action(page, added["id"], "delete")
                 page.click(".confirm-ok")
+                expect(page.locator(f'[data-test="record"][data-id="{added["id"]}"]')).to_have_count(0)
+                show_month(page)
+                select_day(page, start)
                 expect(page.locator(f'[data-test="day"][data-day="{start}"]')).not_to_have_attribute("data-state", "period")
                 equal(len(server.get("api/records")["cycles"]), 5, "records after delete")
                 check_calendar(page, server, today, "zh")

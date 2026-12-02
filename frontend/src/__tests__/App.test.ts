@@ -340,12 +340,12 @@ describe('no data', () => {
       url: 'api/cycles',
       body: { start: today, end: null },
     });
-    // Today is the first day of the period going on: only that, 编辑 and 删除.
+    // Today is the first day of the period going on: only that and 编辑 (删除 is in the list).
     expect(w.get(`[data-test="day"][data-day="${today}"]`).attributes('data-state')).toBe('period');
     const shown = (k: string) => w.find(`[data-test="${k}"]`).exists();
     expect(w.get('[data-test="day-status"]').text()).toBe('经期第 1 天');
     expect(['end-here', 'day-range'].map(shown)).toEqual([false, false]);
-    expect(['day-edit', 'day-delete'].map(shown)).toEqual([true, true]);
+    expect(['day-edit', 'day-delete'].map(shown)).toEqual([true, false]);
     await w.get('[data-view="list"]').trigger('click');
     expect(w.findAll('[data-test="record"]')).toHaveLength(1);
     expect(w.get('[data-test="record-range"]').text()).toContain('进行中');
@@ -659,7 +659,8 @@ describe('Records', () => {
     expect(rows[1].find('[data-test="delete"]').exists()).toBe(false);
     await recordAction(w, 2, 'delete');
     expect(w.find('[data-test="record-menu"]').exists()).toBe(false);
-    expect(w.get('[role="alertdialog"]').text()).toContain('确定要删除这条记录吗？');
+    // The confirm names the period, a whole one.
+    expect(w.get('[role="alertdialog"]').text()).toContain('确定要删除 2026年8月31日 - 2026年9月3日 这次经期吗？');
     await w.get('.confirm-ok').trigger('click');
     await flushPromises();
     expect(calls.some((c) => c.method === 'DELETE' && c.url === 'api/cycles/2')).toBe(true);
@@ -1266,13 +1267,8 @@ describe('Calendar', () => {
     expect(stateOf(w, '2026-11-02')).toBe('period');
     expect(panel(w, 'day-length')).toBe('6 天 · 周期 29 天');
 
-    await click(w, 'day-delete');
-    expect(w.get('[role="alertdialog"]').text()).toContain('确定要删除这条记录吗？');
-    await w.get('.confirm-ok').trigger('click');
-    await flushPromises();
-    expect(writes(calls)[1]).toEqual({ method: 'DELETE', url: 'api/cycles/3', body: undefined });
-    expect(stateOf(w, '2026-11-01')).toBe('none');
-    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('none');
+    // No 删除 on a day: deleting a whole period is in the list.
+    expect(has(w, 'day-delete')).toBe(false);
   });
 
   it('tells a predicted day as an estimate and a possible one as uncertain, recording nothing ahead', async () => {
@@ -1331,10 +1327,10 @@ describe('Calendar', () => {
     expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-11-20', end: null } }]);
     // Going on: from its start up to today only.
     expect(['2026-11-19', '2026-11-20', '2026-11-25', '2026-11-26'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'period', 'possible']);
-    // Its first day: just 经期第 1 天, 编辑, 删除 — no end yet, no facts.
+    // Its first day: just 经期第 1 天 and 编辑 — no end yet, no facts.
     expect(panel(w, 'day-status')).toBe('经期第 1 天');
     expect(['day-range', 'day-length', 'day-cycle', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false, false]);
-    expect(has(w, 'day-edit') && has(w, 'day-delete')).toBe(true);
+    expect(has(w, 'day-edit') && !has(w, 'day-delete')).toBe(true);
     // A later day of it: 经期第 N 天 and 经期结束, still no facts.
     await pickDay(w, '2026-11-22');
     expect(panel(w, 'day-status')).toBe('经期第 3 天');
@@ -1388,7 +1384,7 @@ describe('Calendar', () => {
     expect(cell(w, '2026-10-12').attributes('aria-pressed')).toBe('true');
     expect(panel(w, 'day-status')).toBe('经期第 1 天');
     expect(['day-range', 'day-length', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false]);
-    expect(has(w, 'day-edit') && has(w, 'day-delete')).toBe(true);
+    expect(has(w, 'day-edit') && !has(w, 'day-delete')).toBe(true);
     // Its end: up to the day before the next record; nothing else meanwhile.
     await pickDay(w, '2026-10-28');
     expect(has(w, 'end-here')).toBe(false);

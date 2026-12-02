@@ -2,11 +2,11 @@
 // Calendar: the past (the records) and the future (the forecast) on one
 // screen, either as a month of days — tap a day to see what it is and
 // record a period's start or end on it — or as the list of the records
-// (what a doctor wants to see).  Editing and deleting records, from the
-// month or from the list, go through here.
+// (what a doctor wants to see).  Editing records, from the month or the
+// list, and deleting them, from the list only, go through here.
 import { computed, ref } from 'vue';
 import { addMonths, inMonth, monthOf, type CalendarData, type Month } from '../calendar';
-import { errorText, t, type MessageKey } from '../i18n';
+import { errorText, rangeText, t, type MessageKey } from '../i18n';
 import { calendarMode, type CalendarMode } from '../prefs';
 import { useStore } from '../state';
 import type { Cycle, NewCycle } from '../types';
@@ -159,7 +159,7 @@ const retry = () => void store.load();
           @move="move"
           @pick="picking = true"
         />
-        <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" @delete="askDelete" />
+        <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" />
       </div>
     </LoadState>
 
@@ -171,7 +171,7 @@ const retry = () => void store.load();
 
     <ConfirmDialog
       v-if="deleting"
-      :message="t('deleteConfirm')"
+      :message="t('deleteConfirm', { range: rangeText(deleting.start, deleting.end) })"
       :confirm-label="t('delete')"
       :busy="deleteBusy"
       :error="deleteError ? errorText(deleteError) : null"
