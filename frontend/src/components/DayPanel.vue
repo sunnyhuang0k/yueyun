@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The chosen day of the calendar, under the month: what it is — a day of
-// a recorded period, of a predicted one (said to be an estimate), a day
-// that could be one, or a plain day — with the period's dates and
-// lengths, and what can be recorded on it: start a period there, or end
-// the one going on (today or before only).  Never a phase name nor any
-// fertile day.
+// a recorded period (with 编辑), of a predicted one (said to be an
+// estimate), a day that could be one — with the period's lengths, and
+// what can be recorded on it: start a period there, or end the one going
+// on (today or before only).  Not its date: the month shows the chosen
+// day.  A plain day with nothing to record shows no panel.  Never a phase
+// name nor any fertile day.
 import { computed, ref, watch } from 'vue';
 import { dayAction, dayInfo, spanLength, type CalendarData, type Span } from '../calendar';
 import { formatDayNear } from '../dates';
@@ -20,8 +21,8 @@ const emit = defineEmits<{ edit: [cycle: Cycle] }>();
 const store = useStore();
 
 const info = computed(() => dayInfo(props.day, props.data));
-/** A day of a period not ended yet: only 经期第 N 天, 经期结束 (from its
- *  second day), 编辑, 删除 — the calendar shows the rest. */
+/** A day of a period not ended yet: only 经期第 N 天, 编辑 and 经期结束
+ *  (from its second day) — the calendar shows the rest. */
 const notEnded = computed(() => {
   const i = info.value;
   return i.state === 'period' && (i.ongoing || i.endMissing);
@@ -86,13 +87,21 @@ function record(): void {
 </script>
 
 <template>
-  <article class="card panel" :data-state="info.state" data-test="day-panel">
-    <h3 class="panel-date" data-test="day-heading">{{ formatDayNear(day, lang, data.today, true) }}</h3>
+  <article v-if="info.state !== 'none' || action" class="card panel" :data-state="info.state" data-test="day-panel">
+    <!-- The day is chosen on the month above: its date for screen readers only. -->
+    <h3 class="visually-hidden" data-test="day-heading">{{ formatDayNear(day, lang, data.today, true) }}</h3>
 
     <template v-if="info.state === 'period'">
-      <p class="status status-period" data-test="day-status">
-        <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
-      </p>
+      <!-- Edit on the line of what the day is; deleting a whole period is in
+           the list, where a row is a period. -->
+      <div class="panel-head">
+        <p class="status status-period" data-test="day-status">
+          <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
+        </p>
+        <button type="button" class="btn btn-soft btn-small" data-test="day-edit" @click="emit('edit', info.cycle)">
+          <AppIcon name="edit" class="icon-s" />{{ t('edit') }}
+        </button>
+      </div>
       <!-- Its days are on the calendar: only how long, and the cycle. -->
       <p v-if="!notEnded" class="facts-line" data-test="day-length">
         {{ daysText(spanLength(info.span)) }}<template v-if="cycleLength !== null"> · <span data-test="day-cycle">{{ t('cycleDays', { days: daysText(cycleLength) }) }}</span></template>
@@ -147,25 +156,20 @@ function record(): void {
     </div>
     <p v-if="failure" class="alert failure" role="alert" data-test="day-error">{{ t('saveFailed', { message: errorText(failure) }) }}</p>
 
-    <!-- Edit only: deleting a whole period is in the list, where a row is a period. -->
-    <div v-if="info.state === 'period'" class="manage">
-      <button type="button" class="btn btn-soft btn-small" data-test="day-edit" @click="emit('edit', info.cycle)">
-        <AppIcon name="edit" class="icon-s" />{{ t('edit') }}
-      </button>
-    </div>
   </article>
 </template>
 
 <style scoped>
 /* 经期开始 / 经期结束: the colour of a recorded period on the calendar. */
-.period-action { border-color: var(--day-period); background: var(--day-period); box-shadow: 0 6px 18px rgb(181 41 80 / 0.26); }
+.period-action { border-color: var(--day-period); background: var(--day-period); box-shadow: 0 3px 10px rgb(181 41 80 / 0.18); }
 
 .period-action:active:not(:disabled) { background: var(--day-period); filter: brightness(0.92); }
 
-.panel { padding: var(--s-4) var(--s-5) var(--s-5); }
+.panel { padding: var(--s-4) var(--s-5); }
 
-/* Set like the month's title above. */
-.panel-date { font-family: var(--font-display); font-size: var(--fs-l); font-weight: var(--fw-display); letter-spacing: var(--track-title); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+
+.panel-head .status { margin-top: 0; }
 
 /* What the day is: one line in the colour of its cell. */
 .status {
@@ -224,6 +228,5 @@ function record(): void {
 
 .failure { margin-top: var(--s-3); }
 
-.manage { display: flex; gap: var(--s-2); margin-top: var(--s-4); }
 
 </style>

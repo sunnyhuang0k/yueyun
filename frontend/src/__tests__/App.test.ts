@@ -1305,14 +1305,11 @@ describe('Calendar', () => {
     setLang('zh');
     await flushPromises();
 
-    // A plain day to come: the date only (after the next predicted start, no cycle day), nothing to record.
+    // A plain day to come, nothing to record: no panel (the month shows the day chosen).
     await click(w, 'next-month');
     await pickDay(w, '2026-12-15');
-    expect(w.get('[data-test="day-panel"]').attributes('data-state')).toBe('none');
-    expect(panel(w, 'day-heading')).toBe('12月15日星期二');
-    expect(has(w, 'day-cycle-day')).toBe(false);
-    expect(has(w, 'start-here')).toBe(false);
-    expect(has(w, 'day-note')).toBe(false);
+    expect(cell(w, '2026-12-15').attributes('aria-pressed')).toBe('true');
+    expect(has(w, 'day-panel')).toBe(false);
     // Over new year: the end's year.
     await pickDay(w, '2026-12-30');
     expect(panel(w, 'day-possible')).toBe('可能范围：12月25日 – 2027年1月6日');

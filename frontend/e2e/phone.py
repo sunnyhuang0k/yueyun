@@ -401,6 +401,8 @@ def check_panel(page: Page, server: Server, today: str, lang: str, d: str) -> No
     state = day_state(d, records, predictions, today)
     select_day(page, d)
     panel = page.locator('[data-test="day-panel"]')
+    if state == "none" and not panel.count():
+        return  # a plain day with nothing to record: no panel, the month shows the day chosen
     expect(panel).to_have_attribute("data-state", state)
     has = lambda name: panel.locator(f'[data-test="{name}"]').count()  # noqa: E731
     equal([has(n) for n in ("day-range", "day-cycle-day", "end-preview")], [0, 0, 0], f"{d}: lines gone")
@@ -458,7 +460,7 @@ def check_calendar(page: Page, server: Server, today: str, lang: str) -> None:
     for d in seen.values():
         check_panel(page, server, today, lang, d)
     go_today(page)
-    equal(text_of(page, '[data-test="day-heading"]'), near(today, lang, today, weekday=True), "chosen day: today")
+    equal(page.locator('[data-test="day"][aria-pressed="true"]').get_attribute("data-day"), today, "chosen day: today")
     equal(page.locator('[data-test="day"][aria-current="date"]').get_attribute("data-day"), today, "today's mark")
 
 
