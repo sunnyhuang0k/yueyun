@@ -95,6 +95,24 @@ impl CurrentPhase {
         self.is_late = today > next;
         self
     }
+
+    /// A period going on (no end recorded) is menstruation until its end
+    /// is recorded (decision 2026-12-02 in `doc/admin.md`): the desktop
+    /// calculation ends it after the average period length, which on the
+    /// phone, where a period is recorded as it goes, contradicted the
+    /// calendar.  Only while the « going on » hint shows (up to day 15):
+    /// past it the end was most likely forgotten, and the desktop
+    /// estimate stands.  The later phases move along so the bar's
+    /// segments stay one after the other.
+    pub fn with_period_going_on(mut self) -> Self {
+        if self.show_ongoing_hint && self.cycle_day > self.menstruation_end {
+            self.phase = PhaseId::Menstruation;
+            self.menstruation_end = self.cycle_day;
+            self.follicular_end = self.follicular_end.max(self.menstruation_end);
+            self.ovulation_end = self.ovulation_end.max(self.follicular_end);
+        }
+        self
+    }
 }
 
 #[cfg(test)]
@@ -114,5 +132,78 @@ mod tests {
         assert_eq!(phase.phase, PhaseId::Menstruation);
         assert_eq!(phase.avg_cycle_length, 28);
         assert!(phase.show_ongoing_hint);
+    }
+
+    fn day(month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, month, day).expect("test date")
+    }
+
+    /// Synthetic: 5-day periods every 24 days, then one started `start`
+    /// with `end`.
+    fn records(start: NaiveDate, end: Option<NaiveDate>) -> Vec<Cycle> {
+        let mut cycles = vec![Cycle { id: 9, start, end }];
+        let mut begin = start;
+        for id in (1..=4).rev() {
+            begin -= Duration::days(24);
+            cycles.push(Cycle {
+                id,
+                start: begin,
+                end: Some(begin + Duration::days(4)),
+            });
+        }
+        cycles
+    }
+
+    #[test]
+    fn a_period_going_on_stays_menstruation_until_its_end_is_recorded() {
+        // Day 7 of a period not ended: past the 5-day average.
+        let cycles = records(day(11, 26), None);
+        let desktop = calculate(&cycles, day(12, 2)).expect("phase");
+        assert_eq!(
+            (desktop.phase, desktop.cycle_day, desktop.menstruation_end),
+            (PhaseId::Follicular, 7, 5)
+        );
+        let phase = desktop.with_period_going_on();
+        assert_eq!(phase.phase, PhaseId::Menstruation);
+        assert_eq!(phase.menstruation_end, 7);
+        // The bar's segments still follow one another.
+        assert!(phase.menstruation_end <= phase.follicular_end);
+        assert!(phase.follicular_end <= phase.ovulation_end);
+
+        // Day 11: past the desktop's follicular end (8) too.
+        let late = calculate(&cycles, day(12, 6))
+            .expect("phase")
+            .with_period_going_on();
+        assert_eq!(
+            (late.phase, late.menstruation_end),
+            (PhaseId::Menstruation, 11)
+        );
+        assert_eq!(
+            (late.follicular_end, late.ovulation_end),
+            (11, 12),
+            "follicular moved to the period's end; ovulation ends as before"
+        );
+
+        // Day 15, the last day the hint shows: still menstruation.
+        let last = calculate(&cycles, day(12, 10))
+            .expect("phase")
+            .with_period_going_on();
+        assert_eq!((last.cycle_day, last.phase), (15, PhaseId::Menstruation));
+        // Day 16: the end was most likely forgotten, the desktop estimate stands.
+        let forgotten = calculate(&cycles, day(12, 11)).expect("phase");
+        assert_eq!(forgotten.clone().with_period_going_on(), forgotten);
+        assert_ne!(forgotten.phase, PhaseId::Menstruation);
+    }
+
+    #[test]
+    fn a_period_with_its_end_keeps_the_desktop_phase() {
+        let cycles = records(day(11, 26), Some(day(11, 30)));
+        let desktop = calculate(&cycles, day(12, 2)).expect("phase");
+        assert_eq!(desktop.phase, PhaseId::Follicular);
+        assert_eq!(desktop.clone().with_period_going_on(), desktop);
+        // A period going on, within its average length: unchanged too.
+        let early = calculate(&records(day(11, 30), None), day(12, 2)).expect("phase");
+        assert_eq!(early.phase, PhaseId::Menstruation);
+        assert_eq!(early.clone().with_period_going_on(), early);
     }
 }

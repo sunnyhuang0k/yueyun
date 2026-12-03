@@ -200,6 +200,47 @@ async fn today_forecast_and_phases_routes_have_the_contract_shape() {
 }
 
 #[tokio::test]
+async fn a_period_going_on_is_menstruation_on_today_until_it_ends() {
+    let app = App::new().await;
+    for (start, end) in [
+        ("2026-10-04", "2026-10-08"),
+        ("2026-09-06", "2026-09-10"),
+        ("2026-08-09", "2026-08-13"),
+    ] {
+        app.json(Method::POST, "/api/cycles", Some(completed(start, end)))
+            .await;
+    }
+    // Started on 11-01, not ended: day 7, past the 5-day average.
+    let going = app
+        .json(
+            Method::POST,
+            "/api/cycles",
+            Some(json!({"start": "2026-11-01", "end": null})),
+        )
+        .await;
+    let today = app
+        .json(Method::GET, "/api/today?today=2026-11-07", None)
+        .await;
+    assert_eq!(today["phase"]["phase"], "menstruation");
+    assert_eq!(today["phase"]["cycle-day"], 7);
+    assert_eq!(today["phase"]["menstruation-end"], 7);
+    assert_eq!(today["phase"]["is-ongoing-period"], true);
+    // Its end recorded: the desktop calculation again.
+    let id = going["id"].as_u64().expect("id");
+    app.json(
+        Method::PUT,
+        &format!("/api/cycles/{id}"),
+        Some(completed("2026-11-01", "2026-11-05")),
+    )
+    .await;
+    let today = app
+        .json(Method::GET, "/api/today?today=2026-11-07", None)
+        .await;
+    assert_eq!(today["phase"]["phase"], "follicular");
+    assert_eq!(today["phase"]["menstruation-end"], 5);
+}
+
+#[tokio::test]
 async fn missing_or_invalid_today_is_400() {
     let app = App::new().await;
     for path in [
