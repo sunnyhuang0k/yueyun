@@ -5,7 +5,8 @@ Starts the RELEASE binary (``npm run build`` then ``cargo build
 --release`` first) with a temporary data directory holding SYNTHETIC
 records (never the user's), then takes phone screenshots, 1080 x 1920
 (9:16), in Chinese, English and French: Today, the Calendar's month,
-the month with a predicted day chosen, the list of records.
+the month with a predicted day chosen, the list of records, a pairing
+code in Settings.
 
     python3 frontend/e2e/store_shots.py [--out DIR]
 
@@ -24,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-from phone import TZ, Server, select_day, show_list, show_month
+from phone import TZ, Server, open_settings, select_day, show_list, show_month
 
 # 360 x 640 CSS pixels at 3x: 1080 x 1920, what Google Play recommends.
 VIEWPORT = {"width": 360, "height": 640}
@@ -66,7 +67,7 @@ def settle(page: Page) -> None:
     page.wait_for_timeout(700)  # entrance animations
 
 
-def capture(page: Page, out: Path, lang: str, predicted: str) -> None:
+def capture(page: Page, out: Path, lang: str, predicted: str, plain: str) -> None:
     page.evaluate(f"localStorage.clear(); localStorage.setItem('yueyun.lang', '{lang}'); localStorage.setItem('yueyun.tab', 'today')")
     page.reload()
     expect(page.locator('[data-test="phase-name"]')).to_be_visible()
@@ -75,6 +76,8 @@ def capture(page: Page, out: Path, lang: str, predicted: str) -> None:
     page.screenshot(path=str(out / f"{lang}-1-today.png"))
 
     show_month(page)
+    # A plain day ahead chosen: no panel, so no half-cut button under the month.
+    select_day(page, plain)
     settle(page)
     page.screenshot(path=str(out / f"{lang}-2-calendar.png"))
 
@@ -88,6 +91,17 @@ def capture(page: Page, out: Path, lang: str, predicted: str) -> None:
     show_list(page)
     settle(page)
     page.screenshot(path=str(out / f"{lang}-4-records.png"))
+
+    # Sync: a pairing code shown in Settings (the website shows five shots).
+    open_settings(page)
+    page.click('[data-test="show-code"]')
+    pairing = page.locator('[data-test="pairing"]')
+    expect(pairing.locator("img, svg").first).to_be_visible()
+    pairing.scroll_into_view_if_needed()
+    page.evaluate("window.scrollBy(0, -16)")
+    page.wait_for_timeout(500)
+    page.screenshot(path=str(out / f"{lang}-5-sync.png"))
+    page.request.delete(page.url.split("#")[0] + "api/pairing")  # withdraw the code
 
 
 def main() -> int:
@@ -103,6 +117,10 @@ def main() -> int:
             with urllib.request.urlopen(f"{server.base}api/forecast?today={today}", timeout=5) as response:
                 first = json.loads(response.read())["predictions"][0]
             predicted = (dt.date.fromisoformat(first["date"]) + dt.timedelta(days=1)).isoformat()
+            plain = (today + dt.timedelta(days=3)).isoformat()
+            with urllib.request.urlopen(f"{server.base}api/forecast?today={today}", timeout=5) as response:
+                predictions = json.loads(response.read())["predictions"]
+            assert all(not (p["range-min"] <= plain <= p["end-date"]) for p in predictions), "plain day is not plain"
             with sync_playwright() as p:
                 browser = p.chromium.launch()
                 context = browser.new_context(
@@ -112,7 +130,7 @@ def main() -> int:
                 page = context.new_page()
                 page.goto(server.base)
                 for lang in ("zh", "en", "fr"):
-                    capture(page, args.out, lang, predicted)
+                    capture(page, args.out, lang, predicted, plain)
                 browser.close()
         finally:
             server.stop()

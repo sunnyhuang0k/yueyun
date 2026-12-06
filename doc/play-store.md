@@ -5,7 +5,7 @@
 ## 安装包
 
 - `bin/android --aab` → `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`
-- 版本 1.0.2（versionCode 1000002），只有 arm64，targetSdk 37，约 17 MB。
+- 版本 1.1.0（versionCode 1001000），只有 arm64，targetSdk 37。
 - 上传前用 `bin/android --aab` 重新打包（2026-11-20 那次打的包还没有法文）。
 - **签名：用我们自己的钥匙（她选的 B，2026-11-20 从 A 改过来）。** 多平台发布（网站、GitHub、开源商店 + Google Play）必须所有渠道同一个签名，用户才能换渠道更新。
   创建应用、第一次上传前，在「应用签名」里选**使用自己的应用签名密钥**（不是默认的「由 Google 生成」），按 Play Console 给的步骤（PEPK 工具）把 `release.jks` 里的钥匙加密上传给 Google。这一步只能在第一次发布前做。
@@ -82,7 +82,7 @@ Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte
 |---|---|---|
 | 应用图标 | `icon-512.png` | 512×512 PNG，满幅方形（Google 自己加圆角） |
 | 置顶大图 | `feature-zh.png` / `feature-en.png` / `feature-fr.png` | 1024×500 |
-| 手机截图 | `zh-1-today.png` … `zh-5-sync.png`，`en-…`、`fr-…` 同 | 1080×1920（9:16），合成记录 |
+| 手机截图 | `zh-1-today.png`、`zh-2-calendar.png`、`zh-3-predicted-day.png`、`zh-4-records.png`、`zh-5-sync.png`，`en-…`、`fr-…` 同 | 1080×1920（9:16），合成记录 |
 
 截图重新生成：`python3 frontend/e2e/store_shots.py --out DIR`（先 `npm run build` + `cargo build --release`）。
 大图：`cd doc/play && python3 feature.py`。
