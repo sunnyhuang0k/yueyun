@@ -28,10 +28,11 @@
 月韵是一个简单、私密的经期记录工具。打开就能记录，不需要注册账号。
 
 • 今日：现在是周期的第几天、处在哪个阶段、离下次月经还有几天。
-• 记录：只需记下每次月经开始和结束的日期，统计会自动更新。
+• 记录：在日历上选择月经开始和结束的日期，预测会自动更新。
 • 年度预测：根据你的记录，预测未来一年的月经，并给出可能的范围。
 • 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
 • 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
+• 周期知识：每个阶段的激素变化、常见感受和生活小贴士，可在设置中选择显示或隐藏。
 • 多设备同步：配对后，只要两台设备都打开月韵，记录就会自动同步。同步过程全程加密，不经过我们的服务器。
 • 中文、英文、法文界面。
 
@@ -46,10 +47,11 @@
 Yueyun is a simple, private period tracker. Open it and record: no account needed.
 
 • Today: your cycle day, your phase, and how many days until your next period.
-• Records: just the start and end date of each period; the statistics update by themselves.
+• Records: pick the start and end dates of each period on the calendar; the forecast updates by itself.
 • Yearly forecast: your periods over the next twelve months, with a possible range, estimated from your records.
 • Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
 • Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
+• Cycle knowledge: the hormone changes, how you may feel, and everyday tips for each phase; show or hide it in Settings.
 • Sync between devices: once paired, your records sync by themselves whenever Yueyun is open on both devices. Sync is encrypted end to end and never goes through our servers.
 • Chinese, English and French interface.
 
@@ -64,10 +66,11 @@ Please note: Yueyun is only a tracking tool. It is not a medical device, does no
 Yueyun est un outil simple et privé pour noter vos règles. Ouvrez l’application et notez : aucun compte n’est nécessaire.
 
 • Aujourd’hui : votre jour du cycle, votre phase et le nombre de jours avant vos prochaines règles.
-• Relevés : seulement la date de début et de fin de chaque période ; les statistiques se mettent à jour toutes seules.
+• Relevés : choisissez sur le calendrier la date de début et de fin de vos règles ; les prévisions se mettent à jour toutes seules.
 • Prévisions de l’année : vos règles des douze prochains mois, avec une fourchette possible, estimées à partir de vos relevés.
 • Stade : l’évolution de la régularité de vos règles, d’après vos relevés (selon la classification internationale STRAW+10).
 • Rappels de consultation : quand vos relevés montrent certains saignements, un rappel de consulter un médecin.
+• Connaissances du cycle : l’évolution des hormones, les ressentis fréquents et des astuces pour chaque phase ; à afficher ou masquer dans les Réglages.
 • Synchronisation entre appareils : une fois vos appareils associés, il suffit que Yueyun soit ouverte sur les deux pour que vos relevés se synchronisent tout seuls. La synchronisation est chiffrée de bout en bout et ne passe pas par nos serveurs.
 • Interface en chinois, en anglais et en français.
 
