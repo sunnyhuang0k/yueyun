@@ -17,10 +17,11 @@
 
 | | 中文 | English | Français |
 |---|---|---|---|
-| 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker | Yueyun : vos règles en privé |
-| 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Log periods, follow your cycle, forecast the next one. Your data stays with you. | Notez vos règles, suivez votre cycle et prévoyez la suite. Tout reste chez vous. |
+| 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker | Yueyun : calendrier menstruel |
+| 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Follow your menstrual cycle and know when your next period is due, privately. | Suivez votre cycle menstruel et vos prochaines règles, en toute confidentialité. |
 
-法文的商店文字要请 Valentin 审过再填。
+法文的商店文字要请 Valentin 审过再填。（2026-12-09：下面的英文、法文已填进 Play Console 并送审；中文没变。）
+2026-12-07 Valentin 审了名称、简短说明和同步/隐私两段：法文用「calendrier menstruel」（「règles」单独用有歧义，不要以「noter vos règles」开头），「privé」太重，用「personnel」；英文名称不变；不说「我们的服务器」（月韵根本没有服务器）。
 
 ### 完整说明（中文）
 
@@ -46,16 +47,16 @@
 ```
 Yueyun is a simple, private period tracker. Open it and record: no account needed.
 
-• Today: your cycle day, your phase, and how many days until your next period.
+• Today: your menstrual cycle day, your phase, and how many days until your next period.
 • Records: pick the start and end dates of each period on the calendar; the forecast updates by itself.
 • Yearly forecast: your periods over the next twelve months, with a possible range, estimated from your records.
 • Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
 • Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
 • Cycle knowledge: the hormone changes, how you may feel, and everyday tips for each phase; show or hide it in Settings.
-• Sync between devices: once paired, your records sync by themselves whenever Yueyun is open on both devices. Sync is encrypted end to end and never goes through our servers.
+• Sync between devices: once paired, your records sync by themselves whenever Yueyun is open on both devices, straight from one device to the other and encrypted end to end. Yueyun has no server and no account: only your devices can read your records.
 • Chinese, English and French interface.
 
-Privacy: your records stay on your own devices. No account, no ads, no analytics; we never receive any of your records.
+Privacy: your records stay on your own devices. No account, no ads, no analytics; no one but you ever receives them.
 
 Please note: Yueyun is only a tracking tool. It is not a medical device, does not make a diagnosis, and must not be used for contraception. Cycle length and period length can change for many reasons: the forecast is for information only. The doctor reminders are based only on the information you record and cannot detect every situation that needs medical care. For any question about your health, see a health professional.
 ```
@@ -63,20 +64,20 @@ Please note: Yueyun is only a tracking tool. It is not a medical device, does no
 ### Description complète (français)
 
 ```
-Yueyun est un outil simple et privé pour noter vos règles. Ouvrez l’application et notez : aucun compte n’est nécessaire.
+Yueyun est un calendrier menstruel simple et personnel. Ouvrez l’application et notez : aucun compte n’est nécessaire.
 
-• Aujourd’hui : votre jour du cycle, votre phase et le nombre de jours avant vos prochaines règles.
+• Aujourd’hui : votre jour du cycle menstruel, votre phase et le nombre de jours avant vos prochaines règles.
 • Relevés : choisissez sur le calendrier la date de début et de fin de vos règles ; les prévisions se mettent à jour toutes seules.
 • Prévisions de l’année : vos règles des douze prochains mois, avec une fourchette possible, estimées à partir de vos relevés.
 • Stade : l’évolution de la régularité de vos règles, d’après vos relevés (selon la classification internationale STRAW+10).
 • Rappels de consultation : quand vos relevés montrent certains saignements, un rappel de consulter un médecin.
 • Connaissances du cycle : l’évolution des hormones, les ressentis fréquents et des astuces pour chaque phase ; à afficher ou masquer dans les Réglages.
-• Synchronisation entre appareils : une fois vos appareils associés, il suffit que Yueyun soit ouverte sur les deux pour que vos relevés se synchronisent tout seuls. La synchronisation est chiffrée de bout en bout et ne passe pas par nos serveurs.
+• Synchronisation entre appareils : une fois vos appareils associés, il suffit que Yueyun soit ouverte sur les deux pour que vos relevés se synchronisent tout seuls, directement d’un appareil à l’autre et chiffrés de bout en bout. Yueyun n’a ni serveur ni compte : seuls vos appareils peuvent lire vos relevés.
 • Interface en chinois, en anglais et en français.
 
-Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte, pas de publicité, pas de mesure d’audience ; nous ne recevons aucun de vos relevés.
+Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte, pas de publicité, pas de mesure d’audience ; personne d’autre que vous ne les reçoit.
 
-À noter : Yueyun n’est qu’un outil de suivi. Ce n’est pas un dispositif médical, il ne pose aucun diagnostic et ne doit pas être utilisé comme moyen de contraception. La durée du cycle et la durée des règles peuvent varier pour de nombreuses raisons : la prévision est donnée à titre indicatif. Les rappels de consultation reposent uniquement sur les informations que vous enregistrez et ne peuvent pas détecter toutes les situations qui nécessitent des soins. Pour toute question sur votre santé, consultez un professionnel de santé.
+À noter : Yueyun n’est qu’une application de suivi. Ce n’est pas un dispositif médical : elle ne pose aucun diagnostic et ne doit pas être utilisée comme moyen de contraception. La durée du cycle et la durée des règles peuvent varier pour de nombreuses raisons : la prévision est donnée à titre indicatif. Les rappels de consultation reposent uniquement sur les informations que vous enregistrez et ne peuvent pas détecter toutes les situations qui nécessitent des soins. Pour toute question sur votre santé, consultez un professionnel de santé.
 ```
 
 ## 图片（`doc/play/`）
