@@ -20,7 +20,7 @@
 | 应用名称（≤30） | 月韵 - 简单私密的经期记录 | Yueyun: Private Period Tracker | Yueyun : calendrier menstruel |
 | 简短说明（≤80） | 记录月经，看清周期变化，预测下次经期。记录只在你自己的设备上。 | Follow your menstrual cycle and know when your next period is due, privately. | Suivez votre cycle menstruel et vos prochaines règles, en toute confidentialité. |
 
-法文的商店文字要请 Valentin 审过再填。（2026-12-09：下面的英文、法文已填进 Play Console 并送审；中文没变。）
+法文的商店文字要请 Valentin 审过再填。（2026-12-09：下面的英文、法文已填进 Play Console 并送审；中文完整说明的「多设备同步」一条照英文意思改了，也已送审。）
 2026-12-07 Valentin 审了名称、简短说明和同步/隐私两段：法文用「calendrier menstruel」（「règles」单独用有歧义，不要以「noter vos règles」开头），「privé」太重，用「personnel」；英文名称不变；不说「我们的服务器」（月韵根本没有服务器）。
 
 ### 完整说明（中文）
@@ -34,7 +34,7 @@
 • 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
 • 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
 • 周期知识：每个阶段的激素变化、常见感受和生活小贴士，可在设置中选择显示或隐藏。
-• 多设备同步：配对后，只要两台设备都打开月韵，记录就会自动同步。同步过程全程加密，不经过我们的服务器。
+• 多设备同步：配对后，只要两台设备都打开月韵，记录就会自动同步，直接从一台设备传到另一台，全程加密。月韵没有服务器，也没有账号：只有你的设备能读到你的记录。
 • 中文、英文、法文界面。
 
 隐私：你的记录只保存在你自己的设备上。没有账号，没有广告，没有统计追踪，我们收不到你的任何记录。
