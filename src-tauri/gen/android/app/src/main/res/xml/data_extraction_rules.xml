@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The records never go to a cloud backup: they stay on the phone, and
+     backups are the user's own exports.  No <device-transfer> rule: moving
+     to a new phone by cable or nearby transfer (Android 12+) keeps
+     everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+</data-extraction-rules>
