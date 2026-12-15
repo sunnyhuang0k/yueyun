@@ -8,12 +8,16 @@ import { FOLLOW_MS } from '../state';
 // The camera: what `rearCamera` gives (or throws) and what its frames decode to.
 const camera = vi.hoisted(() => ({
   open: (): Promise<unknown> => Promise.reject(new Error('no camera in tests')),
+  current: null as unknown,
   frames: [] as (string | undefined)[],
   stopped: 0,
 }));
 vi.mock('qr/dom.js', () => ({
   QRCanvas: class {},
-  rearCamera: () => camera.open(),
+  // Built from the stream the page opened: that is when the camera is ready.
+  QRCamera: function QRCamera() {
+    return camera.current;
+  },
   frameLoop: (cb: FrameRequestCallback) => {
     const timer = setInterval(() => cb(0), 1);
     return () => clearInterval(timer);
@@ -2105,7 +2109,15 @@ describe('Settings', () => {
     wrapper = null;
 
     vi.stubGlobal('__TAURI_INTERNALS__', { invoke: () => Promise.resolve(null) });
-    vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia: () => Promise.resolve(null) } });
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: async () => {
+          camera.current = await camera.open();
+          return { getVideoTracks: () => [{ applyConstraints: () => Promise.resolve() }] };
+        },
+      },
+    });
     const until = async (test: () => boolean) => {
       for (let i = 0; i < 50 && !test(); i++) await new Promise((r) => setTimeout(r, 2));
     };

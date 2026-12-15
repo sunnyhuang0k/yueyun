@@ -4,7 +4,7 @@
 // Google component.  In a browser there is no scanning: the code is typed or
 // pasted instead.
 
-import { QRCanvas, frameLoop, rearCamera, type QRCamera } from 'qr/dom.js';
+import { QRCamera, QRCanvas, frameLoop } from 'qr/dom.js';
 
 /** Whether this page runs inside the phone app, which can scan. */
 export const canScan = (): boolean =>
@@ -29,6 +29,29 @@ function cameraFailure(error: unknown): ScanResult | null {
   // No camera, or one already used by another app.
   if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'NotReadableError') return { kind: 'no-camera' };
   return null;
+}
+
+/** Camera settings not (yet) in TypeScript's DOM types. */
+interface FocusConstraints extends MediaTrackConstraintSet {
+  focusMode?: string;
+}
+
+/**
+ * Open the rear camera in a sharp enough picture for a pairing code (a
+ * dense QR code, often read off another screen): HD rather than the
+ * screen size the `qr` library asks for, and continuous focus where the
+ * camera has it.
+ */
+async function rearCamera(video: HTMLVideoElement): Promise<QRCamera> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+  });
+  const [track] = stream.getVideoTracks();
+  const focus: FocusConstraints = { focusMode: 'continuous' };
+  await track?.applyConstraints({ advanced: [focus] }).catch(() => {
+    // No focus setting on this camera: its default.
+  });
+  return new QRCamera(video, stream);
 }
 
 /** Scan one QR code with the rear camera, shown in `video`. */
