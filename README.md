@@ -42,6 +42,8 @@ Yueyun is a tracking tool, not a medical device: it makes no diagnosis and must 
   **网站**：<https://yueyun.0k.io>
 - **GitHub Releases**: the APK of each version.\
   **GitHub Releases**：每个版本的安装包。
+- **Obtainium**: add `https://github.com/sunnyhuang0k/yueyun` to install Yueyun from GitHub and get new versions automatically.\
+  **Obtainium**：添加 `https://github.com/sunnyhuang0k/yueyun`，就能从 GitHub 安装月韵，有新版本时自动更新。
 - **Google Play**: coming soon.\
   **Google Play**：即将上架。
 
@@ -79,6 +81,12 @@ header lists the tools it needs (JDK 21, Android SDK + NDK, `cargo-tauri`).
 cargo test
 (cd frontend && npm test && npm run typecheck)
 ```
+
+## How Yueyun is made · 月韵是怎么做出来的
+
+What Yueyun does and how is decided by Sunny Huang; the code is written by an AI assistant, Claude. She checks, reviews and tests every version. Future updates and maintenance will be done the same way, by her together with AI.
+
+月韵做什么、如何做，都由 Sunny Huang 决定；代码由 AI 助手 Claude 编写。她检查、审核并测试每一个版本。以后的更新和维护，也由她和 AI 合作完成。
 
 ## License · 许可
 
