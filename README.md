@@ -18,37 +18,38 @@ account, no server, no ads, no analytics.
 
 ## Features · 功能
 
-- **Today · 今日**: cycle day, phase, days until the next period.
-  周期第几天、所处阶段、离下次月经还有几天。
-- **Calendar · 日历**: recorded, predicted and possible period days;
-  record a start or an end on any past day; the list of your records.
-  实际、预计和可能的经期日子；在日历上记录开始、结束；记录列表。
-- **Yearly forecast · 年度预测**, with a possible range.  附可能范围。
-- **Stage · 阶段**: changes in the pattern of your periods, read from
-  your records (STRAW+10 bleeding criteria).
-  根据记录看出月经规律的变化（参考 STRAW+10 标准）。
-- **Doctor reminders · 就医提醒** when the records show certain bleeding
-  patterns.  记录中出现某些出血情况时提醒咨询医生。
-- **Sync between your devices · 多设备同步**: pair them with a QR code;
-  they sync directly, end-to-end encrypted, while Yueyun is open on both.
-  扫码配对；两台都打开月韵时直接同步，全程加密。
-- Chinese, English and French.  中文、英文、法文界面。
+- **Today**: your cycle day, your phase, and how many days until your next period.\
+  **今日**：现在是周期的第几天、处在哪个阶段、离下次月经还有几天。
+- **Calendar**: recorded, predicted and possible period days; record a start or an end on any past day; the list of your records.\
+  **日历**：实际、预计和可能的经期日子；在今天或以前的任何一天记录开始、结束；记录列表。
+- **Yearly forecast**: your periods over the next twelve months, with a possible range.\
+  **年度预测**：未来一年的月经，并给出可能的范围。
+- **Stage**: changes in the pattern of your periods, read from your records (STRAW+10 bleeding criteria).\
+  **阶段**：根据你的记录，看出月经规律的变化（参考 STRAW+10 标准）。
+- **Doctor reminders**: when your records show certain bleeding patterns, a reminder to see a doctor.\
+  **就医提醒**：记录中出现某些出血情况时，提醒你咨询医生。
+- **Sync between your devices**: pair them with a QR code; they sync directly, end-to-end encrypted, whenever Yueyun is open on both.\
+  **多设备同步**：扫码配对；两台都打开月韵时直接同步，全程加密。
+- **Languages**: Chinese, English and French.\
+  **语言**：中文、英文、法文界面。
 
-Yueyun is a tracking tool, not a medical device: it makes no diagnosis
-and must not be used for contraception.
+Yueyun is a tracking tool, not a medical device: it makes no diagnosis and must not be used for contraception.\
 月韵只是记录工具，不是医疗器械，不做诊断，不能用来避孕。
 
 ## Install · 安装
 
-- **Website · 网站**: <https://yueyun.0k.io>
-- **GitHub Releases**: the APK of each version · 每个版本的安装包
-- **Google Play**: coming soon · 即将上架
+- **Website**: <https://yueyun.0k.io>\
+  **网站**：<https://yueyun.0k.io>
+- **GitHub Releases**: the APK of each version.\
+  **GitHub Releases**：每个版本的安装包。
+- **Google Play**: coming soon.\
+  **Google Play**：即将上架。
 
-All three are signed with the same key: you can switch from one to
-another and keep your records.
+All three are signed with the same key: you can switch from one to another and keep your records.\
 三个渠道的安装包签名相同，可以互相升级，记录不会丢失。
 
-Privacy policy · 隐私政策: <https://yueyun.0k.io/privacy/>
+Privacy policy: <https://yueyun.0k.io/privacy/>\
+隐私政策：<https://yueyun.0k.io/privacy/>
 
 ## Build
 
