@@ -11,3 +11,7 @@
 AGENTS.local.md
 CLAUDE.local.md
 __pycache__/
+
+# Local development preview in vigil-ui (this computer only).
+/entity.yaml
+/serve/

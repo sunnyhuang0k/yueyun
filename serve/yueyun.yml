@@ -1,7 +1,0 @@
-# Development preview: shown as the "yueyun" tab on the Yueyun-ng project
-# page in vigil-ui.  vigil-watch runs the command (cwd = project root),
-# waits for the declared port, and proxies /serve/~<entity-id>/yueyun/
-# to it.  Two ports listen (Vite + backend), so the port MUST be
-# declared: it is the Vite dev server's.
-command: "exec bin/dev"
-port: 7600
