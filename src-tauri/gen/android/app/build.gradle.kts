@@ -25,6 +25,12 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
+    // No Google-encrypted dependency list in the APK / bundle: F-Droid and
+    // IzzyOnDroid reject it, and nobody needs it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     compileSdk = 37
     namespace = "fr.kal.yueyun"
     defaultConfig {
@@ -60,11 +66,12 @@ android {
         }
         getByName("release") {
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            // No R8 shrinking/obfuscation: it broke the camera of the barcode
-            // scanner plugin (CameraX / ML Kit), crashing on scan.  The Java
-            // part is small; the size is the Rust library.
+            // R8 shrinking/optimization on (Google Play requires it for apps
+            // with more than 10 MB of DEX from 2027-02-15).  It was off while
+            // the barcode scanner plugin (CameraX / ML Kit) was used: it made
+            // its camera crash; the page now scans by itself.
             optimization {
-               enable = false
+               enable = true
             }
             proguardFiles(
                 *fileTree(".") {

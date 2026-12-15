@@ -1,6 +1,6 @@
 [package]
 name = "yueyun-ng-app"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2021"
 description = "Yueyun as a phone (and desktop) app: the same server and frontend in a Tauri 2 window"
 license = "GPL-3.0-only"
@@ -29,7 +29,6 @@ rust-embed = { version = "8", features = ["debug-embed"] }
 android_logger = "0.15"
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-tauri-plugin-barcode-scanner = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 

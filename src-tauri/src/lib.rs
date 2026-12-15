@@ -20,9 +20,6 @@ const PORT_FILE: &str = "loopback-port";
 pub fn run() {
     init_logging();
     let builder = tauri::Builder::default();
-    // Scanning a pairing QR code with the camera (the page asks through IPC).
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     // Saving an export where the user chooses (the page asks through IPC):
     // the system "save as" picker, then the file written there.
     #[cfg(mobile)]

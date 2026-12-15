@@ -2,10 +2,10 @@
 // Pairing a new device.  This device shows a one-time code (QR + text)
 // and its user accepts the device that asks with it; or the user enters
 // the code another device shows and waits for that device's answer.
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import * as api from '../api';
 import { refusalKey, t } from '../i18n';
-import { canScan, cancelScan, scanQr } from '../scanner';
+import { canScan, startScan, type Scan } from '../scanner';
 import type { Invitation, JoinOutcome } from '../types';
 import AppIcon from './AppIcon.vue';
 import OutcomeNote, { type Note } from './OutcomeNote.vue';
@@ -197,8 +197,10 @@ async function join(): Promise<void> {
 // --- Scanning a code (phone app only) ------------------------------------------
 
 const scannable = canScan();
-/** The camera picture shows behind the page, made transparent meanwhile. */
+/** While scanning, the camera picture fills the screen over the page. */
 const scanning = ref(false);
+const video = ref<HTMLVideoElement | null>(null);
+let running: Scan | null = null;
 
 function setScanning(on: boolean): void {
   scanning.value = on;
@@ -209,25 +211,33 @@ async function scan(): Promise<void> {
   if (scanning.value || joining.value) return;
   joinNote.value = null;
   setScanning(true);
-  try {
-    const result = await scanQr();
+  await nextTick(); // the overlay and its video are in the page
+  if (!video.value) {
     setScanning(false);
+    return;
+  }
+  running = startScan(video.value);
+  try {
+    const result = await running.result;
     if (result.kind === 'no-camera-permission') {
       joinNote.value = { tone: 'warn', key: 'noCameraPermission' };
+    } else if (result.kind === 'no-camera') {
+      joinNote.value = { tone: 'warn', key: 'noCamera' };
     } else if (result.kind === 'code') {
       code.value = result.text;
+      setScanning(false);
       await join();
     }
   } catch (error) {
-    setScanning(false);
     joinNote.value = { tone: 'error', error };
+  } finally {
+    running = null;
+    setScanning(false);
   }
 }
 
 function stopScan(): void {
-  void cancelScan().catch((error: unknown) => {
-    joinNote.value = { tone: 'error', error };
-  });
+  running?.stop();
 }
 
 // --- Lifetime ---------------------------------------------------------------------
@@ -324,6 +334,7 @@ onBeforeUnmount(() => {
     </button>
     <Teleport to="body">
       <div v-if="scanning" class="scan-overlay" role="dialog" aria-modal="true" :aria-label="t('scanCode')" data-test="scan-overlay">
+        <video ref="video" class="scan-video" autoplay muted playsinline aria-hidden="true" />
         <p class="scan-text">{{ t('scanHint') }}</p>
         <div class="scan-frame" aria-hidden="true" />
         <button type="button" class="btn scan-cancel" data-test="scan-cancel" @click="stopScan">{{ t('cancel') }}</button>
@@ -470,11 +481,11 @@ onBeforeUnmount(() => {
 </style>
 
 <style>
-/* While the camera scans, its picture is behind the page: only the scan
+/* While the camera scans, its picture fills the screen: only the scan
    overlay shows. */
 html.scanning,
 html.scanning body {
-  background: transparent !important;
+  background: #000 !important;
 }
 
 html.scanning #app {
@@ -490,6 +501,16 @@ html.scanning #app {
   align-items: center;
   justify-content: space-between;
   padding: calc(var(--s-7) + env(safe-area-inset-top)) var(--s-5) calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+
+.scan-video {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
 }
 
 .scan-text {

@@ -5,6 +5,27 @@ import App from '../App.vue';
 import { addDays, todayLocal } from '../dates';
 import { setLang } from '../i18n';
 import { FOLLOW_MS } from '../state';
+// The camera: what `rearCamera` gives (or throws) and what its frames decode to.
+const camera = vi.hoisted(() => ({
+  open: (): Promise<unknown> => Promise.reject(new Error('no camera in tests')),
+  frames: [] as (string | undefined)[],
+  stopped: 0,
+}));
+vi.mock('qr/dom.js', () => ({
+  QRCanvas: class {},
+  rearCamera: () => camera.open(),
+  frameLoop: (cb: FrameRequestCallback) => {
+    const timer = setInterval(() => cb(0), 1);
+    return () => clearInterval(timer);
+  },
+}));
+const fakeCamera = () => ({
+  readFrame: () => Promise.resolve(camera.frames.shift()),
+  stop: () => {
+    camera.stopped += 1;
+  },
+});
+
 import type {
   Conflict,
   CurrentPhase,
@@ -2083,43 +2104,54 @@ describe('Settings', () => {
     w.unmount();
     wrapper = null;
 
-    let finishScan: (value: unknown) => void = () => {};
-    const invoked: string[] = [];
-    const shell = {
-      invoke: (command: string) => {
-        invoked.push(command);
-        if (command.endsWith('|check_permissions')) return Promise.resolve({ camera: 'prompt' });
-        if (command.endsWith('|request_permissions')) return Promise.resolve({ camera: 'granted' });
-        if (command.endsWith('|scan')) return new Promise((resolve) => (finishScan = resolve));
-        return Promise.resolve(null);
-      },
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke: () => Promise.resolve(null) });
+    vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia: () => Promise.resolve(null) } });
+    const until = async (test: () => boolean) => {
+      for (let i = 0; i < 50 && !test(); i++) await new Promise((r) => setTimeout(r, 2));
     };
-    vi.stubGlobal('__TAURI_INTERNALS__', shell);
     const app = await mountApp();
     await toggleSettings(app);
+
+    // Two frames without a code, then the code: paired.
+    let openCamera: (c: unknown) => void = () => {};
+    camera.open = () => new Promise((resolve) => (openCamera = resolve));
+    camera.frames = [undefined, undefined, 'YUEYUN1SCANNED'];
+    camera.stopped = 0;
     await click(app, 'scan-code');
     expect(document.documentElement.classList.contains('scanning')).toBe(true);
-    expect(document.querySelector('[data-test="scan-overlay"]')).not.toBeNull();
-    finishScan({ content: 'YUEYUN1SCANNED' });
+    expect(document.querySelector('[data-test="scan-overlay"] video')).not.toBeNull();
+    openCamera(fakeCamera());
+    await until(() => calls.some((c) => c.url === 'api/pairing/join'));
     await flushPromises();
     expect(document.documentElement.classList.contains('scanning')).toBe(false);
-    expect(invoked.map((c) => c.split('|')[1])).toEqual(['check_permissions', 'request_permissions', 'scan']);
+    expect(camera.stopped).toBe(1); // the camera is released
     expect(calls.find((c) => c.url === 'api/pairing/join')?.body).toEqual({ code: 'YUEYUN1SCANNED' });
     expect(app.get('[data-test="join-outcome"]').text()).toContain('Laptop');
 
-    // Cancelled: the plugin rejects with { message: 'cancelled' }; nothing to tell.
-    const rejectScan = invoked.length;
-    shell.invoke = (command: string) => {
-      invoked.push(command);
-      if (command.endsWith('|check_permissions')) return Promise.resolve({ camera: 'granted' });
-      if (command.endsWith('|scan')) return Promise.reject({ message: 'cancelled' });
-      return Promise.resolve(null);
-    };
+    // Cancelled: the camera is released, nothing to tell.
+    camera.open = () => Promise.resolve(fakeCamera());
+    camera.frames = [];
+    camera.stopped = 0;
     await click(app, 'scan-code');
     await flushPromises();
-    expect(invoked.length).toBeGreaterThan(rejectScan);
+    (document.querySelector('[data-test="scan-cancel"]') as HTMLButtonElement).click();
+    await flushPromises();
     expect(document.documentElement.classList.contains('scanning')).toBe(false);
+    expect(camera.stopped).toBe(1);
     expect(app.find('[data-test="join-outcome"]').exists()).toBe(false);
+
+    // Camera refused, or busy: said, with the way out.
+    const failing = (name: string) => () => Promise.reject(new DOMException('no', name));
+    for (const [name, text] of [
+      ['NotAllowedError', '没有相机权限'],
+      ['NotReadableError', '相机打不开'],
+    ] as const) {
+      camera.open = failing(name);
+      await click(app, 'scan-code');
+      await flushPromises();
+      expect(document.documentElement.classList.contains('scanning')).toBe(false);
+      expect(app.get('[data-test="join-outcome"]').text()).toContain(text);
+    }
   });
 
   it('enters a code and tells each outcome', async () => {

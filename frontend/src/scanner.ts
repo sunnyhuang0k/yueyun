@@ -1,59 +1,93 @@
-// Scanning a QR code with the camera, in the phone app only: the app shell
-// (Tauri, `src-tauri`) runs its barcode-scanner plugin when the page asks
-// through IPC.  In a browser there is no shell and no scanning: the code
-// is typed or pasted instead.
+// Scanning a QR code with the camera, in the phone app only: the page opens
+// the rear camera itself (getUserMedia; the app shell asks Android for the
+// camera permission) and decodes its frames with the free `qr` library: no
+// Google component.  In a browser there is no scanning: the code is typed or
+// pasted instead.
 
-interface TauriInternals {
-  invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
-}
-
-const PLUGIN = 'plugin:barcode-scanner';
-
-function shell(): TauriInternals | null {
-  const internals = (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
-  return internals ?? null;
-}
+import { QRCanvas, frameLoop, rearCamera, type QRCamera } from 'qr/dom.js';
 
 /** Whether this page runs inside the phone app, which can scan. */
-export const canScan = (): boolean => shell() !== null;
+export const canScan = (): boolean =>
+  '__TAURI_INTERNALS__' in window && typeof navigator.mediaDevices?.getUserMedia === 'function';
 
-export type ScanResult = { kind: 'code'; text: string } | { kind: 'cancelled' } | { kind: 'no-camera-permission' };
+export type ScanResult =
+  | { kind: 'code'; text: string }
+  | { kind: 'cancelled' }
+  | { kind: 'no-camera-permission' }
+  | { kind: 'no-camera' };
 
-function need(): TauriInternals {
-  const internals = shell();
-  if (!internals) throw new Error('scanning needs the phone app');
-  return internals;
+/** A running scan: its result, and how to stop it (the result is then "cancelled"). */
+export interface Scan {
+  result: Promise<ScanResult>;
+  stop(): void;
 }
 
-/** Ask for the camera if not yet allowed; true when it may be used. */
-async function cameraAllowed(internals: TauriInternals): Promise<boolean> {
-  const state = (await internals.invoke(`${PLUGIN}|check_permissions`)) as { camera: string };
-  if (state.camera === 'granted') return true;
-  const asked = (await internals.invoke(`${PLUGIN}|request_permissions`)) as { camera: string };
-  return asked.camera === 'granted';
+/** What a failed camera opening means for the user; null: an unexpected error. */
+function cameraFailure(error: unknown): ScanResult | null {
+  const name = error instanceof Error || error instanceof DOMException ? error.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return { kind: 'no-camera-permission' };
+  // No camera, or one already used by another app.
+  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'NotReadableError') return { kind: 'no-camera' };
+  return null;
 }
 
-/**
- * Scan one QR code.  The camera picture shows BEHIND the page, which must
- * make itself transparent meanwhile (see `scanning` in SettingsPairing).
- */
-export async function scanQr(): Promise<ScanResult> {
-  const internals = need();
-  if (!(await cameraAllowed(internals))) return { kind: 'no-camera-permission' };
-  try {
-    const result = (await internals.invoke(`${PLUGIN}|scan`, { formats: ['QR_CODE'], windowed: true })) as {
-      content: string;
-    };
-    return { kind: 'code', text: result.content };
-  } catch (error) {
-    // The plugin rejects with `{ message }` objects.
-    const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : String(error);
-    if (message === 'cancelled') return { kind: 'cancelled' };
-    throw new Error(message);
-  }
-}
+/** Scan one QR code with the rear camera, shown in `video`. */
+export function startScan(video: HTMLVideoElement): Scan {
+  let done = false;
+  let camera: QRCamera | null = null;
+  let cancelLoop: (() => void) | null = null;
+  let settle: (result: ScanResult) => void = () => {};
+  let fail: (error: unknown) => void = () => {};
+  const result = new Promise<ScanResult>((resolve, reject) => {
+    settle = resolve;
+    fail = reject;
+  });
 
-/** Stop a running scan (its promise then answers "cancelled"). */
-export async function cancelScan(): Promise<void> {
-  await need().invoke(`${PLUGIN}|cancel`);
+  const finish = (outcome: ScanResult): void => {
+    if (done) return;
+    done = true;
+    cancelLoop?.();
+    camera?.stop();
+    settle(outcome);
+  };
+
+  void (async () => {
+    let opened: QRCamera;
+    try {
+      opened = await rearCamera(video);
+    } catch (error) {
+      const outcome = cameraFailure(error);
+      if (outcome) finish(outcome);
+      else if (!done) {
+        done = true;
+        fail(error);
+      }
+      return;
+    }
+    if (done) {
+      opened.stop(); // stopped while the camera was opening
+      return;
+    }
+    camera = opened;
+    const canvas = new QRCanvas();
+    let reading = false;
+    cancelLoop = frameLoop(() => {
+      if (reading || done) return;
+      reading = true;
+      opened
+        .readFrame(canvas)
+        .then((decoded) => {
+          // A frame without a code gives nothing: wait for the next one.
+          if (typeof decoded === 'string' && decoded !== '') finish({ kind: 'code', text: decoded });
+        })
+        .catch(() => {
+          // An unreadable frame: the next one may do.
+        })
+        .finally(() => {
+          reading = false;
+        });
+    }, video);
+  })();
+
+  return { result, stop: () => finish({ kind: 'cancelled' }) };
 }
