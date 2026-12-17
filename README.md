@@ -26,8 +26,8 @@ account, no server, no ads, no analytics.
   **年度预测**：未来一年的月经，并给出可能的范围。
 - **Stage**: changes in the pattern of your periods, read from your records (STRAW+10 bleeding criteria).\
   **阶段**：根据你的记录，看出月经规律的变化（参考 STRAW+10 标准）。
-- **Doctor reminders**: when your records show certain bleeding patterns, a reminder to see a doctor.\
-  **就医提醒**：记录中出现某些出血情况时，提醒你咨询医生。
+- **Doctor reminders**: based on the period dates you record, a reminder to see a doctor when a cycle is shorter than 21 days, a period lasts more than 7 days, or a period comes after a year without one (thresholds from the [American College of Obstetricians and Gynecologists, ACOG](https://www.acog.org/womens-health/faqs/abnormal-uterine-bleeding)).\
+  **就医提醒**：根据你记录的月经日期，当周期短于 21 天、经期超过 7 天，或停经一年后又来月经时，提醒你咨询医生（标准参考[美国妇产科医师学会 ACOG](https://www.acog.org/womens-health/faqs/abnormal-uterine-bleeding)）。
 - **Sync between your devices**: pair them with a QR code; they sync directly, end-to-end encrypted, whenever Yueyun is open on both.\
   **多设备同步**：扫码配对；两台都打开月韵时直接同步，全程加密。
 - **Languages**: Chinese, English and French.\

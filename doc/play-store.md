@@ -32,14 +32,14 @@
 • 记录：在日历上选择月经开始和结束的日期，预测会自动更新。
 • 年度预测：根据你的记录，预测未来一年的月经，并给出可能的范围。
 • 阶段：根据你的记录，看出月经规律的变化（参考国际通用的 STRAW+10 分期标准）。
-• 就医提醒：记录中出现某些出血情况时，提醒你咨询医生。
+• 就医提醒：根据你记录的月经日期，当周期短于 21 天、经期超过 7 天，或停经一年后又来月经时，提醒你咨询医生（标准参考美国妇产科医师学会 ACOG）。
 • 周期知识：每个阶段的激素变化、常见感受和生活小贴士，可在设置中选择显示或隐藏。
 • 多设备同步：配对后，只要两台设备都打开月韵，记录就会自动同步，直接从一台设备传到另一台，全程加密。月韵没有服务器，也没有账号：只有你的设备能读到你的记录。
 • 中文、英文、法文界面。
 
 隐私：你的记录只保存在你自己的设备上。没有账号，没有广告，没有统计追踪，我们收不到你的任何记录。
 
-请注意：月韵只是记录工具，不是医疗器械，不做诊断，不能用来避孕。月经周期和经期天数都可能受各种因素影响而变化，预测仅供参考。应用仅依据你记录的信息进行就医提醒，无法发现所有需要就医的情况；如对健康有任何疑问，请咨询医疗专业人员。
+请注意：月韵只是记录工具，不是医疗器械，不做诊断，不能用来避孕。月经周期和经期天数都可能受各种因素影响而变化，预测仅供参考。应用仅根据你记录的月经日期进行就医提醒，无法发现所有需要就医的情况（例如出血量的变化）；如对健康有任何疑问，请咨询医疗专业人员。
 ```
 
 ### Full description (English)
@@ -51,14 +51,14 @@ Yueyun is a simple, private period tracker. Open it and record: no account neede
 • Records: pick the start and end dates of each period on the calendar; the forecast updates by itself.
 • Yearly forecast: your periods over the next twelve months, with a possible range, estimated from your records.
 • Stage: changes in the pattern of your periods, read from your records (based on the international STRAW+10 staging criteria).
-• Doctor reminders: when your records show certain bleeding patterns, a reminder to see a doctor.
+• Doctor reminders: based on the period dates you record, a reminder to see a doctor when a cycle is shorter than 21 days, a period lasts more than 7 days, or a period comes after a year without one (thresholds from the American College of Obstetricians and Gynecologists, ACOG).
 • Cycle knowledge: the hormone changes, how you may feel, and everyday tips for each phase; show or hide it in Settings.
 • Sync between devices: once paired, your records sync by themselves whenever Yueyun is open on both devices, straight from one device to the other and encrypted end to end. Yueyun has no server and no account: only your devices can read your records.
 • Chinese, English and French interface.
 
 Privacy: your records stay on your own devices. No account, no ads, no analytics; no one but you ever receives them.
 
-Please note: Yueyun is only a tracking tool. It is not a medical device, does not make a diagnosis, and must not be used for contraception. Cycle length and period length can change for many reasons: the forecast is for information only. The doctor reminders are based only on the information you record and cannot detect every situation that needs medical care. For any question about your health, see a health professional.
+Please note: Yueyun is only a tracking tool. It is not a medical device, does not make a diagnosis, and must not be used for contraception. Cycle length and period length can change for many reasons: the forecast is for information only. The doctor reminders are based only on the period dates you record and cannot detect every situation that needs medical care (for example, changes in how heavy the bleeding is). For any question about your health, see a health professional.
 ```
 
 ### Description complète (français)
@@ -70,14 +70,14 @@ Yueyun est un calendrier menstruel simple et personnel. Ouvrez l’application e
 • Relevés : choisissez sur le calendrier la date de début et de fin de vos règles ; les prévisions se mettent à jour toutes seules.
 • Prévisions de l’année : vos règles des douze prochains mois, avec une fourchette possible, estimées à partir de vos relevés.
 • Stade : l’évolution de la régularité de vos règles, d’après vos relevés (selon la classification internationale STRAW+10).
-• Rappels de consultation : quand vos relevés montrent certains saignements, un rappel de consulter un médecin.
+• Rappels de consultation : d’après les dates de règles que vous notez, un rappel de consulter un médecin quand un cycle dure moins de 21 jours, que des règles durent plus de 7 jours, ou que des règles reviennent après un an sans règles (seuils du Collège américain des obstétriciens et gynécologues, ACOG).
 • Connaissances du cycle : l’évolution des hormones, les ressentis fréquents et des astuces pour chaque phase ; à afficher ou masquer dans les Réglages.
 • Synchronisation entre appareils : une fois vos appareils associés, il suffit que Yueyun soit ouverte sur les deux pour que vos relevés se synchronisent tout seuls, directement d’un appareil à l’autre et chiffrés de bout en bout. Yueyun n’a ni serveur ni compte : seuls vos appareils peuvent lire vos relevés.
 • Interface en chinois, en anglais et en français.
 
 Confidentialité : vos relevés restent sur vos propres appareils. Pas de compte, pas de publicité, pas de mesure d’audience ; personne d’autre que vous ne les reçoit.
 
-À noter : Yueyun n’est qu’une application de suivi. Ce n’est pas un dispositif médical : elle ne pose aucun diagnostic et ne doit pas être utilisée comme moyen de contraception. La durée du cycle et la durée des règles peuvent varier pour de nombreuses raisons : la prévision est donnée à titre indicatif. Les rappels de consultation reposent uniquement sur les informations que vous enregistrez et ne peuvent pas détecter toutes les situations qui nécessitent des soins. Pour toute question sur votre santé, consultez un professionnel de santé.
+À noter : Yueyun n’est qu’une application de suivi. Ce n’est pas un dispositif médical : elle ne pose aucun diagnostic et ne doit pas être utilisée comme moyen de contraception. La durée du cycle et la durée des règles peuvent varier pour de nombreuses raisons : la prévision est donnée à titre indicatif. Les rappels de consultation reposent uniquement sur les dates de règles que vous notez et ne peuvent pas détecter toutes les situations qui nécessitent des soins (par exemple un changement d’abondance des saignements). Pour toute question sur votre santé, consultez un professionnel de santé.
 ```
 
 ## 图片（`doc/play/`）
