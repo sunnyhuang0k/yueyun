@@ -675,11 +675,35 @@ export function initialLang(saved: string | null, preferred: readonly string[]):
 
 export const lang = ref<Lang>(initialLang(localStorage.getItem(STORAGE_KEY), navigator.languages ?? []));
 
+/**
+ * Whether the phone's Chinese is the traditional script (Taiwan, Hong Kong,
+ * Macau, or an explicit Hant tag), judged from its first Chinese language.
+ */
+export function traditionalScript(preferred: readonly string[]): boolean {
+  const zh = preferred.map((tag) => tag.toLowerCase()).find((tag) => tag.split('-')[0] === 'zh');
+  if (!zh) return false;
+  const parts = zh.split('-');
+  if (parts.includes('hant')) return true;
+  if (parts.includes('hans')) return false;
+  return parts.some((part) => part === 'tw' || part === 'hk' || part === 'mo');
+}
+
+/** The app's name in the traditional script; the interface itself is in
+ *  simplified Chinese only, but the name matches the phone's launcher. */
+const NAME_SIMPLIFIED = '月韵';
+const NAME_TRADITIONAL = '月韻';
+const traditional = traditionalScript(navigator.languages ?? []);
+
+/** A Chinese text with the app's name as this phone writes it. */
+function localName(text: string, value: Lang): string {
+  return value === 'zh' && traditional ? text.replaceAll(NAME_SIMPLIFIED, NAME_TRADITIONAL) : text;
+}
+
 const HTML_LANGS: Record<Lang, string> = { zh: 'zh-CN', en: 'en', fr: 'fr' };
 
 function applyLang(value: Lang): void {
   document.documentElement.lang = HTML_LANGS[value];
-  document.title = MESSAGES[value].appName;
+  document.title = localName(MESSAGES[value].appName, value);
 }
 
 applyLang(lang.value);
@@ -692,7 +716,7 @@ export function setLang(value: Lang): void {
 
 /** Interface text; `{name}` placeholders are filled from `params`. */
 export function t(key: MessageKey, params: Record<string, string | number> = {}): string {
-  return fill(MESSAGES[lang.value][key], params);
+  return fill(localName(MESSAGES[lang.value][key], lang.value), params);
 }
 
 function fill(text: string, params: Record<string, string | number>): string {

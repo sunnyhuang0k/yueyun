@@ -1,10 +1,10 @@
 // The process time zone is the user's: DST changes happen in it.
 process.env.TZ = 'Europe/Paris';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addDays, daysBetween, formatDay, formatDayNear, isValidDay, localDate, todayLocal } from '../dates';
 import { dispositionFilename } from '../download';
-import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, t, textAround, textBetween } from '../i18n';
+import { ALL_MESSAGES, LANGS, daysAround, daysText, initialLang, setLang, traditionalScript, t, textAround, textBetween } from '../i18n';
 
 describe('i18n', () => {
   const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -148,6 +148,34 @@ describe('dates', () => {
     expect(formatDay('2026-11-05', 'fr', 'full')).toBe('5 nov. 2026');
     expect(formatDay('2026-01-01', 'fr', 'weekday')).toBe('jeudi 1 janvier 2026');
     expect(formatDay('not a day', 'en')).toBe('not a day');
+  });
+});
+
+describe('traditionalScript', () => {
+  it('is the traditional script for Taiwan, Hong Kong, Macau and Hant only', () => {
+    for (const tags of [['zh-TW'], ['zh-HK'], ['zh-MO'], ['zh-Hant'], ['zh-Hant-TW'], ['en-US', 'zh-TW']]) {
+      expect(traditionalScript(tags)).toBe(true);
+    }
+    for (const tags of [['zh-CN'], ['zh'], ['zh-Hans-HK'], ['zh-SG'], ['en-US'], [], ['zh-CN', 'zh-TW']]) {
+      expect(traditionalScript(tags)).toBe(false);
+    }
+  });
+
+  it('writes the app name 月韻 on a traditional-script phone, the rest unchanged', async () => {
+    vi.resetModules();
+    vi.stubGlobal('navigator', { ...navigator, languages: ['zh-TW', 'en'] });
+    try {
+      const fresh = await import('../i18n');
+      fresh.setLang('zh');
+      expect(document.title).toBe('月韻');
+      expect(fresh.t('aboutTitle')).toBe('关于月韻');
+      expect(fresh.t('importOk', { n: 3 })).toBe('已导入 3 条记录');
+      fresh.setLang('en');
+      expect(document.title).toBe('Yueyun');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });
 

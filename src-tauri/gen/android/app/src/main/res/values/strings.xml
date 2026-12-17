@@ -1,4 +1,7 @@
 <resources>
-    <string name="app_name">"月韵"</string>
-    <string name="main_activity_title">"月韵"</string>
+    <!-- The name under the launcher icon follows the phone's language:
+         Yueyun by default (English, French, all others), 月韵 in
+         simplified Chinese, 月韻 in traditional Chinese (values-zh-r*). -->
+    <string name="app_name">Yueyun</string>
+    <string name="main_activity_title">Yueyun</string>
 </resources>

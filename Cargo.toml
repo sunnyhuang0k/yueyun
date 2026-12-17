@@ -1,6 +1,6 @@
 [package]
 name = "yueyun-ng"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 description = "Private perimenopause cycle tracker: today, records, yearly forecast"
 license = "GPL-3.0-only"
