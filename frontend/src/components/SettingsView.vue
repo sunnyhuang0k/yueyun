@@ -83,24 +83,8 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       <p class="screen-sub">{{ t('settingsSubtitle') }}</p>
     </header>
 
-    <LoadState
-      :loading="settings.loading || devices.loading"
-      :error="settings.error ?? devices.error"
-      :ready="settings.value !== null && devices.value !== null"
-      @retry="loadAll"
-    >
-      <div v-if="settings.value && devices.value" class="stack">
-        <SettingsProfile />
-        <SettingsThisDevice :settings="settings.value" @saved="saved" />
-        <SettingsDevices :devices="devices.value" @update="devicesLeft" @synced="synced" />
-        <SettingsPairing @paired="paired" />
-      </div>
-    </LoadState>
-
-    <!-- The records file needs no settings: shown even when they fail to load. -->
-    <SettingsData class="after-stack" />
-
-    <section class="card lang-card after-stack rise" style="--i: 5" data-test="language">
+    <!-- What is looked for first at the top; what is set once below. -->
+    <section class="card lang-card rise" style="--i: 0" data-test="language">
       <div class="card-head">
         <span class="chip-icon tint-emerald"><AppIcon name="language" /></span>
         <h3>{{ t('language') }}</h3>
@@ -119,7 +103,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
       </div>
     </section>
 
-    <section class="card switch-card after-stack rise" style="--i: 6" data-test="knowledge-setting">
+    <section class="card switch-card after-stack rise" style="--i: 1" data-test="knowledge-setting">
       <label class="card-head switch-row">
         <span class="chip-icon tint-purple"><AppIcon name="activity" /></span>
         <span class="switch-text">
@@ -129,6 +113,28 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
         <input v-model="showKnowledge" class="switch" type="checkbox" role="switch" data-test="knowledge-switch" />
       </label>
     </section>
+
+    <SettingsProfile class="after-stack" />
+
+    <SettingsData
+      class="after-stack"
+      :last-backup="settings.value?.['last-backup']"
+      @settings="saved"
+    />
+
+    <LoadState
+      class="after-stack"
+      :loading="settings.loading || devices.loading"
+      :error="settings.error ?? devices.error"
+      :ready="settings.value !== null && devices.value !== null"
+      @retry="loadAll"
+    >
+      <div v-if="settings.value && devices.value" class="stack">
+        <SettingsDevices :devices="devices.value" @update="devicesLeft" @synced="synced" />
+        <SettingsPairing @paired="paired" />
+        <SettingsThisDevice :settings="settings.value" @saved="saved" />
+      </div>
+    </LoadState>
 
     <!-- Folded, near the end: hardly anyone needs other relay servers. -->
     <SettingsRelays v-if="settings.value" class="after-stack" style="--i: 7" :settings="settings.value" @saved="saved" />
@@ -142,11 +148,15 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
 
 .lang-card .card-head { margin-bottom: 0; }
 
+.lang-card h3 { margin-right: var(--s-3); }
+
 .switch-card .card-head { margin-bottom: 0; }
 
 .switch-row { cursor: pointer; }
 
-.switch-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.switch-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+
+.switch-text > * + * { margin-top: 0.125rem; }
 
 .switch-title { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-m); font-weight: var(--fw-display); }
 
@@ -156,7 +166,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   position: relative;
   width: 2.75rem;
   height: 1.625rem;
-  margin: 0;
+  margin: 0 0 0 var(--s-3);
   border-radius: var(--r-full);
   background: var(--faint);
   appearance: none;
@@ -200,7 +210,14 @@ onBeforeUnmount(() => clearInterval(refreshTimer));
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-.langs button::after { content: ''; position: absolute; inset: calc((var(--tap-compact) - 0.375rem - var(--tap)) / 2) 0; }
+.langs button::after {
+  content: '';
+  position: absolute;
+  top: calc((var(--tap-compact) - 0.375rem - var(--tap)) / 2);
+  right: 0;
+  bottom: calc((var(--tap-compact) - 0.375rem - var(--tap)) / 2);
+  left: 0;
+}
 
 .langs button[aria-pressed='true'] { background: var(--card-solid); color: var(--ink-strong); box-shadow: var(--shadow-1); }
 </style>

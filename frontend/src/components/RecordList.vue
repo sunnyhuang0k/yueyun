@@ -266,10 +266,11 @@ const retry = () => void store.load();
 .record {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   min-height: calc(var(--tap) + var(--s-5));
   padding: var(--s-3) var(--s-1) var(--s-3) var(--s-4);
 }
+
+.record > * + * { margin-left: var(--s-3); }
 
 .record-dot {
   flex: none;
@@ -326,7 +327,6 @@ const retry = () => void store.load();
 .menu-item {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border: 0;
@@ -337,7 +337,7 @@ const retry = () => void store.load();
   text-align: left;
 }
 
-.menu-item .icon { color: var(--muted); }
+.menu-item .icon { margin-right: var(--s-3); color: var(--muted); }
 
 .menu-item:active, .menu-item:focus-visible { background: var(--accent-wash); }
 

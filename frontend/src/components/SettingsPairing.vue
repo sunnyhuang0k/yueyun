@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="card rise" style="--i: 2" data-test="pairing">
+  <section class="card rise" style="--i: 5" data-test="pairing">
     <div class="card-head">
       <span class="chip-icon tint-purple"><AppIcon name="link" /></span>
       <div>
@@ -372,7 +372,9 @@ onBeforeUnmount(() => {
 
 .grow { flex: 1; }
 
-.pair-actions { display: flex; gap: var(--s-2); width: 100%; }
+.pair-actions { display: flex; width: 100%; }
+
+.pair-actions > * + * { margin-left: var(--s-2); }
 
 .note { margin-top: var(--s-3); }
 
@@ -381,13 +383,14 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-3);
   padding: var(--s-5) var(--s-4) var(--s-4);
   border: 1px solid var(--line-soft);
   border-radius: var(--r-l);
   background: radial-gradient(18rem 12rem at 50% 0%, var(--purple-soft), transparent 70%), var(--accent-wash);
   animation: rise var(--slow) var(--ease) both;
 }
+
+.stage > * + * { margin-top: var(--s-3); }
 
 .qr-frame {
   padding: var(--s-3);
@@ -396,7 +399,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-2), 0 0 0 0.375rem var(--card-edge);
 }
 
-.qr { display: block; width: 14rem; max-width: 64vw; height: auto; aspect-ratio: 1; border-radius: var(--r-s); }
+.qr { display: block; width: 14rem; max-width: 64vw; height: auto; border-radius: var(--r-s); }
 
 .countdown { font-variant-numeric: tabular-nums; }
 
@@ -426,7 +429,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-2);
   padding: var(--s-6) var(--s-4) var(--s-4);
   border: 1px solid var(--accent);
   border-radius: var(--r-l);
@@ -434,6 +436,8 @@ onBeforeUnmount(() => {
   text-align: center;
   animation: rise var(--slow) var(--ease) both;
 }
+
+.request > * + * { margin-top: var(--s-2); }
 
 .request-badge {
   display: grid;
@@ -455,7 +459,7 @@ onBeforeUnmount(() => {
 
 .request-question { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-l); font-weight: var(--fw-display); overflow-wrap: anywhere; }
 
-.request .pair-actions { margin-top: var(--s-3); }
+.request .pair-actions { margin-top: calc(var(--s-3) + var(--s-2)); }
 
 .expired { margin-bottom: var(--s-3); }
 
@@ -463,7 +467,6 @@ onBeforeUnmount(() => {
 .or {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   margin: var(--s-5) 0 var(--s-4);
   color: var(--faint);
   font-size: var(--fs-xs);
@@ -473,9 +476,13 @@ onBeforeUnmount(() => {
 
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
+.or > span { margin: 0 var(--s-3); }
+
 .join { margin-bottom: var(--s-3); }
 
-.waiting { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-3); color: var(--muted); }
+.waiting { display: flex; align-items: center; margin-top: var(--s-3); color: var(--muted); }
+
+.waiting > * + * { margin-left: var(--s-3); }
 
 .small-spinner { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; border-width: 2px; }
 </style>
@@ -494,7 +501,10 @@ html.scanning #app {
 
 .scan-overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -505,7 +515,10 @@ html.scanning #app {
 
 .scan-video {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
@@ -523,8 +536,10 @@ html.scanning #app {
 }
 
 .scan-frame {
-  width: min(70vw, 18rem);
-  aspect-ratio: 1;
+  width: 70vw;
+  max-width: 18rem;
+  height: 70vw;
+  max-height: 18rem;
   border: 3px solid rgb(255 255 255 / 0.9);
   border-radius: var(--r-l);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);

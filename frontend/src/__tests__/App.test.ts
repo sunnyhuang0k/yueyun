@@ -156,7 +156,7 @@ interface Backend {
 const THIS_DEVICE: DeviceInfo = { id: 'a'.repeat(64), name: 'Test phone' };
 const LAPTOP: DeviceInfo = { id: 'b'.repeat(64), name: 'Laptop' };
 const TABLET: DeviceInfo = { id: 'c'.repeat(64), name: 'Tablet' };
-const SETTINGS: Settings = { device: THIS_DEVICE, relays: [], sync: true, 'relay-connected': true, version: '0.1.0' };
+const SETTINGS: Settings = { device: THIS_DEVICE, relays: [], sync: true, 'relay-connected': true, version: '0.1.0', 'last-backup': null };
 const CODE = 'YUEYUN1TESTCODE0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** A fake backend: answers by method + URL, records every request. */
@@ -197,6 +197,10 @@ function fakeServer(initial: Backend, overrides: Record<string, () => Response |
       case 'PUT api/settings': {
         const b = body as SettingsUpdate;
         state.settings = { ...state.settings, device: { ...state.settings.device, name: b.name }, relays: b.relays };
+        return json(state.settings);
+      }
+      case 'PUT api/settings/last-backup': {
+        state.settings = { ...state.settings, 'last-backup': (body as { date: string }).date };
         return json(state.settings);
       }
       case 'GET api/devices':
@@ -1394,41 +1398,60 @@ describe('Calendar', () => {
     expect(has(w, 'day-error')).toBe(false);
   });
 
-  it('back-fills an old period: its first day, 经期开始, then its last day, 经期结束', async () => {
+  it('adds an older period whole, both dates at once', async () => {
     const { w, calls } = await openCalendar();
-    expect(has(w, 'calendar-add')).toBe(false); // the two actions only
     await click(w, 'prev-month');
     await pickDay(w, '2026-10-12'); // between two recorded periods
-    await click(w, 'start-here');
-    expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-10-12', end: null } }]);
-    // Its first day only, its end asked for next; the chosen day stays on it.
-    expect(['2026-10-11', '2026-10-12', '2026-10-13'].map((d) => stateOf(w, d))).toEqual(['none', 'period', 'none']);
-    expect(cell(w, '2026-10-12').attributes('aria-pressed')).toBe('true');
-    expect(panel(w, 'day-status')).toBe('经期第 1 天');
-    expect(['day-range', 'day-length', 'end-here'].map((k) => has(w, k))).toEqual([false, false, false]);
-    expect(has(w, 'day-edit') && !has(w, 'day-delete')).toBe(true);
-    // Its end: up to the day before the next record; nothing else meanwhile.
-    await pickDay(w, '2026-10-28');
-    expect(has(w, 'end-here')).toBe(false);
-    await pickDay(w, '2026-10-27');
-    expect(has(w, 'end-here')).toBe(true);
-    await pickDay(w, '2026-10-11');
     expect(has(w, 'start-here')).toBe(false);
-    await click(w, 'next-month');
-    await pickDay(w, '2026-11-20');
-    expect(has(w, 'start-here')).toBe(false);
-    expect(has(w, 'end-here')).toBe(false);
-    await click(w, 'prev-month');
-    await pickDay(w, '2026-10-16');
-    await click(w, 'end-here');
-    expect(writes(calls)[1]).toEqual({ method: 'PUT', url: 'api/cycles/9', body: { start: '2026-10-12', end: '2026-10-16' } });
+    await click(w, 'backfill-here');
+    const field = (name: string) => document.querySelector<HTMLInputElement>(`[data-test="${name}"]`)!;
+    const set = async (name: string, value: string) => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      await flushPromises();
+    };
+    const submit = async () => {
+      document.querySelector('[data-test="cycle-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flushPromises();
+    };
+    const error = () => document.querySelector('[data-test="form-error"]')?.textContent?.trim();
+    expect(field('start').value).toBe('2026-10-12');
+    expect(document.querySelector('[data-test="gap-hint"]')?.textContent).toContain('很长的周期');
+    await submit();
+    expect(error()).toBe('请填写结束日期');
+    await set('end', '2026-11-20'); // over a recorded period
+    await submit();
+    expect(error()).toBe('这些日子和已经记录的经期重叠');
+    expect(writes(calls)).toEqual([]);
+    await set('end', '2026-10-16');
+    await submit();
+    expect(writes(calls)).toEqual([{ method: 'POST', url: 'api/cycles', body: { start: '2026-10-12', end: '2026-10-16' } }]);
     expect(['2026-10-12', '2026-10-16', '2026-10-17'].map((d) => stateOf(w, d))).toEqual(['period', 'period', 'none']);
-    expect(panel(w, 'day-length').startsWith('5 天')).toBe(true);
-    expect(has(w, 'day-range')).toBe(false);
-    // Closed: periods can be started again.
-    await click(w, 'next-month');
-    await pickDay(w, '2026-11-20');
-    expect(has(w, 'start-here')).toBe(true);
+  });
+
+  it('says a start or an end is done, and takes back the latest at any time', async () => {
+    const { w, calls } = await openCalendar();
+    const latest = CAL_CYCLES[0]!;
+    if (latest.end!.slice(0, 7) !== '2026-11') await click(w, 'prev-month');
+    // The end of the latest period: said, and taken back: going on again.
+    await pickDay(w, latest.end!);
+    expect(panel(w, 'day-done')).toContain('经期已在这一天结束');
+    await click(w, 'day-undo');
+    expect(writes(calls).at(-1)).toMatchObject({ method: 'PUT', body: { start: latest.start, end: null } });
+    expect(has(w, 'end-here')).toBe(true);
+    // Ended again, another day, back: still there.
+    await click(w, 'end-here');
+    await pickDay(w, latest.start);
+    expect(panel(w, 'day-done')).toContain('经期从这一天开始');
+    expect(has(w, 'day-undo')).toBe(false); // the record holds an end too
+    await pickDay(w, latest.end!);
+    expect(has(w, 'day-undo')).toBe(true);
+    // Open again, its start can be taken back: the record goes.
+    await click(w, 'day-undo');
+    await pickDay(w, latest.start);
+    await click(w, 'day-undo');
+    expect(writes(calls).at(-1)).toMatchObject({ method: 'DELETE' });
+    expect(stateOf(w, latest.start)).toBe('none');
   });
 
   it('paints no expected day before today when late', async () => {
@@ -1484,7 +1507,7 @@ describe('Calendar', () => {
   });
 });
 
-describe('Import and export in Settings', () => {
+describe('Backup and restore in Settings', () => {
   const DESKTOP_NAME = 'data.json';
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 
@@ -1498,32 +1521,38 @@ describe('Import and export in Settings', () => {
     return { w, ...server };
   }
 
-  /** Choose `text` as the file of the hidden input, as the picker would (jsdom's File has no text()). */
+  /** Choose `text` as the file of the hidden input, as the picker would. */
   async function chooseFile(w: VueWrapper, text: string): Promise<void> {
-    const input = w.get('[data-test="import-file"]');
-    const file = { name: DESKTOP_NAME, text: () => Promise.resolve(text) };
+    const input = w.get('[data-test="restore-file"]');
+    const file = new File([text], DESKTOP_NAME, { type: 'application/json' });
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
     await input.trigger('change');
-    await flushPromises();
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
   }
 
   it('is in Settings, not on Records', async () => {
     const { w } = await openData();
     expect(w.findAll('[data-test="record"]')).toHaveLength(3);
     expect(w.find('[data-test="data"]').exists()).toBe(false);
-    expect(w.find('[data-test="import-file"]').exists()).toBe(false);
+    expect(w.find('[data-test="restore-file"]').exists()).toBe(false);
     await toggleSettings(w);
     const card = w.get('[data-test="data"]');
-    expect(card.text()).toContain('导入与导出');
-    expect(card.text()).toContain('可导入、导出 data.json 文件');
-    // After pairing, before the language; the relay servers come near the end.
+    expect(card.text()).toContain('备份与恢复');
+    expect(card.text()).toContain('备份数据');
+    expect(card.text()).toContain('恢复数据');
+    expect(card.text()).toContain('还没有备份过');
+    // Sought first at the top, the devices together, the relay servers near the end.
     const order = w
-      .findAll('[data-test="pairing"], [data-test="relays"], [data-test="data"], [data-test="language"], [data-test="about"]')
+      .findAll(
+        ['language', 'knowledge-setting', 'profile', 'data', 'devices', 'pairing', 'this-device', 'relays', 'about']
+          .map((name) => `[data-test="${name}"]`)
+          .join(', '),
+      )
       .map((e) => e.attributes('data-test'));
-    expect(order).toEqual(['pairing', 'data', 'language', 'relays', 'about']);
+    expect(order).toEqual(['language', 'knowledge-setting', 'profile', 'data', 'devices', 'pairing', 'this-device', 'relays', 'about']);
   });
 
-  it('exports the records as the file the server names', async () => {
+  it('backs up with the server name and remembers only a successful save', async () => {
     fakeTimers(); // the object URL is revoked by a timer, after the test
     // jsdom has no object URLs and does not download: record the link clicked.
     const original = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
@@ -1539,11 +1568,13 @@ describe('Import and export in Settings', () => {
           new Response('{"cycles":[]}', { headers: { 'Content-Disposition': `attachment; filename="yueyun-${today}.json"` } }),
       });
       await toggleSettings(w);
-      await w.get('[data-test="export"]').trigger('click');
+      await w.get('[data-test="backup"]').trigger('click');
       await flushPromises();
       expect(calls.some((c) => c.url === `api/export?today=${today}`)).toBe(true);
       expect(clicked).toEqual([`yueyun-${today}.json`]);
-      expect(w.get('[data-test="data-note"]').text()).toBe(`已导出 yueyun-${today}.json`);
+      expect(w.get('[data-test="data-note"]').text()).toBe(`备份已保存：yueyun-${today}.json`);
+      expect(w.get('[data-test="last-backup"]').text()).toContain(`上次备份：`);
+      expect(calls.some((c) => c.url === 'api/settings/last-backup')).toBe(true);
       expect(w.find('[data-test="data-error"]').exists()).toBe(false);
     } finally {
       anchorClick.mockRestore();
@@ -1552,35 +1583,42 @@ describe('Import and export in Settings', () => {
     }
   });
 
-  it('shows why an export failed', async () => {
+  it('shows why a backup failed', async () => {
     const { w } = await openData({ [`GET api/export?today=${todayLocal()}`]: () => new Response('disk full', { status: 500 }) });
     await toggleSettings(w);
-    await w.get('[data-test="export"]').trigger('click');
+    await w.get('[data-test="backup"]').trigger('click');
     await flushPromises();
-    expect(w.get('[data-test="data-error"]').text()).toBe('disk full');
+    expect(w.get('[data-test="data-error"]').text()).toBe('备份没有保存成功：disk full');
+    expect(w.get('[data-test="last-backup"]').text()).toBe('还没有备份过');
     expect(w.find('[data-test="data-note"]').exists()).toBe(false);
   });
 
-  it('imports a desktop file after confirming the replacement of the current records', async () => {
+  it('restores only after a short preview, warning about newer phone records', async () => {
     const imported = recordsOf(CYCLES.slice(0, 2));
     let refuse = true;
     const { w, calls } = await openData({
+      'POST api/import/preview': () =>
+        new Response(JSON.stringify({ 'last-saved': new Date(2026, 9, 1, 12).getTime(), imported: 2, current: 3, newer: true })),
       'POST api/import': () =>
         refuse
           ? new Response('unknown field `secret`', { status: 400 })
           : new Response(JSON.stringify({ imported: 2, records: imported })),
     });
     await toggleSettings(w);
-    await chooseFile(w, '{"cycles":[],"secret":true}');
-    expect(dialog()?.querySelector('.confirm-message')?.textContent).toBe(
-      '导入「data.json」会用文件中的记录替换当前全部 3 条记录，此操作无法撤销。',
-    );
-    expect(dialog()?.querySelector('.confirm-ok')?.textContent?.trim()).toBe('替换并导入');
+    await chooseFile(w, '{"cycles":[]}');
+    const lines = Array.from(dialog()?.querySelectorAll('.confirm-message p') ?? []).map((p) => p.textContent);
+    expect(lines).toEqual([
+      '备份日期：2026年10月1日',
+      '备份里有 2 条记录，手机里现在有 3 条。',
+      '注意：备份之后，手机里的记录有新增或改动，恢复后会丢失。',
+      '恢复会替换手机里的周期记录，之后也会同步到配对设备。',
+    ]);
+    expect(dialog()?.querySelector('.confirm-ok')?.textContent?.trim()).toBe('确认恢复');
 
     // Refused: the dialog stays, with the server's reason.
     dialog()?.querySelector<HTMLButtonElement>('.confirm-ok')?.click();
     await flushPromises();
-    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('导入失败：unknown field `secret`');
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe('恢复失败：unknown field `secret`');
     expect(calls.filter((c) => c.method === 'POST' && c.url === 'api/import')).toHaveLength(1);
 
     // Cancelled: nothing more is sent.
@@ -1593,7 +1631,7 @@ describe('Import and export in Settings', () => {
     dialog()?.querySelector<HTMLButtonElement>('.confirm-ok')?.click();
     await flushPromises();
     expect(dialog()).toBeNull();
-    expect(w.get('[data-test="data-note"]').text()).toBe('已导入 2 条记录');
+    expect(w.get('[data-test="data-note"]').text()).toBe('已恢复 2 条记录');
     const posted = calls.filter((c) => c.method === 'POST' && c.url === 'api/import');
     expect(posted).toHaveLength(2);
     expect(posted[1].body).toEqual({ cycles: [] });
@@ -2026,33 +2064,83 @@ describe('Settings', () => {
     expect(w.get('[data-test="birth-shown"]').text()).toBe('还没有填写出生日期');
   });
 
-  it('exports through the save picker in the phone app', async () => {
+  it('backs up through the verified native writer in the phone app', async () => {
     const exported = () =>
       new Response('{"cycles":[]}', { headers: { 'Content-Disposition': 'attachment; filename="yueyun-x.json"' } });
     fakeServer(base(), { [`GET api/export?today=${todayLocal()}`]: exported });
-    const calls: { command: string; args: unknown; headers?: Record<string, string> }[] = [];
-    let target: string | null = 'content://downloads/1';
+    const calls: { command: string; args: unknown }[] = [];
+    let done = true;
     vi.stubGlobal('__TAURI_INTERNALS__', {
-      invoke: (command: string, args: unknown, options?: { headers: Record<string, string> }) => {
-        calls.push({ command, args, headers: options?.headers });
-        return Promise.resolve(command === 'plugin:dialog|save' ? target : null);
+      invoke: (command: string, args: unknown) => {
+        calls.push({ command, args });
+        return Promise.resolve(command === 'save_file' ? { done } : null);
       },
     });
     const w = await mountApp();
     await toggleSettings(w);
-    await click(w, 'export');
+    await click(w, 'backup');
     await flushPromises();
-    expect(calls.map((c) => c.command)).toEqual(['plugin:dialog|save', 'plugin:fs|write_file']);
-    expect(calls[1].headers?.path).toBe(encodeURIComponent('content://downloads/1'));
-    expect(new TextDecoder().decode(calls[1].args as Uint8Array)).toBe('{"cycles":[]}');
+    expect(calls.map((c) => c.command)).toEqual(['save_file']);
+    expect(calls[0].args).toEqual({ name: 'yueyun-x.json', text: '{"cycles":[]}' });
     expect(w.get('[data-test="data-note"]').text()).toContain('yueyun-x.json');
     // Cancelled picker: nothing written, nothing said.
-    target = null;
+    done = false;
     calls.length = 0;
-    await click(w, 'export');
+    await click(w, 'backup');
     await flushPromises();
-    expect(calls.map((c) => c.command)).toEqual(['plugin:dialog|save']);
+    expect(calls.map((c) => c.command)).toEqual(['save_file']);
     expect(w.find('[data-test="data-note"]').exists()).toBe(false);
+  });
+
+  it('restores a file picked in the phone app; a cancelled, wrong or failed one changes nothing', async () => {
+    let refuse = false;
+    const { calls } = fakeServer(base(), {
+      'POST api/import/preview': () =>
+        refuse ? new Response('expected value at line 1', { status: 400 }) : new Response(JSON.stringify({ 'last-saved': null, imported: 1, current: 3, newer: false })),
+    });
+    let answer: () => Promise<unknown> = () => Promise.resolve({ done: false });
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke: (command: string) => (command === 'open_file' ? answer() : Promise.resolve(null)) });
+    const dialog = () => document.querySelector('[role="alertdialog"]');
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'restore');
+    await flushPromises();
+    expect([dialog(), w.find('[data-test="data-error"]').exists()]).toEqual([null, false]);
+
+    refuse = true;
+    answer = () => Promise.resolve({ done: true, text: '[]' });
+    await click(w, 'restore');
+    await flushPromises();
+    expect(w.get('[data-test="data-error"]').text()).toBe('这个文件不是月韵的备份，或者已经损坏。手机里的记录没有变。');
+
+    answer = () => Promise.reject('cannot read the file');
+    await click(w, 'restore');
+    await flushPromises();
+    expect(w.get('[data-test="data-error"]').text()).toBe('恢复失败：cannot read the file');
+
+    refuse = false;
+    answer = () => Promise.resolve({ done: true, text: '{"cycles":[]}' });
+    await click(w, 'restore');
+    await flushPromises();
+    expect(w.find('[data-test="data-error"]').exists()).toBe(false);
+    expect(Array.from(dialog()?.querySelectorAll('.confirm-message p') ?? []).map((p) => p.textContent)).toEqual([
+      '备份日期：未知',
+      '备份里有 1 条记录，手机里现在有 3 条。',
+      '恢复会替换手机里的周期记录，之后也会同步到配对设备。',
+    ]);
+    expect(calls.some((c) => c.url === 'api/import')).toBe(false);
+  });
+
+  it('does not count a backup the phone could not write whole', async () => {
+    const { calls } = fakeServer(base(), { [`GET api/export?today=${todayLocal()}`]: () => new Response('{"cycles":[]}') });
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke: () => Promise.reject('the file was not written completely (0 of 13 bytes)') });
+    const w = await mountApp();
+    await toggleSettings(w);
+    await click(w, 'backup');
+    await flushPromises();
+    expect(w.get('[data-test="data-error"]').text()).toBe('备份没有保存成功：the file was not written completely (0 of 13 bytes)');
+    expect(w.get('[data-test="last-backup"]').text()).toBe('还没有备份过');
+    expect(calls.some((c) => c.url === 'api/settings/last-backup')).toBe(false);
   });
 
   it('tells what the app is not for, its version, and links the website in the language', async () => {

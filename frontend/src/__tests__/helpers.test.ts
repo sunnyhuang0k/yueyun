@@ -29,17 +29,17 @@ describe('i18n', () => {
 
   it('fills parameters and switches language persistently', () => {
     setLang('en');
-    expect(t('importOk', { n: 3 })).toBe('3 records imported');
+    expect(t('restoreOk', { n: 3 })).toBe('3 records restored');
     expect(daysText(1)).toBe('1 day');
     expect(daysText(5)).toBe('5 days');
     expect(localStorage.getItem('yueyun.lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     setLang('zh');
-    expect(t('importOk', { n: 3 })).toBe('已导入 3 条记录');
+    expect(t('restoreOk', { n: 3 })).toBe('已恢复 3 条记录');
     expect(daysText(5)).toBe('5 天');
     expect(document.title).toBe('月韵');
     setLang('fr');
-    expect(t('importOk', { n: 3 })).toBe('3 relevés importés');
+    expect(t('restoreOk', { n: 3 })).toBe('3 relevés restaurés');
     expect(daysText(1)).toBe('1 jour');
     expect(document.documentElement.lang).toBe('fr');
     setLang('zh');
@@ -169,7 +169,7 @@ describe('traditionalScript', () => {
       fresh.setLang('zh');
       expect(document.title).toBe('月韻');
       expect(fresh.t('aboutTitle')).toBe('关于月韻');
-      expect(fresh.t('importOk', { n: 3 })).toBe('已导入 3 条记录');
+      expect(fresh.t('restoreOk', { n: 3 })).toBe('已恢复 3 条记录');
       fresh.setLang('en');
       expect(document.title).toBe('Yueyun');
     } finally {

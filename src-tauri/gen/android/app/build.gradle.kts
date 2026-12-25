@@ -36,10 +36,15 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "fr.kal.yueyun"
-        minSdk = 24
+        minSdk = 28 // Android 9, the oldest supported phone; same in tauri.conf.json
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    packaging {
+        // From minSdk 28 Android otherwise stores DEX uncompressed, making
+        // the universal website APK needlessly larger.
+        dex { useLegacyPackaging = true }
     }
     signingConfigs {
         if (keystoreProperties.containsKey("storeFile")) {

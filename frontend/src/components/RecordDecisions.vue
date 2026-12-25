@@ -6,7 +6,7 @@
 // card goes once nothing is left.
 import { computed, reactive } from 'vue';
 import { formatDay, todayLocal } from '../dates';
-import { lang, rangeText, t, timeAgo, type MessageKey } from '../i18n';
+import { lang, RANGE_DASH, rangeEnds, t, timeAgo, type MessageKey } from '../i18n';
 import { useStore } from '../state';
 import type { RecordVersion } from '../types';
 import AppIcon from './AppIcon.vue';
@@ -127,7 +127,7 @@ async function settle(decision: Decision, action: Action): Promise<void> {
             <span class="pill" :class="v.tone">{{ t(v.label) }}</span>
             <div class="version-text">
               <p class="version-range">
-                <span class="range" data-test="version-range">{{ rangeText(v.version.start, v.version.end) }}</span>
+                <span class="range" data-test="version-range"><template v-for="(end, index) in rangeEnds(v.version.start, v.version.end)" :key="index">{{ index > 0 ? RANGE_DASH : '' }}<span class="range-end">{{ end }}</span></template></span>
                 <span v-if="v.version.deleted" class="version-deleted" data-test="version-deleted">{{ t('versionDeleted') }}</span>
               </p>
               <p class="muted tiny" data-test="version-by">{{ madeBy(v.version) }}</p>
@@ -169,31 +169,40 @@ async function settle(decision: Decision, action: Action): Promise<void> {
 
 .decision-title { margin-bottom: var(--s-3); color: var(--ink-strong); font-weight: 600; }
 
-.versions { display: flex; flex-direction: column; gap: var(--s-2); }
+.versions { display: flex; flex-direction: column; }
+
+.versions > * + * { margin-top: var(--s-2); }
 
 .version {
   display: flex;
   align-items: flex-start;
-  gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
   border: 1px solid var(--line-soft);
   border-radius: var(--r-m);
   background: var(--card-solid);
 }
 
+.version > * + * { margin-left: var(--s-3); }
+
 .version .pill { flex: none; }
 
 .version-text { flex: 1; min-width: 0; }
 
-.version-range { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); color: var(--ink-strong); font-weight: 600; }
+.version-range { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--ink-strong); font-weight: 600; }
+
+.version-range > :not(:last-child) { margin-right: var(--s-2); }
+
+/* A narrow line breaks between the two days, never inside one ("2026" / "年12月14日"). */
+.range-end { white-space: nowrap; }
 
 .version.deleted .range { color: var(--faint); font-weight: 400; text-decoration: line-through; }
 
 .version-deleted { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
 
-.decision-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+/* Space right and below each button, taken back at the edges. */
+.decision-actions { display: flex; flex-wrap: wrap; margin: var(--s-3) calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0; }
 
-.decision-actions .btn { flex: 1 1 auto; }
+.decision-actions .btn { flex: 1 1 auto; margin: 0 var(--s-2) var(--s-2) 0; }
 
 .decision-note { margin-top: var(--s-3); }
 </style>

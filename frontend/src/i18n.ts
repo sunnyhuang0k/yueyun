@@ -93,16 +93,24 @@ const MESSAGES = {
     endBeforeStart: '结束日期不能早于开始日期',
     duplicateStart: '已有一条开始日期为 {date} 的记录',
     saveFailed: '保存失败：{message}',
-    dataTitle: '导入与导出',
-    dataText: '可导入、导出 data.json 文件',
-    export: '导出',
-    import: '导入',
+    dataTitle: '备份与恢复',
+    dataText: '把周期记录保存为备份文件，需要时再恢复',
+    backupData: '备份数据',
+    restoreData: '恢复数据',
     working: '处理中…',
-    importConfirm: '导入「{name}」会用文件中的记录替换当前全部 {n} 条记录，此操作无法撤销。',
-    importReplace: '替换并导入',
-    importOk: '已导入 {n} 条记录',
-    importFailed: '导入失败：{message}',
-    exportOk: '已导出 {name}',
+    lastBackup: '上次备份：{date}',
+    neverBackedUp: '还没有备份过',
+    backupOk: '备份已保存：{name}',
+    backupDateUnknown: '未知',
+    restoreDate: '备份日期：{date}',
+    restoreCounts: '备份里有 {backup} 条记录，手机里现在有 {current} 条。',
+    restoreNewer: '注意：备份之后，手机里的记录有新增或改动，恢复后会丢失。',
+    restoreReplaces: '恢复会替换手机里的周期记录，之后也会同步到配对设备。',
+    restoreConfirm: '确认恢复',
+    restoreOk: '已恢复 {n} 条记录',
+    restoreFailed: '恢复失败：{message}',
+    restoreBadFile: '这个文件不是月韵的备份，或者已经损坏。手机里的记录没有变。',
+    backupFailed: '备份没有保存成功：{message}',
     decisionsTitle: '需要你确认',
     decisionsText: '两台设备在同步前改了同一条记录，请选择保留哪个版本',
     conflictTitle: '这条记录在两台设备上不一样',
@@ -144,6 +152,16 @@ const MESSAGES = {
     possibleDays: '可能范围：{range}',
     confidenceLevel: '可信度：{level}',
     startHere: '经期开始',
+    startedThisDay: '经期从这一天开始',
+    endedThisDay: '经期已在这一天结束',
+    backfillHere: '补记经期',
+    formAddTitle: '补记经期',
+    saveAdd: '保存',
+    backfillHint: '预测按你记录的日期计算。中间空着的月份会被当作一个很长的周期；如果只是忘了记，请尽量补齐。',
+    endRequired: '请填写结束日期',
+    endInFuture: '结束日期不能晚于今天',
+    overlaps: '这些日子和已经记录的经期重叠',
+    undo: '撤销',
     endHere: '经期结束',
     endMissing: '未填结束日期',
 
@@ -305,16 +323,24 @@ const MESSAGES = {
     endBeforeStart: 'The end date cannot be before the start date',
     duplicateStart: 'Another record already starts on {date}',
     saveFailed: 'Could not save: {message}',
-    dataTitle: 'Import & export',
-    dataText: 'Import or export a data.json file',
-    export: 'Export',
-    import: 'Import',
+    dataTitle: 'Back up & restore',
+    dataText: 'Save your cycle records to a backup file and restore them when needed',
+    backupData: 'Back up data',
+    restoreData: 'Restore data',
     working: 'Working…',
-    importConfirm: 'Importing “{name}” replaces all {n} current records with the records in the file. This cannot be undone.',
-    importReplace: 'Replace and import',
-    importOk: '{n} records imported',
-    importFailed: 'Import failed: {message}',
-    exportOk: 'Exported {name}',
+    lastBackup: 'Last backup: {date}',
+    neverBackedUp: 'Never backed up',
+    backupOk: 'Backup saved: {name}',
+    backupDateUnknown: 'unknown',
+    restoreDate: 'Backup date: {date}',
+    restoreCounts: '{backup} records in the backup; {current} on this phone.',
+    restoreNewer: 'Warning: records on this phone were added or changed after the backup. Restoring loses these changes.',
+    restoreReplaces: 'Restoring replaces the cycle records on this phone and then syncs the change to paired devices.',
+    restoreConfirm: 'Restore now',
+    restoreOk: '{n} records restored',
+    restoreFailed: 'Restore failed: {message}',
+    restoreBadFile: 'This file is not a Yueyun backup, or it is damaged. Your records have not changed.',
+    backupFailed: 'The backup was not saved: {message}',
     decisionsTitle: 'Needs your decision',
     decisionsText: 'Two devices changed the same record before they synced; choose which version to keep',
     conflictTitle: 'This record differs between two devices',
@@ -356,6 +382,16 @@ const MESSAGES = {
     possibleDays: 'Possible range: {range}',
     confidenceLevel: 'Confidence: {level}',
     startHere: 'Period started',
+    startedThisDay: 'Period started on this day',
+    endedThisDay: 'Period ended on this day',
+    backfillHere: 'Add a past period',
+    formAddTitle: 'Add a past period',
+    saveAdd: 'Save',
+    backfillHint: 'Forecasts are computed from the dates you record. Months left empty count as one very long cycle: if you only forgot to record them, try to fill them all.',
+    endRequired: 'Enter the end date',
+    endInFuture: 'The end date cannot be after today',
+    overlaps: 'These days overlap a period already recorded',
+    undo: 'Undo',
     endHere: 'Period ended',
     endMissing: 'end not given yet',
 
@@ -517,16 +553,24 @@ const MESSAGES = {
     endBeforeStart: 'La date de fin ne peut pas être avant la date de début',
     duplicateStart: 'Un autre relevé commence déjà le {date}',
     saveFailed: 'Enregistrement impossible : {message}',
-    dataTitle: 'Importer et exporter',
-    dataText: 'Importer ou exporter un fichier data.json',
-    export: 'Exporter',
-    import: 'Importer',
+    dataTitle: 'Sauvegarde et restauration',
+    dataText: 'Enregistrer les relevés dans un fichier de sauvegarde et les restaurer si nécessaire',
+    backupData: 'Sauvegarder les données',
+    restoreData: 'Restaurer les données',
     working: 'En cours…',
-    importConfirm: 'Importer « {name} » remplace les {n} relevés actuels par ceux du fichier. Impossible d’annuler.',
-    importReplace: 'Remplacer et importer',
-    importOk: '{n} relevés importés',
-    importFailed: 'Échec de l’import : {message}',
-    exportOk: '{name} exporté',
+    lastBackup: 'Dernière sauvegarde : {date}',
+    neverBackedUp: 'Aucune sauvegarde',
+    backupOk: 'Sauvegarde enregistrée : {name}',
+    backupDateUnknown: 'inconnue',
+    restoreDate: 'Date de la sauvegarde : {date}',
+    restoreCounts: '{backup} relevés dans la sauvegarde ; {current} sur ce téléphone.',
+    restoreNewer: 'Attention : des relevés ont été ajoutés ou modifiés sur ce téléphone depuis la sauvegarde. La restauration efface ces changements.',
+    restoreReplaces: 'La restauration remplace les relevés de ce téléphone, puis synchronise ce changement avec les appareils associés.',
+    restoreConfirm: 'Restaurer',
+    restoreOk: '{n} relevés restaurés',
+    restoreFailed: 'Échec de la restauration : {message}',
+    restoreBadFile: 'Ce fichier n’est pas une sauvegarde de Yueyun, ou il est abîmé. Vos relevés n’ont pas changé.',
+    backupFailed: 'La sauvegarde n’a pas été enregistrée : {message}',
     decisionsTitle: 'À vous de choisir',
     decisionsText: 'Deux appareils ont modifié le même relevé avant de se synchroniser ; choisissez la version à garder',
     conflictTitle: 'Ce relevé diffère entre deux appareils',
@@ -568,6 +612,16 @@ const MESSAGES = {
     possibleDays: 'Fourchette possible : {range}',
     confidenceLevel: 'Fiabilité : {level}',
     startHere: 'Début des règles',
+    startedThisDay: 'Les règles ont commencé ce jour',
+    endedThisDay: 'Les règles ont fini ce jour',
+    backfillHere: 'Ajouter des règles passées',
+    formAddTitle: 'Ajouter des règles passées',
+    saveAdd: 'Enregistrer',
+    backfillHint: 'Les prévisions sont calculées à partir des dates notées. Des mois laissés vides comptent comme un seul cycle très long : s’il s’agit d’un oubli, essayez de tous les ajouter.',
+    endRequired: 'Saisissez la date de fin',
+    endInFuture: 'La date de fin ne peut pas dépasser aujourd’hui',
+    overlaps: 'Ces jours chevauchent des règles déjà notées',
+    undo: 'Annuler',
     endHere: 'Fin des règles',
     endMissing: 'fin non indiquée',
 
@@ -696,7 +750,7 @@ const traditional = traditionalScript(navigator.languages ?? []);
 
 /** A Chinese text with the app's name as this phone writes it. */
 function localName(text: string, value: Lang): string {
-  return value === 'zh' && traditional ? text.replaceAll(NAME_SIMPLIFIED, NAME_TRADITIONAL) : text;
+  return value === 'zh' && traditional ? text.split(NAME_SIMPLIFIED).join(NAME_TRADITIONAL) : text;
 }
 
 const HTML_LANGS: Record<Lang, string> = { zh: 'zh-CN', en: 'en', fr: 'fr' };
@@ -745,9 +799,17 @@ export function textBetween(key: MessageKey, first: string, second: string): [st
 /** The words around a number of days: ["", " 天"], ["", " days"]. */
 export const daysAround = (n: number): [string, string] => textAround(n === 1 ? 'oneDay' : 'nDays', 'n');
 
+/** Between the two ends of a period, in every language. */
+export const RANGE_DASH = ' - ';
+
+/** The two ends of a period as written in the records: ["2026年10月1日", "2026年10月6日"], or [… , "进行中"]. */
+export const rangeEnds = (start: string, end: string | null): [string, string] => [
+  formatDay(start, lang.value),
+  end ? formatDay(end, lang.value) : t('ongoing'),
+];
+
 /** A period as written in the records: "2026年10月1日 - 2026年10月6日", or "… - 进行中" without an end. */
-export const rangeText = (start: string, end: string | null): string =>
-  `${formatDay(start, lang.value)} - ${end ? formatDay(end, lang.value) : t('ongoing')}`;
+export const rangeText = (start: string, end: string | null): string => rangeEnds(start, end).join(RANGE_DASH);
 
 export const localText = (text: Localized): string => text[lang.value];
 export const localList = (list: LocalizedList): string[] => list[lang.value];

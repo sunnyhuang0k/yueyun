@@ -164,7 +164,6 @@ function onClickCapture(event: Event): void {
 .month-title {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border: 0;
@@ -178,6 +177,8 @@ function onClickCapture(event: Event): void {
   letter-spacing: var(--track-title);
   transition: background var(--fast) var(--ease);
 }
+
+.month-title > * + * { margin-left: var(--s-1); }
 
 .month-title:active { background: var(--accent-wash); }
 
@@ -214,9 +215,10 @@ function onClickCapture(event: Event): void {
   --fill: transparent;
   --mark: var(--day-period); /* today's dot */
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -231,6 +233,9 @@ function onClickCapture(event: Event): void {
   transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), filter var(--fast) var(--ease),
     background var(--fast) var(--ease);
 }
+
+/* As high as wide (aspect-ratio is too recent for old phones). */
+.day::before { content: ''; padding-top: 100%; }
 
 .day-period { --fill: var(--day-period); --mark: var(--on-day-period); color: var(--on-day-period); }
 
@@ -275,15 +280,18 @@ function onClickCapture(event: Event): void {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-1) var(--s-4);
-  margin: var(--s-3) var(--s-1) 0;
+  margin: var(--s-3) var(--s-1) calc(-1 * var(--s-1));
   padding: 0;
   list-style: none;
   color: var(--muted);
   font-size: var(--fs-xs);
 }
 
-.legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.legend li { margin-right: var(--s-4); margin-bottom: var(--s-1); }
+
+.legend li { display: inline-flex; align-items: center; }
+
+.legend li > :first-child { margin-right: var(--s-2); }
 
 .swatch { width: var(--s-3); height: var(--s-3); border-radius: var(--r-xs); background: var(--fill); }
 </style>

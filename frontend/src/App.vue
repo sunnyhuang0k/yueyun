@@ -115,14 +115,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.app { position: relative; min-height: 100dvh; }
+.app { position: relative; min-height: 100vh; min-height: 100dvh; }
 
 /* Only the menu button, floating at the top right over the first line of
    the screen's header (.screen-head keeps that corner free): no bar, no
    title, the room goes to the content. */
 .top {
   position: absolute;
-  inset: 0 0 auto 0;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
   z-index: 10;
   padding: calc(var(--s-2) + env(safe-area-inset-top)) var(--s-4) 0;
   pointer-events: none;
@@ -154,7 +157,10 @@ onBeforeUnmount(() => {
 
 .tabs {
   position: fixed;
-  inset: auto 0 0 0;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 20;
   display: flex;
   padding: 0 var(--s-2) env(safe-area-inset-bottom);
@@ -170,13 +176,14 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.125rem;
   min-height: var(--tabbar);
   border: 0;
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-xs);
 }
+
+.tab > * + * { margin-top: 0.125rem; }
 
 .tab-icon {
   display: grid;

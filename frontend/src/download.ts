@@ -27,11 +27,18 @@ export function dispositionFilename(header: string | null): string | null {
 }
 
 interface TauriInternals {
-  invoke(command: string, args?: unknown, options?: { headers: Record<string, string> }): Promise<unknown>;
+  invoke(command: string, args?: unknown): Promise<unknown>;
 }
 
 function shell(): TauriInternals | null {
   return (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__ ?? null;
+}
+
+function done(command: string, raw: unknown): boolean {
+  if (typeof raw !== 'object' || raw === null || !('done' in raw) || typeof raw.done !== 'boolean') {
+    throw new Error(`${command}: invalid answer from the app`);
+  }
+  return raw.done;
 }
 
 /**
@@ -40,20 +47,38 @@ function shell(): TauriInternals | null {
  * gives a place, the app shell writes the file there.  Answers false if
  * the user cancelled the picker.
  */
-export async function saveFile(bytes: Uint8Array<ArrayBuffer>, filename: string): Promise<boolean> {
+export async function saveFile(text: string, filename: string): Promise<boolean> {
   const internals = shell();
   if (!internals) {
-    saveBlob(new Blob([bytes], { type: 'application/json' }), filename);
+    saveBlob(new Blob([text], { type: 'application/json' }), filename);
     return true;
   }
-  const target = (await internals.invoke('plugin:dialog|save', {
-    options: { defaultPath: filename, filters: [{ name: 'JSON', extensions: ['json'] }] },
-  })) as string | null;
-  if (target === null) return false;
-  await internals.invoke('plugin:fs|write_file', bytes, {
-    headers: { path: encodeURIComponent(target), options: JSON.stringify({}) },
+  return done('save_file', await internals.invoke('save_file', { name: filename, text }));
+}
+
+/** Whether Android's native file window is available. */
+export const hasNativeFiles = (): boolean => shell() !== null;
+
+/** Android file picker result; undefined when it was closed. */
+export async function openNativeFile(): Promise<string | undefined> {
+  const internals = shell();
+  if (!internals) throw new Error('open_file: the app shell is unavailable');
+  const raw = await internals.invoke('open_file');
+  if (!done('open_file', raw)) return undefined;
+  if (typeof raw !== 'object' || raw === null || !('text' in raw) || typeof raw.text !== 'string') {
+    throw new Error('open_file: invalid text from the app');
+  }
+  return raw.text;
+}
+
+/** File.text() is unavailable in Chrome 74. */
+export function readFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('cannot read the file'));
+    reader.readAsText(file);
   });
-  return true;
 }
 
 /** Hand a blob to the browser as a download named `filename`. */

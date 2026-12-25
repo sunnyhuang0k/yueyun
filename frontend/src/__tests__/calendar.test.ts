@@ -267,6 +267,7 @@ describe('recording on a day', () => {
     const d = data([LAST], [], '2026-11-25');
     expect(dayAction('2026-11-25', d)).toEqual({ kind: 'start' });
     expect(dayAction('2026-11-20', d)).toEqual({ kind: 'start' });
+    expect(dayAction('2026-10-20', d)).toEqual({ kind: 'backfill' }); // before the latest period
     expect(dayAction('2026-11-03', d)).toBeNull(); // in a recorded period
     expect(dayAction('2026-11-26', d)).toBeNull(); // the future
     expect(dayAction('2026-11-25', data([], [], '2026-11-25'))).toEqual({ kind: 'start' });
@@ -278,15 +279,15 @@ describe('recording on a day', () => {
     expect(dayAction('2026-11-26', d)).toEqual({ kind: 'end', cycle: ongoing, span: { start: '2026-11-22', end: '2026-11-26' } });
     expect(dayAction('2026-11-22', d)).toBeNull(); // its first day: just started, not ending
     expect(dayAction('2026-11-27', d)).toBeNull(); // not in the future
-    expect(dayAction('2026-11-21', d)).toBeNull(); // before it: no second period while one goes on
+    expect(dayAction('2026-11-21', d)).toEqual({ kind: 'backfill' }); // before it: an older one, whole
     expect(dayAction('2026-11-03', d)).toBeNull();
   });
 
-  it('back-fills an old period: its start, then its end before the next record', () => {
+  it('still ends an older record left open, before the next record', () => {
     const NEWER = cycle(2, '2026-11-20', '2026-11-24');
     const before = data([NEWER, LAST], [], '2026-11-26');
-    expect(dayAction('2026-10-04', before)).toEqual({ kind: 'start' }); // between two records
-    // Started on 10-04: open, but a newer record follows it.
+    expect(dayAction('2026-11-10', before)).toEqual({ kind: 'backfill' }); // between two records
+    // Left open on 10-04 (by an earlier version or 编辑), a newer record after it.
     const old = cycle(3, '2026-10-04', null);
     const d = data([NEWER, old, LAST], [], '2026-11-26');
     expect(nextStart(old, d.cycles)).toBe('2026-11-01');
@@ -305,7 +306,7 @@ describe('recording on a day', () => {
     expect(dayAction('2026-10-31', d)).toMatchObject({ kind: 'end' });
     expect(dayAction('2026-11-01', d)).toBeNull(); // the next record's start
     expect(dayAction('2026-11-25', d)).toBeNull(); // no other start while it is open
-    expect(dayAction('2026-10-03', d)).toBeNull();
+    expect(dayAction('2026-10-03', d)).toEqual({ kind: 'backfill' });
   });
 
   it('ends the period going on up to today only', () => {

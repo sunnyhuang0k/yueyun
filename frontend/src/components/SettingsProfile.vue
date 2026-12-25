@@ -63,7 +63,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <section class="card rise" style="--i: 0" data-test="profile">
+  <section class="card rise" style="--i: 2" data-test="profile">
     <div class="card-head">
       <span class="chip-icon tint-rose"><AppIcon name="person" /></span>
       <div>

@@ -16,7 +16,7 @@ import AppIcon from './AppIcon.vue';
 import DayRange from './DayRange.vue';
 
 const props = defineProps<{ day: string; data: CalendarData }>();
-const emit = defineEmits<{ edit: [cycle: Cycle] }>();
+const emit = defineEmits<{ edit: [cycle: Cycle]; backfill: [day: string] }>();
 
 const store = useStore();
 
@@ -53,8 +53,26 @@ const CONFIDENCE_DOTS: Record<Confidence, number> = { high: 3, medium: 2, low: 1
 
 // --- Recording on this day ------------------------------------------------
 
+const ACTION_LABEL = { start: 'startHere', end: 'endHere', backfill: 'backfillHere' } as const;
+
 const busy = ref(false);
 const failure = ref<unknown>(null);
+
+/** What is recorded on this day for the latest period: its start or its
+ *  end.  Said as done, and can be taken back at any time; older periods
+ *  are only edited, so that nothing old is lost by a tap. */
+const mark = computed<{ kind: 'started' | 'ended'; cycle: Cycle; undo: boolean } | null>(() => {
+  const latest = props.data.cycles[0];
+  if (!latest) return null;
+  if (latest.end === props.day) {
+    // Not while an older record is open: one period at a time has no end.
+    const undo = props.data.cycles.every((c) => c.id === latest.id || c.end !== null);
+    return { kind: 'ended', cycle: latest, undo };
+  }
+  // Taking back a start removes the record: only while it holds nothing else.
+  if (latest.start === props.day) return { kind: 'started', cycle: latest, undo: latest.end === null };
+  return null;
+});
 
 // Another day, another question: the last refusal no longer applies.
 watch(
@@ -79,10 +97,20 @@ async function run(change: () => Promise<unknown>): Promise<void> {
 
 function record(): void {
   const a = action.value;
-  if (!a) return;
   const day = props.day;
-  if (a.kind === 'start') void run(() => store.add({ start: day, end: null }));
+  if (!a) return;
+  if (a.kind === 'backfill') emit('backfill', day);
+  else if (a.kind === 'start') void run(() => store.add({ start: day, end: null }));
   else void run(() => store.update(a.cycle.id, { start: a.cycle.start, end: day }));
+}
+
+/** The period just started goes, or the end is removed (going on again). */
+function undo(): void {
+  const m = mark.value;
+  if (!m?.undo) return;
+  const { id, start } = m.cycle;
+  if (m.kind === 'started') void run(() => store.remove(id));
+  else void run(() => store.update(id, { start, end: null }));
 }
 </script>
 
@@ -98,7 +126,7 @@ function record(): void {
         <p class="status status-period" data-test="day-status">
           <span class="swatch" aria-hidden="true" />{{ t('periodDayN', { n: info.dayN }) }}
         </p>
-        <button type="button" class="btn btn-soft btn-small" data-test="day-edit" @click="emit('edit', info.cycle)">
+        <button type="button" class="btn btn-soft btn-small side" data-test="day-edit" @click="emit('edit', info.cycle)">
           <AppIcon name="edit" class="icon-s" />{{ t('edit') }}
         </button>
       </div>
@@ -142,16 +170,25 @@ function record(): void {
     </template>
 
 
+    <div v-if="mark" class="done" data-test="day-done">
+      <p class="done-text" role="status">
+        <AppIcon name="check" class="icon-s" />{{ t(mark.kind === 'started' ? 'startedThisDay' : 'endedThisDay') }}
+      </p>
+      <button v-if="mark.undo" type="button" class="btn btn-soft btn-small side" :disabled="busy" data-test="day-undo" @click="undo">
+        <AppIcon name="undo" class="icon-s" />{{ t('undo') }}
+      </button>
+    </div>
+
     <!-- What can be recorded on this day: today or before only -->
     <div v-if="action" class="record">
       <button
         type="button"
         class="btn btn-primary btn-block period-action"
         :disabled="busy"
-        :data-test="action.kind === 'start' ? 'start-here' : 'end-here'"
+        :data-test="{ start: 'start-here', end: 'end-here', backfill: 'backfill-here' }[action.kind]"
         @click="record"
       >
-        <AppIcon :name="action.kind === 'start' ? 'drop' : 'check'" />{{ busy ? t('saving') : action.kind === 'start' ? t('startHere') : t('endHere') }}
+        <AppIcon :name="action.kind === 'end' ? 'check' : 'drop'" />{{ busy ? t('saving') : t(ACTION_LABEL[action.kind]) }}
       </button>
     </div>
     <p v-if="failure" class="alert failure" role="alert" data-test="day-error">{{ t('saveFailed', { message: errorText(failure) }) }}</p>
@@ -167,20 +204,34 @@ function record(): void {
 
 .panel { padding: var(--s-4) var(--s-5); }
 
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; }
+
+.panel-head > * + * { margin-left: var(--s-3); }
 
 .panel-head .status { margin-top: 0; }
+
+/* 编辑 and 撤销: the same button, one above the other on the right. */
+.side { flex: none; min-width: 7rem; }
+
+.done { display: flex; align-items: center; justify-content: space-between; margin-top: var(--s-3); }
+
+.done > * + * { margin-left: var(--s-3); }
+
+.done-text { display: flex; align-items: center; color: var(--ink-strong); font-size: var(--fs-s); font-weight: var(--fw-semi); }
+
+.done-text > .icon { margin-right: var(--s-2); }
 
 /* What the day is: one line in the colour of its cell. */
 .status {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
   margin-top: var(--s-1);
   color: var(--accent-deep);
   font-size: var(--fs-m);
   font-weight: var(--fw-semi);
 }
+
+.status > .swatch { margin-right: var(--s-2); }
 
 .swatch { flex: none; width: var(--s-3); height: var(--s-3); border-radius: var(--r-xs); background: var(--swatch); }
 
@@ -194,7 +245,9 @@ function record(): void {
 /* Lines led by the swatch of their colour, like the legend. */
 .facts.keyed { padding-left: 0; }
 
-.keyed li { display: flex; align-items: center; gap: var(--s-2); }
+.keyed li { display: flex; align-items: center; }
+
+.keyed li > * + * { margin-left: var(--s-2); }
 
 .key-possible { --swatch: var(--day-possible); }
 
@@ -204,7 +257,6 @@ function record(): void {
 .facts {
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
   margin: var(--s-3) 0 0;
   padding: 0 0 0 calc(var(--s-3) + var(--s-2));
   list-style: none;
@@ -213,9 +265,13 @@ function record(): void {
   line-height: var(--lh-snug);
 }
 
+.facts > * + * { margin-top: var(--s-1); }
+
 .fact-strong { color: var(--ink-strong); font-weight: var(--fw-medium); }
 
-.confidence { display: inline-flex; align-items: center; gap: var(--s-2); }
+.confidence { display: inline-flex; align-items: center; }
+
+.confidence > * + * { margin-left: var(--s-2); }
 
 .hint { margin-top: var(--s-3); padding-left: calc(var(--s-3) + var(--s-2)); color: var(--muted); font-size: var(--fs-xs); }
 

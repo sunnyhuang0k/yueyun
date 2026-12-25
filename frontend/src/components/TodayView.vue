@@ -330,7 +330,9 @@ const retry = () => void store.load();
 
 .hero > * { position: relative; }
 
-.hero-top { display: flex; align-items: center; gap: var(--s-4); }
+.hero-top { display: flex; align-items: center; }
+
+.hero-top > * + * { margin-left: var(--s-4); }
 
 .hero-main { flex: 1; min-width: 0; }
 
@@ -390,9 +392,11 @@ const retry = () => void store.load();
 
 .phase-text { flex: 1; min-width: 0; }
 
-.phase-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s-3); }
+.phase-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
 
-.phase-name { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--phase-ink); font-size: var(--fs-m); font-weight: var(--fw-semi); }
+.phase-name { display: inline-flex; align-items: center; margin-right: var(--s-3); color: var(--phase-ink); font-size: var(--fs-m); font-weight: var(--fw-semi); }
+
+.phase-name > * + * { margin-left: var(--s-2); }
 
 .phase-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-full); background: var(--phase); box-shadow: 0 0 0 0.1875rem var(--phase-soft); }
 
@@ -434,15 +438,18 @@ const retry = () => void store.load();
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-1) var(--s-4);
-  margin: var(--s-3) 0 0;
+  margin: var(--s-3) 0 calc(-1 * var(--s-1));
   padding: 0;
   list-style: none;
   color: var(--muted);
   font-size: var(--fs-xs);
 }
 
-.legend li { display: inline-flex; align-items: center; gap: var(--s-1); }
+.legend li { margin-right: var(--s-4); margin-bottom: var(--s-1); }
+
+.legend li { display: inline-flex; align-items: center; }
+
+.legend li > .legend-dot { margin-right: var(--s-1); }
 
 .legend li.current { color: var(--ink-strong); font-weight: var(--fw-semi); }
 
@@ -457,13 +464,14 @@ const retry = () => void store.load();
 .fold-head {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   min-height: calc(var(--tap) + var(--s-2));
   padding: var(--s-2) var(--s-4);
   cursor: pointer;
   list-style: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+.fold-head > * + * { margin-left: var(--s-3); }
 
 .fold-head::-webkit-details-marker { display: none; }
 
@@ -480,7 +488,7 @@ const retry = () => void store.load();
 /* The faint line between the knowledge rows starts after the chips. */
 .knowledge { --rule-from: calc(var(--s-4) + var(--chip-s) + var(--s-3)); }
 
-.fold-arrow { flex: none; margin-left: auto; color: var(--faint); transition: transform var(--slow) var(--ease); }
+.fold-arrow { flex: none; margin-left: var(--s-3); color: var(--faint); transition: transform var(--slow) var(--ease); }
 
 .fold[open] .fold-arrow { transform: rotate(180deg); }
 
@@ -523,7 +531,9 @@ const retry = () => void store.load();
 /* The dot ends its item: a wrapped line never starts with one. */
 .inline-list li:not(:last-child)::after { content: '·'; content: '·' / ''; padding: 0 var(--s-2); color: var(--faint); }
 
-.dotted { display: flex; flex-direction: column; gap: var(--s-2); list-style: none; }
+.dotted { display: flex; flex-direction: column; list-style: none; }
+
+.dotted > * + * { margin-top: var(--s-2); }
 
 .dotted li { position: relative; padding-left: var(--s-4); color: var(--ink); font-size: var(--fs-s); line-height: var(--lh-body); }
 

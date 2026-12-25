@@ -12,6 +12,14 @@ const DEV_PORT = Number(process.env.YUEYUN_DEV_PORT ?? '7600');
 const BACKEND = process.env.YUEYUN_BACKEND ?? 'http://127.0.0.1:7601';
 
 /**
+ * Android phones without Google services can keep their factory web
+ * engine.  Chrome 74 is the oldest one Yueyun supports.  This lowers JS
+ * syntax; oldEngines.test.ts guards APIs and CSS that need hand-written
+ * fallbacks.
+ */
+const OLDEST_ENGINE = 'chrome74';
+
+/**
  * vigil-watch STRIPS `/serve/~<id>/<label>` before forwarding a request
  * to this server, but Vite only answers paths that start with `base`.
  * Put the prefix back on every incoming request and on the HMR
@@ -35,6 +43,7 @@ function restoreServePrefix(base: string): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
+  build: { target: OLDEST_ENGINE },
   // The production build uses relative asset URLs, so the embedded app
   // works at any path prefix without rebuilding.
   base: command === 'serve' ? DEV_BASE : './',

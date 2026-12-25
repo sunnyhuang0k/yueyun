@@ -2,6 +2,7 @@ import type {
   DeviceInfo,
   ForecastInfo,
   ImportResult,
+  ImportPreview,
   JoinOutcome,
   Mutation,
   NewCycle,
@@ -81,8 +82,14 @@ export async function importDesktop(text: string): Promise<ImportResult> {
   return (await response.json()) as ImportResult;
 }
 
+/** Validate a desktop file and describe a restore without changing data. */
+export async function previewDesktop(text: string): Promise<ImportPreview> {
+  const response = await send('POST', 'api/import/preview', text);
+  return (await response.json()) as ImportPreview;
+}
+
 export interface ExportFile {
-  bytes: Uint8Array<ArrayBuffer>;
+  text: string;
   filename: string;
 }
 
@@ -90,7 +97,7 @@ export interface ExportFile {
 export async function exportDesktop(today: string): Promise<ExportFile> {
   const response = await send('GET', `api/export?${day(today)}`);
   const filename = dispositionFilename(response.headers.get('Content-Disposition')) ?? `yueyun-${today}.json`;
-  return { bytes: new Uint8Array(await response.arrayBuffer()), filename };
+  return { text: new TextDecoder().decode(await response.arrayBuffer()), filename };
 }
 
 // --- This device, paired devices, pairing ---------------------------------
@@ -99,6 +106,8 @@ export const fetchSettings = (): Promise<Settings> => request('GET', 'api/settin
 /** Set (or clear, with null) the user's date of birth; answers the records. */
 export const saveBirth = (birth: string | null): Promise<Records> => request('PUT', 'api/birth', { birth });
 export const saveSettings = (settings: SettingsUpdate): Promise<Settings> => request('PUT', 'api/settings', settings);
+/** Remember a backup only after the native writer has read it back intact. */
+export const recordBackup = (date: string): Promise<Settings> => request('PUT', 'api/settings/last-backup', { date });
 
 const devicePath = (id: string): string => `api/devices/${encodeURIComponent(id)}`;
 

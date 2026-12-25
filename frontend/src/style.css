@@ -190,6 +190,7 @@ html { min-height: 100%; }
 
 body {
   margin: 0;
+  min-height: 100vh; /* Chrome before 108: no dvh, so the background stopped above the screen's end */
   min-height: 100dvh;
   background:
     radial-gradient(60rem 40rem at -10% -10%, var(--glow-rose), transparent 60%),
@@ -215,6 +216,10 @@ button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
 button:disabled { cursor: default; opacity: 0.5; }
+
+/* Chrome before 86 does not know :focus-visible and otherwise leaves an
+   orange Android ring around every button touched. */
+:focus { outline: none; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -281,9 +286,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 .card-head {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   margin-bottom: var(--s-4);
 }
+
+.card-head > * + * { margin-left: var(--s-3); }
 
 .card-head h3 { font-size: var(--fs-l); }
 
@@ -365,7 +371,6 @@ button:disabled { cursor: default; opacity: 0.5; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s-2);
   min-height: var(--tap);
   padding: 0 var(--s-5);
   border: var(--hairline) solid var(--line);
@@ -377,6 +382,8 @@ button:disabled { cursor: default; opacity: 0.5; }
   white-space: nowrap;
   transition: background var(--fast) var(--ease), transform var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
+
+.btn:not(.btn-icon) .icon { margin-right: var(--s-2); }
 
 .btn:active:not(:disabled) { transform: scale(0.97); }
 
@@ -408,12 +415,13 @@ button:disabled { cursor: default; opacity: 0.5; }
    look --seg high; an invisible margin keeps the finger target at --tap. */
 .segmented {
   display: inline-flex;
-  gap: var(--s-1);
   padding: var(--s-1);
   border: var(--hairline) solid var(--card-edge);
   border-radius: var(--r-full);
   background: var(--accent-wash);
 }
+
+.segmented > * + * { margin-left: var(--s-1); }
 
 .seg-btn {
   position: relative;
@@ -433,7 +441,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 .seg-btn::after {
   content: '';
   position: absolute;
-  inset: calc((var(--seg) - var(--tap)) / 2) 0;
+  top: calc((var(--seg) - var(--tap)) / 2);
+  right: 0;
+  bottom: calc((var(--seg) - var(--tap)) / 2);
+  left: 0;
 }
 
 .seg-btn[aria-pressed='true'] {
@@ -445,20 +456,28 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 /* --- Form fields --------------------------------------------------- */
 
-.field { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); }
+.field { display: flex; flex-direction: column; margin-bottom: var(--s-4); }
+
+.field > * + * { margin-top: var(--s-2); }
 
 .field > .label { color: var(--muted); font-size: var(--fs-s); font-weight: var(--fw-semi); }
 
 
 .field .hint { color: var(--muted); font-size: var(--fs-xs); }
 
-.input-row { display: flex; gap: var(--s-2); }
+.input-row { display: flex; }
+
+.input-row > * + * { margin-left: var(--s-2); }
 
 /* A setting set once (device name, date of birth): its value shown with
    Edit; Edit opens the field, which ends with Cancel | Save. */
-.shown-row { display: flex; align-items: center; gap: var(--s-3); }
+.shown-row { display: flex; align-items: center; }
 
-.shown-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.shown-row > * + * { margin-left: var(--s-3); }
+
+.shown-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+
+.shown-text > * + * { margin-top: 0.125rem; }
 
 .shown-text > .label { color: var(--muted); font-size: var(--fs-xs-plus); font-weight: var(--fw-semi); }
 
@@ -466,7 +485,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .shown-value.unset { color: var(--muted); font-size: var(--fs-s); white-space: normal; }
 
-.field-actions { display: flex; gap: var(--s-2); margin-top: var(--s-1); }
+.field-actions { display: flex; margin-top: var(--s-3); }
+
+.field-actions > * + * { margin-left: var(--s-2); }
 
 .field-actions .btn { flex: 1; }
 
@@ -492,7 +513,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .alert {
   display: flex;
   align-items: flex-start;
-  gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-m);
   background: var(--danger-soft);
@@ -501,6 +521,9 @@ button:disabled { cursor: default; opacity: 0.5; }
   overflow-wrap: anywhere;
 }
 
+/* The icon carries the space: the words after it are often bare text. */
+.alert > .icon, .notice > .icon { margin-right: var(--s-2); }
+
 .alert .icon { margin-top: 0.1rem; }
 
 .alert p { flex: 1; }
@@ -508,7 +531,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .notice {
   display: flex;
   align-items: flex-start;
-  gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-m);
   font-size: var(--fs-s);
@@ -552,7 +574,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 .pill-emerald { background: var(--emerald-soft); color: var(--emerald-ink); }
 
 /* How sure a prediction is: three small dots, as many filled (.on). */
-.gauge { display: inline-flex; gap: var(--gauge-gap); }
+.gauge { display: inline-flex; }
+
+.gauge-dot + .gauge-dot { margin-left: var(--gauge-gap); }
 
 .gauge-dot { width: var(--gauge-dot); height: var(--gauge-dot); border-radius: var(--r-full); background: var(--line); }
 
@@ -562,7 +586,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .scrim {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 30;
   background: var(--scrim);
   animation: fade-in var(--fast) var(--ease);
@@ -570,10 +597,14 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .sheet {
   position: fixed;
-  inset: auto 0 0 0;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 31;
   display: flex;
   flex-direction: column;
+  max-height: 90vh;
   max-height: 90dvh;
   border-radius: var(--r-l) var(--r-l) 0 0;
   background: var(--card-solid);
@@ -584,9 +615,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 .sheet-head {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
   padding: var(--s-4) var(--s-2) var(--s-2) var(--s-5);
 }
+
+.sheet-head > * + * { margin-left: var(--s-2); }
 
 .sheet-head h2 { flex: 1; font-size: var(--fs-l); } /* the size of the screen titles */
 
@@ -657,14 +689,20 @@ button:disabled { cursor: default; opacity: 0.5; }
 .compact .btn::after {
   content: '';
   position: absolute;
-  inset: calc((var(--tap-compact) - var(--tap)) / 2) 0;
+  top: calc((var(--tap-compact) - var(--tap)) / 2);
+  right: 0;
+  bottom: calc((var(--tap-compact) - var(--tap)) / 2);
+  left: 0;
 }
 
 /* --- Wider screens: same layout, centred --------------------------- */
 
 @media (min-width: 48rem) {
   .sheet {
-    inset: auto 0 0 0;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
     max-width: var(--content-max);
     margin: 0 auto;
   }

@@ -181,16 +181,18 @@ export const monthDays = (m: Month, data: CalendarData): GridDay[] =>
 /** What can be recorded on a day, from the calendar. */
 export type DayAction =
   | { kind: 'start' }
+  /** A day before the latest period: add an older one, both dates at once. */
+  | { kind: 'backfill' }
   /** End the ongoing period on this day: it becomes `span`. */
   | { kind: 'end'; cycle: Cycle; span: Span }
   | null;
 
 /**
- * Only today or earlier (a period starts and ends when it happened), one
- * record open at a time.  With one open, end it on any day from its
- * start up to today and before the next record's start; nothing else.
- * Otherwise start one on any day not already in a recorded period: an
- * old period is back-filled by its start, then its end.
+ * Only today or earlier (a period starts and ends when it happened).  With
+ * a period open, end it on any day from its start up to today and before
+ * the next record's start.  A day before the latest period, not in one:
+ * an older period can be added whole, whatever is going on now.  Later
+ * days start a period, when none is open.
  */
 export function dayAction(day: string, data: CalendarData): DayAction {
   if (day > data.today) return null;
@@ -200,7 +202,10 @@ export function dayAction(day: string, data: CalendarData): DayAction {
     const last = next !== null && addDays(next, -1) < data.today ? addDays(next, -1) : data.today;
     // Not on its first day: just started, it is not ending (a one-day
     // period is set through 编辑).
-    return day > open.start && day <= last ? { kind: 'end', cycle: open, span: { start: open.start, end: day } } : null;
+    if (day > open.start && day <= last) return { kind: 'end', cycle: open, span: { start: open.start, end: day } };
   }
-  return dayInfo(day, data).state === 'period' ? null : { kind: 'start' };
+  if (dayInfo(day, data).state === 'period') return null;
+  const latest = data.cycles[0];
+  if (latest && day < latest.start) return { kind: 'backfill' };
+  return open ? null : { kind: 'start' };
 }

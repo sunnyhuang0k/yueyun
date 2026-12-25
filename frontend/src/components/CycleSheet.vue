@@ -1,26 +1,30 @@
 <script setup lang="ts">
-// Edit the dates of one recorded period: start date, optional end date
-// (empty while it lasts).  New periods are recorded on the calendar
+// The dates of one period.  Editing a recorded one: start date, optional
+// end date (empty while it lasts).  Adding an older one (补记经期): both
+// dates, saved at once.  A period going on is recorded on the calendar
 // (经期开始 / 经期结束).  The common mistakes are caught here, in the reader's language,
 // before anything is sent; the server stays the judge of everything else
 // and its refusal is shown after a translated "could not save".
 import { computed, ref, watch } from 'vue';
-import { formatDay, isValidDay } from '../dates';
+import { formatDay, isValidDay, todayLocal } from '../dates';
 import { errorText, lang, t, type MessageKey } from '../i18n';
 import type { Cycle, NewCycle } from '../types';
 import BottomSheet from './BottomSheet.vue';
 
 const props = defineProps<{
-  /** The record being edited. */
-  cycle: Cycle;
+  /** The record being edited; null: an older period is added. */
+  cycle: Cycle | null;
+  /** The day chosen on the calendar, when adding. */
+  day?: string;
   /** Every current record, to catch a start date already taken. */
   cycles: readonly Cycle[];
   save: (value: NewCycle) => Promise<unknown>;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const start = ref(props.cycle.start);
-const end = ref(props.cycle.end ?? '');
+const adding = props.cycle === null;
+const start = ref(props.cycle?.start ?? props.day ?? '');
+const end = ref(props.cycle?.end ?? '');
 const saving = ref(false);
 
 type Problem =
@@ -33,10 +37,21 @@ function check(): Problem | null {
   if (!start.value || !isValidDay(start.value)) return { kind: 'invalid', key: 'startRequired' };
   // `YYYY-MM-DD` texts sort like the days they name.
   if (end.value && end.value < start.value) return { kind: 'invalid', key: 'endBeforeStart' };
-  if (props.cycles.some((c) => c.id !== props.cycle.id && c.start === start.value)) {
+  if (props.cycles.some((c) => c.id !== props.cycle?.id && c.start === start.value)) {
     return { kind: 'invalid', key: 'duplicateStart', params: { date: start.value } };
   }
-  return null;
+  return adding ? checkAdded() : null;
+}
+
+/** An added period is complete, past, and on days no other one covers. */
+function checkAdded(): Problem | null {
+  const today = todayLocal();
+  if (!end.value || !isValidDay(end.value)) return { kind: 'invalid', key: 'endRequired' };
+  if (end.value > today) return { kind: 'invalid', key: 'endInFuture' };
+  // A record without an end: the latest runs up to today, an older one is its first day.
+  const last = (c: Cycle, i: number): string => c.end ?? (i === 0 ? today : c.start);
+  const taken = props.cycles.some((c, i) => start.value <= last(c, i) && end.value >= c.start);
+  return taken ? { kind: 'invalid', key: 'overlaps' } : null;
 }
 
 // A changed date makes the previous message stale.
@@ -69,7 +84,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <BottomSheet :title="t('formEditTitle')" @close="emit('close')">
+  <BottomSheet :title="t(adding ? 'formAddTitle' : 'formEditTitle')" @close="emit('close')">
     <form class="cycle-form" data-test="cycle-form" novalidate @submit.prevent="submit">
       <label class="field">
         <span class="label">{{ t('startDate') }}</span>
@@ -78,11 +93,12 @@ async function submit(): Promise<void> {
       <div class="field">
         <label class="label" for="cycle-end">{{ t('endDate') }}</label>
         <input id="cycle-end" v-model="end" class="input" type="date" name="end" data-test="end" />
-        <p v-if="!end" class="hint" data-test="end-hint">{{ t('endEmptyHint') }}</p>
+        <p v-if="!end && !adding" class="hint" data-test="end-hint">{{ t('endEmptyHint') }}</p>
       </div>
+      <p v-if="adding" class="hint gap-hint" data-test="gap-hint">{{ t('backfillHint') }}</p>
       <p v-if="message" class="alert" role="alert" data-test="form-error">{{ message }}</p>
       <button type="submit" class="btn btn-primary btn-block submit" :disabled="saving" data-test="save">
-        {{ saving ? t('saving') : t('saveEdit') }}
+        {{ saving ? t('saving') : t(adding ? 'saveAdd' : 'saveEdit') }}
       </button>
     </form>
   </BottomSheet>
@@ -90,6 +106,8 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .cycle-form .alert { margin-bottom: var(--s-4); }
+
+.gap-hint { margin-bottom: var(--s-4); }
 
 .submit { margin-top: var(--s-2); }
 </style>

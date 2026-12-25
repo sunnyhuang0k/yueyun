@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use chrono::NaiveDate;
 use iroh::RelayUrl;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,9 @@ pub struct Settings {
     /// Relay servers to use instead of n0's public ones (none: n0's).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relays: Vec<String>,
+    /// The local day of the last backup which was written and verified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_backup: Option<NaiveDate>,
 }
 
 impl Settings {
@@ -83,6 +87,7 @@ impl SettingsStore {
             Settings {
                 name: system_name(),
                 relays: Vec::new(),
+                last_backup: None,
             }
         };
         Ok(Self {
@@ -109,6 +114,13 @@ impl SettingsStore {
         write_atomically(&self.path, yaml.as_bytes())?;
         *current = settings;
         Ok(())
+    }
+
+    pub fn set_last_backup(&self, date: NaiveDate) -> Result<Settings, String> {
+        let mut settings = self.get();
+        settings.last_backup = Some(date);
+        self.set(settings.clone())?;
+        Ok(settings)
     }
 }
 
@@ -163,6 +175,7 @@ mod tests {
         let changed = Settings {
             name: "Phone".to_string(),
             relays: vec!["https://relay.example.org/".to_string()],
+            last_backup: Some(NaiveDate::from_ymd_opt(2026, 12, 25).expect("test date")),
         };
         store.set(changed.clone()).expect("set");
         assert_eq!(
@@ -176,6 +189,7 @@ mod tests {
         let with = |name: &str, relays: &[&str]| Settings {
             name: name.to_string(),
             relays: relays.iter().map(ToString::to_string).collect(),
+            last_backup: None,
         };
         let error = |settings: Settings| settings.validate().expect_err("accepted");
         assert!(error(with(" ", &[])).contains("empty"));

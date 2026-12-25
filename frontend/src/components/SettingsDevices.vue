@@ -77,7 +77,7 @@ async function confirmUnpair(): Promise<void> {
 </script>
 
 <template>
-  <section class="card rise" style="--i: 1" data-test="devices">
+  <section class="card rise" style="--i: 4" data-test="devices">
     <div class="card-head">
       <span class="chip-icon tint-teal"><AppIcon name="devices" /></span>
       <div>
@@ -146,11 +146,12 @@ async function confirmUnpair(): Promise<void> {
 .empty-line {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
   padding: var(--s-4);
   border: 1px dashed var(--line);
   border-radius: var(--r-m);
 }
+
+.empty-line > .icon { margin-right: var(--s-2); }
 
 .list { margin: 0; padding: 0; list-style: none; }
 
@@ -162,7 +163,9 @@ async function confirmUnpair(): Promise<void> {
 
 .device:last-child { padding-bottom: 0; }
 
-.device-main { display: flex; align-items: flex-start; gap: var(--s-3); }
+.device-main { display: flex; align-items: flex-start; }
+
+.device-main > * + * { margin-left: var(--s-3); }
 
 /* A round monogram; teal ring once the device synced without error. */
 .badge {
@@ -188,7 +191,9 @@ async function confirmUnpair(): Promise<void> {
 
 .device-error { margin-top: var(--s-1); color: var(--amber-ink); overflow-wrap: anywhere; }
 
-.device-actions { display: flex; gap: var(--s-2); margin-top: var(--s-2); padding-left: calc(2.5rem + var(--s-3)); }
+.device-actions { display: flex; margin-top: var(--s-2); padding-left: calc(2.5rem + var(--s-3)); }
+
+.device-actions > * + * { margin-left: var(--s-2); }
 
 .device-actions .btn-quiet { color: var(--muted); }
 

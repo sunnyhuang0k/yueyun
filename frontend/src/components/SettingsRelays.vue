@@ -124,19 +124,20 @@ const OPTIONS: readonly { id: Choice; label: 'relaysDefault' | 'relaysCustom'; t
 
 .head-text { flex: 1; min-width: 0; }
 
-.fold-arrow { flex: none; margin-left: auto; color: var(--faint); transition: transform var(--slow) var(--ease); }
+.fold-arrow { flex: none; margin-left: var(--s-3); color: var(--faint); transition: transform var(--slow) var(--ease); }
 
 .fold[open] .fold-arrow { transform: rotate(180deg); }
 
 .hint { margin-bottom: var(--s-3); }
 
-.choices { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); }
+.choices { display: flex; flex-direction: column; margin-bottom: var(--s-4); }
+
+.choices > * + * { margin-top: var(--s-2); }
 
 .choice {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--s-3);
   min-height: var(--tap);
   padding: var(--s-2) var(--s-4);
   border: 1px solid var(--line-soft);
@@ -150,11 +151,12 @@ const OPTIONS: readonly { id: Choice; label: 'relaysDefault' | 'relaysCustom'; t
 
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
 
-.choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.choice input:focus-visible + .mark { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* A drawn radio mark, filled with the accent when chosen. */
 .mark {
   flex: none;
+  margin-right: var(--s-3);
   width: 1.125rem;
   height: 1.125rem;
   border: 2px solid var(--faint);

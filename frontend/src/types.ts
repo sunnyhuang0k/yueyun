@@ -76,6 +76,15 @@ export interface ImportResult {
   records: Records;
 }
 
+export interface ImportPreview {
+  /** When the file was made, ms since the epoch; null if it does not say. */
+  'last-saved': number | null;
+  imported: number;
+  current: number;
+  /** Records changed on this device after the backup: restoring loses these changes. */
+  newer: boolean;
+}
+
 export type Trend = 'lengthening' | 'shortening' | 'stable';
 export type Confidence = 'high' | 'medium' | 'low';
 export type PhaseId = 'menstruation' | 'follicular' | 'ovulation' | 'luteal';
@@ -186,6 +195,8 @@ export interface Settings {
   'relay-connected': boolean;
   /** The program's version. */
   version: string;
+  /** Local day of the last file written and verified on this device. */
+  'last-backup': string | null;
 }
 
 export interface SettingsUpdate {

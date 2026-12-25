@@ -19,9 +19,11 @@
 //! | GET | `api/forecast?today=YYYY-MM-DD` | – | `{"stats":null,"predictions":null}` |
 //! | GET | `api/phases` | – | `{"menstruation":{"emoji":"🩸","name":{"zh":"月经期","en":"Menstruation","fr":…},…},…}` |
 //! | POST | `api/import` | desktop `data.json` object | `{"imported":2,"records":{"age":44,"cycles":[…]}}` |
+//! | POST | `api/import/preview` | desktop `data.json` object | `{"last-saved":1794330000000,"imported":2,"current":3,"newer":true}`, nothing changed (newer: changes made here since would be lost) |
 //! | GET | `api/export?today=YYYY-MM-DD` | – | desktop JSON attachment `{"cycles":[…],"userAge":44,…}` |
 //! | GET | `api/settings` | – | `{"device":{"id":"9f…","name":"Redmi Note 7"},"relays":[],"sync":true,"relay-connected":true}` |
 //! | PUT | `api/settings` | `{"name":"Redmi Note 7","relays":["https://relay.example.org"]}` | as GET |
+//! | PUT | `api/settings/last-backup` | `{"date":"2026-12-25"}` | as GET `api/settings` (`"last-backup":"2026-12-25"`) |
 //! | GET | `api/devices` | – | `[{"id":"9f…","name":"Laptop","last-seen":1794330000000,"error":null}]` |
 //! | DELETE | `api/devices/{id}` | – | the remaining devices, as GET |
 //! | POST | `api/devices/{id}/sync` | – | `{"outcome":"synced","changed":true}` or `{"outcome":"unreachable","detail":"…"}` |
@@ -47,9 +49,9 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::app::App;
-use crate::cycles::{Cycle, Mutation, NewCycle, StoreError};
+use crate::cycles::{Cycle, Mutation, NewCycle, Records, StoreError};
 use crate::desktop::DesktopData;
-use crate::replica::Entry;
+use crate::replica::{Entry, Replica};
 use crate::version::Stamp;
 
 pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
@@ -170,11 +172,16 @@ pub fn router(app: Arc<App>) -> Result<Router, String> {
             "/api/import",
             post(import_desktop).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)),
         )
+        .route(
+            "/api/import/preview",
+            post(preview_import).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)),
+        )
         .route("/api/export", get(export_desktop))
         .route(
             "/api/settings",
             get(devices::get_settings).put(devices::put_settings),
         )
+        .route("/api/settings/last-backup", put(devices::put_last_backup))
         .route("/api/devices", get(devices::list))
         .route("/api/devices/{id}", delete(devices::unpair))
         .route("/api/devices/{id}/sync", post(devices::sync_now))
@@ -581,6 +588,56 @@ async fn import_desktop(
         imported,
         records: api_records(&state.app),
     }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ImportPreview {
+    /// When the file was made (milliseconds since the epoch), if it says so.
+    last_saved: Option<i64>,
+    imported: usize,
+    current: usize,
+    /// Records changed here (added, edited or deleted) after the backup
+    /// was made, and not as in the backup: restoring loses these changes.
+    newer: bool,
+}
+
+async fn preview_import(
+    State(state): State<AppState>,
+    body: Result<Json<DesktopData>, JsonRejection>,
+) -> ApiResult<Json<ImportPreview>> {
+    let data = json_body(body)?;
+    let last_saved = data.last_saved.as_deref().and_then(saved_at);
+    let backup = crate::desktop::import(data).map_err(invalid)?;
+    Ok(Json(ImportPreview {
+        last_saved,
+        imported: backup.cycles.len(),
+        current: state.app.store.records().cycles.len(),
+        newer: last_saved.is_some_and(|at| changed_since(&state.app.store.replica(), &backup, at)),
+    }))
+}
+
+/// `lastSaved` of a desktop file: with its time zone, or in local time.
+fn saved_at(text: &str) -> Option<i64> {
+    if let Ok(date) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Some(date.timestamp_millis());
+    }
+    let local: chrono::NaiveDateTime = text.parse().ok()?;
+    let date = local.and_local_timezone(chrono::Local).earliest()?;
+    Some(date.timestamp_millis())
+}
+
+/// Whether a cycle changed after `at` differs from its version in `backup`.
+fn changed_since(replica: &Replica, backup: &Records, at: i64) -> bool {
+    replica
+        .cycles
+        .iter()
+        .filter(|entry| entry.modified.as_ref().is_some_and(|stamp| stamp.at > at))
+        .any(|entry| {
+            let here = (!entry.deleted).then(|| entry.cycle());
+            let there = backup.cycles.iter().find(|cycle| cycle.id == entry.id);
+            here.as_ref() != there
+        })
 }
 
 async fn export_desktop(

@@ -34,7 +34,8 @@ forecast looking ahead, and a list view of the records).
     address + token), protocol `yueyun/pair/1`, the inviting user
     accepts; then both list each other in `peers.yaml`.
   - `settings.rs` — this device's settings (`settings.yaml`, not
-    synced): its name, custom relay servers (none: n0's public relays).
+    synced): its name, custom relay servers (none: n0's public relays),
+    and the date of the last successfully verified backup.
   - `app.rs` — the app on one device (identity, store, peers, settings,
     syncer, web server), shared by the CLI and `src-tauri`.
   - `stats.rs` / `forecast.rs` / `phase.rs` — cycle statistics,
@@ -45,7 +46,9 @@ forecast looking ahead, and a list view of the records).
   - `stage.rs` — the stage of the menopausal transition from the records
     (STRAW+10 bleeding criteria).  NOT in the desktop app (decision in
     `doc/admin.md`).
-  - `desktop.rs` — import/export of the desktop app's `data.json`.
+  - `desktop.rs` — backup/restore in the desktop app's unchanged
+    `data.json` format; restore replaces the cycle records through the
+    versioned store, so the change subsequently syncs.
   - `server/` — JSON API under `api/` + the embedded frontend
     (`rust-embed` of `frontend/dist`, SPA fallback); `cli/` — clap + kal-log.
 - `data/phases.yaml` — general knowledge about the four cycle phases
@@ -78,14 +81,18 @@ source ~/.cargo/env
 cargo fmt && cargo clippy --all-targets --all-features && cargo test
 (cd frontend && source ~/.nvm/nvm.sh && nvm use && npm test && npm run typecheck && npm run build)
 cargo build --release
+bin/android --release --no-install  # one APK: arm64-v8a + armeabi-v7a
+bin/android --aab                   # one Play bundle: both ARM ABIs
 ```
 
 ## Platforms
 
-Web first; Android (and desktop) by wrapping this same server + frontend
+Web first; Android 9+ (64-bit and 32-bit ARM in one release) by wrapping
+this same server + frontend
 with Tauri 2, never a second code base.  `src-tauri/` is a separate crate
 depending on this one (the web build never needs Tauri): it serves the
 app on a free loopback port and opens a window on it.  `src-tauri/gen/android`
 is committed (edited `MainActivity.kt`, `themes.xml`, the adaptive launcher
 icon: `cargo tauri icon` overwrites it, see `doc/admin.md`).  `bin/android`
-builds the debug APK and installs it on the USB-connected phone.
+builds the debug arm64 APK and installs it on the USB-connected phone;
+release APKs and AABs contain both arm64-v8a and armeabi-v7a.

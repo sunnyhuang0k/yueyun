@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "files",
+  "description": "The app page (served by the app itself on a loopback port) may save and open a backup file through the system's file windows.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "remote": { "urls": ["http://127.0.0.1:*/*"] },
+  "permissions": ["allow-save-file", "allow-open-file"]
+}

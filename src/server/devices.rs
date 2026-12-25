@@ -7,10 +7,10 @@ use axum::extract::{Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
-use crate::settings::Settings;
 use crate::sync::pairing::{DeviceView, InvitationView, JoinOutcome};
 use crate::sync::{PeerStatus, Syncer};
 use crate::version::DeviceId;
@@ -55,6 +55,7 @@ pub(super) struct SettingsView {
     relay_connected: bool,
     /// The program's version, shown in About.
     version: &'static str,
+    last_backup: Option<NaiveDate>,
 }
 
 fn settings_view(state: &AppState) -> SettingsView {
@@ -69,6 +70,7 @@ fn settings_view(state: &AppState) -> SettingsView {
         sync: syncer.is_some(),
         relay_connected: syncer.is_some_and(|syncer| syncer.relay_connected()),
         version: env!("CARGO_PKG_VERSION"),
+        last_backup: settings.last_backup,
     }
 }
 
@@ -78,15 +80,44 @@ pub(super) async fn get_settings(State(state): State<AppState>) -> Json<Settings
 
 pub(super) async fn put_settings(
     State(state): State<AppState>,
-    settings: Result<Json<Settings>, JsonRejection>,
+    update: Result<Json<SettingsUpdate>, JsonRejection>,
 ) -> Answer<SettingsView> {
-    let settings = body(settings)?;
+    let update = body(update)?;
+    let mut settings = state.app.settings.get();
+    settings.name = update.name;
+    settings.relays = update.relays;
     settings.validate().map_err(bad_request)?;
     let relays_changed = settings.relays != state.app.settings.get().relays;
     state.app.settings.set(settings).map_err(internal)?;
     if let (true, Some(syncer)) = (relays_changed, state.app.syncer()) {
         syncer.apply_relays().await.map_err(internal)?;
     }
+    Ok(Json(settings_view(&state)))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub(super) struct SettingsUpdate {
+    name: String,
+    relays: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub(super) struct BackupCompleted {
+    date: NaiveDate,
+}
+
+pub(super) async fn put_last_backup(
+    State(state): State<AppState>,
+    completed: Result<Json<BackupCompleted>, JsonRejection>,
+) -> Answer<SettingsView> {
+    let completed = body(completed)?;
+    state
+        .app
+        .settings
+        .set_last_backup(completed.date)
+        .map_err(internal)?;
     Ok(Json(settings_view(&state)))
 }
 

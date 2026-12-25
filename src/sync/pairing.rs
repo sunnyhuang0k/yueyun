@@ -286,6 +286,7 @@ fn valid_name(name: &str) -> bool {
     crate::settings::Settings {
         name: name.to_string(),
         relays: Vec::new(),
+        last_backup: None,
     }
     .validate()
     .is_ok()

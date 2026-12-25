@@ -46,7 +46,9 @@ const current = computed(() => monthOf(props.today));
 </template>
 
 <style scoped>
-.years { display: flex; align-items: center; justify-content: center; gap: var(--s-4); margin-bottom: var(--s-4); }
+.years { display: flex; align-items: center; justify-content: center; margin-bottom: var(--s-4); }
+
+.years > * + * { margin-left: var(--s-4); }
 
 .year {
   min-width: 5rem;

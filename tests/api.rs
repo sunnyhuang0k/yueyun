@@ -292,6 +292,53 @@ async fn desktop_import_replaces_records_and_export_is_an_attachment() {
 }
 
 #[tokio::test]
+async fn restore_preview_validates_without_changing_and_warns_about_newer_records() {
+    let app = App::new().await;
+    app.json(
+        Method::POST,
+        "/api/cycles",
+        Some(json!({"start": "2026-12-20", "end": "2026-12-24"})),
+    )
+    .await;
+    let mut backup = app
+        .json(Method::GET, "/api/export?today=2026-12-25", None)
+        .await;
+    let cycles = backup["cycles"].take();
+    let preview = |cycles: &Value, saved: Value| {
+        let file = json!({"cycles": cycles, "userAge": 44, "lastSaved": saved});
+        app.json(Method::POST, "/api/import/preview", Some(file))
+    };
+    // Recorded here after the backup, and not in it: it would be lost.
+    let older = preview(&json!([]), json!("2020-01-01T10:00:00.000Z")).await;
+    let at = 1_577_872_800_000_i64;
+    assert_eq!(
+        older,
+        json!({"last-saved": at, "imported": 0, "current": 1, "newer": true})
+    );
+    // The same without a time zone: local time, still a date.
+    let local = preview(&json!([]), json!("2020-01-01T10:00:00")).await;
+    assert!(local["last-saved"].is_i64());
+    assert_eq!(local["newer"], true);
+    // Nothing to lose: the same record is in the file, or the file is newer.
+    let same = preview(&cycles, json!("2020-01-01T10:00:00.000Z")).await;
+    assert_eq!(
+        (&same["imported"], &same["newer"]),
+        (&json!(1), &json!(false))
+    );
+    let newer = preview(&json!([]), json!("2199-01-01T10:00:00.000Z")).await;
+    assert_eq!(newer["newer"], false);
+    let undated = preview(&json!([]), json!("some day")).await;
+    assert_eq!(undated["last-saved"], Value::Null);
+    assert_eq!(
+        app.json(Method::GET, "/api/records", None).await["cycles"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "a preview restores nothing"
+    );
+}
+
+#[tokio::test]
 async fn bad_desktop_documents_are_rejected_without_replacement() {
     let app = App::new().await;
     let bad = json!({"cycles": [{"startDate": "2026-11-05", "endDate": "2026-11-10",
@@ -342,10 +389,19 @@ async fn settings_are_validated_and_kept() {
     assert_eq!(settings["relays"], json!([]));
     assert_eq!(settings["sync"], true);
     assert_eq!(settings["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(settings["last-backup"], Value::Null);
     let changed = json!({"name": "Phone", "relays": ["https://relay.example.org/"]});
     let saved = app.json(Method::PUT, "/api/settings", Some(changed)).await;
     assert_eq!(saved["device"]["name"], "Phone");
     assert_eq!(saved["relays"], json!(["https://relay.example.org/"]));
+    let backed_up = app
+        .json(
+            Method::PUT,
+            "/api/settings/last-backup",
+            Some(json!({"date": "2026-12-25"})),
+        )
+        .await;
+    assert_eq!(backed_up["last-backup"], "2026-12-25");
     assert!(app.dir.path().join("settings.yaml").is_file());
     for bad in [
         json!({"name": "", "relays": []}),
@@ -357,6 +413,7 @@ async fn settings_are_validated_and_kept() {
     }
     let kept = app.json(Method::GET, "/api/settings", None).await;
     assert_eq!(kept["device"]["name"], "Phone");
+    assert_eq!(kept["last-backup"], "2026-12-25");
 }
 
 #[tokio::test]

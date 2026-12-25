@@ -20,8 +20,8 @@ account, no server, no ads, no analytics.
 
 - **Today**: your cycle day, your phase, and how many days until your next period.\
   **今日**：现在是周期的第几天、处在哪个阶段、离下次月经还有几天。
-- **Calendar**: recorded, predicted and possible period days; record a start or an end on any past day; the list of your records.\
-  **日历**：实际、预计和可能的经期日子；在今天或以前的任何一天记录开始、结束；记录列表。
+- **Calendar**: recorded, predicted and possible period days; record the start and end of a period, undo the latest, add past periods; the list of your records.\
+  **日历**：实际、预计和可能的经期日子；记录经期的开始、结束，撤销最近一次，补记以前的经期；记录列表。
 - **Yearly forecast**: your periods over the next twelve months, with a possible range.\
   **年度预测**：未来一年的月经，并给出可能的范围。
 - **Stage**: changes in the pattern of your periods, read from your records (STRAW+10 bleeding criteria).\
@@ -30,6 +30,8 @@ account, no server, no ads, no analytics.
   **就医提醒**：根据你记录的月经日期，当周期短于 21 天、经期超过 7 天，或停经一年后又来月经时，提醒你咨询医生（标准参考[美国妇产科医师学会 ACOG](https://www.acog.org/womens-health/faqs/abnormal-uterine-bleeding)）。
 - **Sync between your devices**: pair them with a QR code; they sync directly, end-to-end encrypted, whenever Yueyun is open on both.\
   **多设备同步**：扫码配对；两台都打开月韵时直接同步，全程加密。
+- **Backup and restore**: save a `data.json` backup on your phone and restore it when needed.\
+  **备份与恢复**：把记录保存为手机上的 `data.json` 备份，需要时再恢复。
 - **Languages**: Chinese, English and French.\
   **语言**：中文、英文、法文界面。
 
@@ -68,6 +70,13 @@ yueyun-ng --data-dir ~/.local/share/yueyun-ng    # http://127.0.0.1:7601
 `bin/dev` starts the server and the Vite dev server with live reload
 (http://127.0.0.1:7600).  `bin/android` builds the Android app; its
 header lists the tools it needs (JDK 21, Android SDK + NDK, `cargo-tauri`).
+Yueyun supports Android 9 and later.  A release APK or AAB contains both
+64-bit (`arm64-v8a`) and 32-bit (`armeabi-v7a`) ARM libraries.
+
+```sh
+bin/android --release --no-install  # signed universal APK
+bin/android --aab                   # signed universal Play bundle
+```
 
 | Option | Default | Meaning |
 |---|---|---|

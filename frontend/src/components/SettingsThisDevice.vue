@@ -76,7 +76,7 @@ const status = computed(() =>
 </script>
 
 <template>
-  <section class="card rise" style="--i: 0" data-test="this-device">
+  <section class="card rise" style="--i: 6" data-test="this-device">
     <div class="card-head">
       <span class="chip-icon tint-rose"><AppIcon name="phone" /></span>
       <div>
@@ -124,7 +124,9 @@ const status = computed(() =>
 
 .field + *, .shown-row + * { margin-top: var(--s-3); }
 
-.status { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
+.status { display: flex; align-items: center; color: var(--muted); }
+
+.status > .dot { margin-right: var(--s-2); }
 
 .dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: var(--r-full); background: var(--faint); }
 

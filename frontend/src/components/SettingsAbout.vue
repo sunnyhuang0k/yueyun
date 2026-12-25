@@ -59,9 +59,9 @@ function follow(event: MouseEvent, url: string): void {
 .text { margin-bottom: var(--s-3); color: var(--ink); font-size: var(--fs-s); line-height: 1.6; }
 
 /* Side by side when both labels fit (zh, en), one under the other when not (fr). */
-.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.actions { display: flex; flex-wrap: wrap; margin: 0 calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0; }
 
-.actions .btn { flex: 1 1 auto; text-decoration: none; }
+.actions .btn { flex: 1 1 auto; margin: 0 var(--s-2) var(--s-2) 0; text-decoration: none; }
 
 .note { margin-top: var(--s-3); }
 </style>

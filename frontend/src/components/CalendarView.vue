@@ -80,9 +80,13 @@ const openEdit = (cycle: Cycle): void => {
   editing.value = cycle;
 };
 
+/** The first day of an older period being added, or null. */
+const backfilling = ref<string | null>(null);
+
+
 function save(value: NewCycle): Promise<unknown> {
   const cycle = editing.value;
-  return cycle ? store.update(cycle.id, value) : Promise.resolve();
+  return cycle ? store.update(cycle.id, value) : store.add(value);
 }
 
 // --- Delete -----------------------------------------------------------------
@@ -159,7 +163,7 @@ const retry = () => void store.load();
           @move="move"
           @pick="picking = true"
         />
-        <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" />
+        <DayPanel :day="selected" :data="calendar" class="rise" style="--i: 1" @edit="openEdit" @backfill="backfilling = $event" />
       </div>
     </LoadState>
 
@@ -168,6 +172,14 @@ const retry = () => void store.load();
     <MonthPicker v-if="picking" :month="shown" :today="data.today" @pick="pick" @close="picking = false" />
 
     <CycleSheet v-if="editing" :cycle="editing" :cycles="cycles" :save="save" @close="editing = null" />
+    <CycleSheet
+      v-if="backfilling"
+      :cycle="null"
+      :day="backfilling"
+      :cycles="cycles"
+      :save="save"
+      @close="backfilling = null"
+    />
 
     <ConfirmDialog
       v-if="deleting"
@@ -182,8 +194,16 @@ const retry = () => void store.load();
 </template>
 
 <style scoped>
-.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); }
+.title-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
 
-.go-today { white-space: nowrap; }
+.go-today { margin-left: var(--s-3); white-space: nowrap; }
+
+/* Narrow phones: in French the switch and « Aujourd’hui » would run under
+   the menu button. */
+@media (max-width: 389px) {
+  .title-row .seg-btn { min-width: 3.5rem; padding: 0 var(--s-2); }
+
+  .title-row .go-today { margin-left: var(--s-1); padding: 0 var(--s-2); }
+}
 
 </style>

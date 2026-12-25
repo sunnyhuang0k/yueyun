@@ -17,6 +17,7 @@ export type IconName =
   | 'upload'
   | 'download'
   | 'check'
+  | 'undo'
   | 'chevron'
   | 'menu'
   | 'phone'
@@ -37,6 +38,7 @@ const PATHS: Record<IconName, string> = {
   calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M16 3v4M8 3v4M3 11h18',
   trend: 'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6',
   plus: 'M12 5v14M5 12h14',
+  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   close: 'M6 6l12 12M18 6L6 18',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',

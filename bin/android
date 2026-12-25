@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the Android app (arm64) and install it on the phone connected
+# Build the Android app and install it on the phone connected
 # over USB with USB debugging on; or build the bundle for Google Play.
 #
 #   bin/android                      # debug APK + install
@@ -11,7 +11,9 @@
 #
 # Google Play needs a higher version for every upload: bump ``version``
 # in Cargo.toml, src-tauri/Cargo.toml and src-tauri/tauri.conf.json (the
-# Android versionCode comes from it: 1.2.3 -> 1002003).
+# Android versionCode comes from it: 1.2.3 -> 1002003).  Release files
+# contain both the 64-bit and 32-bit ARM libraries in one APK / AAB;
+# debug builds keep only 64-bit ARM to stay quick.
 #
 # Needs (user-level, see doc/admin.md): JDK 21 through sdkman, the
 # Android SDK + NDK under ~/Android/Sdk, cargo-tauri, the Rust Android
@@ -53,8 +55,10 @@ source "$HOME/.cargo/env"
 info "Building the frontend..."
 (cd "$root/frontend" && source "$HOME/.nvm/nvm.sh" >/dev/null && nvm use >/dev/null && npm run build)
 
-info "Building the ${format^^}..."
-flags=(--target aarch64 "--$format")
+info "Building the $profile ${format^^}..."
+targets=(aarch64 armv7)
+[ "$profile" = debug ] && targets=(aarch64)
+flags=(--target "${targets[@]}" "--$format")
 [ "$profile" = debug ] && flags+=(--debug)
 (cd "$root/src-tauri" && cargo tauri android build "${flags[@]}")
 if [ "$format" = aab ]; then
